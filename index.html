@@ -54,15 +54,6 @@
       <p class="hero-lead">Selecciona tu barbero, elige el servicio, confirma tus datos y recibe tu código de turno.</p>
     </section>
 
-    <div class="notify-prompt" id="notify-prompt" hidden>
-      <div class="notify-prompt-text">
-        <p class="notify-prompt-title">¿Activar notificaciones?</p>
-        <p class="notify-prompt-copy">Te avisamos cuando falten 15 minutos para tu turno, incluso con el navegador cerrado.</p>
-      </div>
-      <button type="button" class="btn btn-secondary btn-small" id="btn-notify-activar">Activar</button>
-      <button type="button" class="btn btn-ghost btn-small" id="btn-notify-omitir">Ahora no</button>
-      <span class="notify-status" id="notify-status" hidden>Notificaciones activadas</span>
-    </div>
 
     <div class="steps-grid" id="steps-grid">
       <section class="section step-block" aria-labelledby="paso1-titulo">
@@ -264,6 +255,19 @@
       <div class="modal-actions">
         <button type="button" class="btn btn-ghost btn-small" id="confirm-no">No, volver</button>
         <button type="button" class="btn btn-primary btn-small" id="confirm-yes">Sí, continuar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop notify-modal" id="notify-modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="notify-title" aria-describedby="notify-message">
+      <p class="section-kicker">No te pierdas tu turno</p>
+      <h2 class="section-title modal-title" id="notify-title">¿Activar notificaciones?</h2>
+      <p class="modal-message" id="notify-message">Te avisamos 15 minutos antes de tu turno, incluso con el navegador cerrado.</p>
+      <p class="modal-error" id="notify-status" role="alert" hidden></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost btn-small" id="btn-notify-omitir">Ahora no</button>
+        <button type="button" class="btn btn-primary btn-small" id="btn-notify-activar">Activar</button>
       </div>
     </div>
   </div>

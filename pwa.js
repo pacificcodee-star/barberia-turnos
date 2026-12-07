@@ -4,27 +4,66 @@
 
   var VAPID_PUBLIC_KEY = 'BG5jmpLSqdVbdfCmN2DSF70DPG_WSQx3bHSFPIfM6qSwm67vLuee_gPx27-XFcw8XGG2H0ln2___kjPq21Yxmeg';
   var PREF_KEY = 'barberia_notify_pref';
+  var SUB_KEY = 'barberia_push_subscription';
   var CODE_KEY = 'barberia_notify_code';
   var MY_TURN_KEY = 'barberia_mi_turno_v2';
 
-  var promptEl = document.getElementById('notify-prompt');
+  var modalEl = document.getElementById('notify-modal');
   var statusEl = document.getElementById('notify-status');
   var btnOn = document.getElementById('btn-notify-activar');
   var btnOff = document.getElementById('btn-notify-omitir');
+  var regPromise = null;
+  var lastFocused = null;
+  var busy = false;
 
-  function getPref() { try { return localStorage.getItem(PREF_KEY); } catch (e) { return null; } }
-  function setPref(v) { try { localStorage.setItem(PREF_KEY, v); } catch (e) {} }
-  function getSavedCode() { try { return localStorage.getItem(CODE_KEY) || ''; } catch (e) { return ''; } }
-  function setSavedCode(v) { try { if (v) localStorage.setItem(CODE_KEY, v); else localStorage.removeItem(CODE_KEY); } catch (e) {} }
+  function read(key) { try { return localStorage.getItem(key) || ''; } catch (e) { return ''; } }
+  function write(key, value) { try { if (value) localStorage.setItem(key, value); else localStorage.removeItem(key); } catch (e) {} }
+  function getPref() { return read(PREF_KEY); }
+  function setPref(v) { write(PREF_KEY, v); }
+
+  function getSavedSub() {
+    try { var raw = read(SUB_KEY); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+  }
+  function setSavedSub(sub) {
+    var json = '';
+    if (sub) {
+      try { json = JSON.stringify(typeof sub.toJSON === 'function' ? sub.toJSON() : sub); } catch (e) { json = ''; }
+    }
+    write(SUB_KEY, json);
+  }
+
+  function cleanCode(v) {
+    return String(v || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 24);
+  }
+  function getSavedCode() { return cleanCode(read(CODE_KEY)); }
+  function setSavedCode(v) { write(CODE_KEY, cleanCode(v)); }
+
   function getMyTurn() {
-    try { return JSON.parse(localStorage.getItem(MY_TURN_KEY) || 'null'); } catch (e) { return null; }
+    try {
+      var p = JSON.parse(read(MY_TURN_KEY) || 'null');
+      return p && typeof p === 'object' ? p : null;
+    } catch (e) { return null; }
   }
 
   function setStatus(msg, bad) {
     if (!statusEl) return;
+    if (!msg) { statusEl.textContent = ''; statusEl.hidden = true; return; }
     statusEl.textContent = msg;
-    statusEl.style.color = bad ? '#b83a2d' : '#176a4a';
     statusEl.hidden = false;
+    statusEl.classList.toggle('is-error', !!bad);
+  }
+
+  function setBusy(on) {
+    [btnOn, btnOff].forEach(function (b) {
+      if (!b) return;
+      b.disabled = on;
+      if (on) b.setAttribute('aria-busy', 'true');
+      else b.removeAttribute('aria-busy');
+    });
+  }
+
+  function supported() {
+    return 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window;
   }
 
   function urlBase64ToUint8Array(base64String) {
@@ -36,90 +75,223 @@
     return arr;
   }
 
-  function supported() {
-    return 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window;
-  }
-
-  async function subscribeAndSave(info) {
-    if (!supported()) { setStatus('Este navegador no admite notificaciones.', true); return false; }
-    try {
-      var perm = Notification.permission;
-      if (perm !== 'granted') perm = await Notification.requestPermission();
-      if (perm !== 'granted') { setStatus('Permiso de notificaciones no concedido.', true); return false; }
-
-      var reg = await navigator.serviceWorker.ready;
-      var sub = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
-      });
-      var code = String((info && info.code) || '').trim().toUpperCase();
-      var res = await fetch('/api/notify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify({
-          action: 'subscribe',
-          code: code,
-          barberId: (info && info.barberId) || '',
-          subscription: sub.toJSON()
+  function getRegistration() {
+    if (!('serviceWorker' in navigator)) return Promise.reject(new Error('Service worker no disponible.'));
+    if (!regPromise) {
+      regPromise = navigator.serviceWorker.register('/sw.js', { scope: '/' })
+        .catch(function () { return navigator.serviceWorker.getRegistration('/'); })
+        .then(function (reg) {
+          if (!reg) throw new Error('No se pudo registrar el service worker.');
+          return reg;
         })
-      });
-      var data = await res.json().catch(function () { return {}; });
-      if (!res.ok) throw new Error(data.error || 'No se pudo activar.');
-      setSavedCode(code);
-      setStatus(code ? 'Notificaciones activadas para tu turno.' : 'Notificaciones activadas. Se vincularán a tu próximo turno.');
-      setPref('on');
-      if (promptEl) promptEl.hidden = true;
-      return true;
-    } catch (e) {
-      setStatus('No se pudieron activar las notificaciones en este navegador.', true);
-      return false;
+        .catch(function (err) { regPromise = null; throw err; });
     }
+    return regPromise;
   }
 
-  async function unsubscribe(code) {
-    var old = String(code || getSavedCode() || '').trim().toUpperCase();
-    if (!old) return;
-    try {
-      await fetch('/api/notify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify({ action: 'unsubscribe', code: old })
+  function getPushSubscription() {
+    if (!supported()) return Promise.resolve(null);
+    return getRegistration().then(function (reg) {
+      if (!reg.pushManager) return null;
+      return reg.pushManager.getSubscription().catch(function () { return null; });
+    }).catch(function () { return null; });
+  }
+
+  function hasActiveNotifications() {
+    if (!supported() || Notification.permission !== 'granted') return Promise.resolve(false);
+    return getPushSubscription().then(function (sub) { return !!sub; });
+  }
+
+  function postNotify(body) {
+    return fetch('/api/notify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify(body)
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        if (!res.ok) throw new Error(data.error || 'No se pudo completar la acción.');
+        return data;
       });
-    } catch (e) {}
-    setSavedCode('');
+    });
   }
 
-  function showPrompt() {
-    if (!promptEl) return;
-    var pref = getPref();
-    if (pref === 'off') { promptEl.hidden = true; return; }
-    if (pref === 'on') {
-      promptEl.hidden = true;
-      if (supported() && Notification.permission === 'granted') {
-        var mine = getMyTurn();
-        if (mine && mine.code) subscribeAndSave(mine);
-      }
+  function linkTurn(info, sub, force) {
+    var code = cleanCode(info && info.code);
+    if (!code) return Promise.resolve(false);
+    var payload = sub || getSavedSub();
+    if (!payload || !payload.endpoint || !payload.keys) return Promise.resolve(false);
+    if (!force && getSavedCode() === code) return Promise.resolve(true);
+
+    return postNotify({
+      action: 'subscribe',
+      code: code,
+      barberId: String((info && info.barberId) || ''),
+      subscription: payload
+    }).then(function () {
+      setSavedCode(code);
+      return true;
+    });
+  }
+
+  function unlinkTurn(code) {
+    var c = cleanCode(code || getSavedCode());
+    setSavedCode('');
+    if (!c) return Promise.resolve();
+    return postNotify({ action: 'unsubscribe', code: c }).catch(function () {});
+  }
+
+  function showModal() {
+    if (!modalEl) return;
+    lastFocused = document.activeElement;
+    setStatus('');
+    modalEl.hidden = false;
+    document.body.classList.add('modal-open');
+    var target = btnOn || modalEl.querySelector('button');
+    if (target && typeof target.focus === 'function') target.focus();
+  }
+
+  function hideModal() {
+    if (!modalEl) return;
+    modalEl.hidden = true;
+    document.body.classList.remove('modal-open');
+    setStatus('');
+    if (lastFocused && typeof lastFocused.focus === 'function') lastFocused.focus();
+    lastFocused = null;
+  }
+
+  function rollbackSubscription(sub) {
+    try { if (sub && typeof sub.unsubscribe === 'function') sub.unsubscribe().catch(function () {}); } catch (e) {}
+    setSavedSub(null);
+    setPref('off');
+  }
+
+  function activateNotifications() {
+    if (busy) return;
+    busy = true;
+    setBusy(true);
+    setStatus('');
+
+    if (!supported()) {
+      setStatus('Este navegador no admite notificaciones push.', true);
+      busy = false;
+      setBusy(false);
       return;
     }
-    promptEl.hidden = false;
-    if (!supported()) setStatus('Este navegador no admite notificaciones push.', true);
+
+    var currentSub = null;
+    getRegistration()
+      .then(function () {
+        if (Notification.permission === 'denied') {
+          throw new Error('Las notificaciones están bloqueadas. Actívalas en los permisos del sitio e inténtalo de nuevo.');
+        }
+        if (Notification.permission !== 'granted') return Notification.requestPermission();
+        return Notification.permission;
+      })
+      .then(function (perm) {
+        if (perm !== 'granted') throw new Error('No diste permiso a las notificaciones.');
+        return getPushSubscription();
+      })
+      .then(function (sub) {
+        if (sub) return sub;
+        return getRegistration().then(function (reg) {
+          return reg.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+          });
+        });
+      })
+      .then(function (sub) {
+        currentSub = sub;
+        setSavedSub(sub);
+        setPref('on');
+        var mine = getMyTurn();
+        if (!mine || !cleanCode(mine.code)) return false;
+        return linkTurn(mine, sub, true);
+      })
+      .then(function () {
+        hideModal();
+      })
+      .catch(function (err) {
+        if (currentSub) rollbackSubscription(currentSub);
+        setStatus(err && err.message ? err.message : 'No se pudieron activar las notificaciones.', true);
+      })
+      .then(function () {
+        busy = false;
+        setBusy(false);
+      });
   }
 
-  if (btnOn) btnOn.addEventListener('click', function () { subscribeAndSave(getMyTurn()); });
-  if (btnOff) btnOff.addEventListener('click', function () {
+  function declineNotifications() {
+    if (busy) return;
     setPref('off');
-    unsubscribe();
-    if (promptEl) promptEl.hidden = true;
+    unlinkTurn(getSavedCode());
+    hideModal();
+  }
+
+  function syncExistingTurn() {
+    return getPushSubscription().then(function (sub) {
+      if (!sub) return;
+      setSavedSub(sub);
+      var mine = getMyTurn();
+      if (mine && cleanCode(mine.code)) return linkTurn(mine, sub, false);
+    }).catch(function () {});
+  }
+
+  function init() {
+    hasActiveNotifications().then(function (active) {
+      if (active) {
+        setPref('on');
+        hideModal();
+        syncExistingTurn();
+        return;
+      }
+      if (getPref() === 'off') { hideModal(); return; }
+      showModal();
+      if (!supported()) setStatus('Este navegador no admite notificaciones push.', true);
+      else if (Notification.permission === 'denied') setStatus('Las notificaciones están bloqueadas. Actívalas en los permisos del sitio e inténtalo de nuevo.', true);
+    }).catch(function () {
+      if (getPref() !== 'off') {
+        showModal();
+        setStatus('No se pudo comprobar el estado de las notificaciones.', true);
+      }
+    });
+  }
+
+  if (btnOn) btnOn.addEventListener('click', activateNotifications);
+  if (btnOff) btnOff.addEventListener('click', declineNotifications);
+
+  if (modalEl) {
+    modalEl.addEventListener('click', function (event) {
+      if (event.target === modalEl) declineNotifications();
+    });
+  }
+
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && modalEl && !modalEl.hidden) {
+      event.preventDefault();
+      declineNotifications();
+    }
   });
 
   window.addEventListener('barberia-turno', function (event) {
     var info = event.detail || null;
-    if (!info) { unsubscribe(); return; }
-    if (getPref() === 'on') subscribeAndSave(info);
+    if (!info || !cleanCode(info.code)) {
+      unlinkTurn(getSavedCode());
+      return;
+    }
+    hasActiveNotifications().then(function (active) {
+      if (!active) {
+        if (getPref() !== 'off') showModal();
+        return;
+      }
+      setPref('on');
+      return getPushSubscription().then(function (sub) {
+        if (!sub) return;
+        setSavedSub(sub);
+        return linkTurn(info, sub, false).catch(function () {});
+      });
+    }).catch(function () {});
   });
 
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {});
-  }
-  showPrompt();
+  init();
 })();

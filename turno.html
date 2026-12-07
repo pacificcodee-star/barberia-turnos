@@ -110,6 +110,19 @@
     </div>
   </footer>
 
+  <div class="modal-backdrop notify-modal" id="notify-modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="notify-title" aria-describedby="notify-message">
+      <p class="section-kicker">No te pierdas tu turno</p>
+      <h2 class="section-title modal-title" id="notify-title">¿Activar notificaciones?</h2>
+      <p class="modal-message" id="notify-message">Te avisamos 15 minutos antes de tu turno, incluso con el navegador cerrado.</p>
+      <p class="modal-error" id="notify-status" role="alert" hidden></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost btn-small" id="btn-notify-omitir">Ahora no</button>
+        <button type="button" class="btn btn-primary btn-small" id="btn-notify-activar">Activar</button>
+      </div>
+    </div>
+  </div>
+
   <script src="turno.js" defer></script>
   <script src="pwa.js" defer></script>
 </body>
