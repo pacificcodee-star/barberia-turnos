@@ -334,9 +334,9 @@
     myNumberEl.textContent = String(mine.number);
     myBarberEl.textContent = barber ? barber.name : 'Barbero';
     var displayName = fullName(mine.name, mine.lastName) || mine.name || '';
-    myNameEl.textContent = displayName ? ('Nombre: ' + displayName) : '';
-    myServiceEl.textContent = mine.service ? ('Servicio: ' + mine.service) : '';
-    myPhoneEl.textContent = mine.phone ? ('WhatsApp: ' + mine.phone) : '';
+    myNameEl.textContent = displayName || '—';
+    myServiceEl.textContent = mine.service || '—';
+    myPhoneEl.textContent = mine.phone || '—';
     myCodeEl.textContent = mine.code || 'â€”';
     myQr.src = mine.code ? qrUrl(mine.code) : '';
     myQr.alt = mine.code ? 'CÃ³digo QR del turno ' + mine.code : 'CÃ³digo QR del turno';
@@ -510,7 +510,6 @@
     isSubmitting = true;
     setBusy(submitBtn, true);
     formError.textContent = '';
-    var ticketWindow = window.open('', '_blank');
 
     try {
       var provisional = makeClientCode(barberId, state.lastNumber + 1);
@@ -533,14 +532,9 @@
       barberSelect.value = barberId;
       selectedBarberId = barberId;
       render();
-      var ticketUrl = 'turno?code=' + encodeURIComponent(myCode);
-      if (ticketWindow && !ticketWindow.closed) {
-        ticketWindow.location.href = ticketUrl;
-      } else {
-        window.location.href = ticketUrl;
-      }
+      var ticketSection = document.getElementById('paso-ticket');
+      if (ticketSection) { ticketSection.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     } catch (err) {
-      if (ticketWindow && !ticketWindow.closed) { try { ticketWindow.close(); } catch (e) {} }
       formError.textContent = err && err.message ? err.message : 'No se pudo sacar el turno. Intenta de nuevo.';
     } finally {
       isSubmitting = false;
