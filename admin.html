@@ -3,27 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#1f3a2e">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#ffffff">
   <meta name="robots" content="noindex">
   <title>Panel barbero | Turnos</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='24' x='2' font-size='26'%3E%F0%9F%92%88%3C/text%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&amp;family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&amp;family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
-<body class="page-admin">
+<body>
   <a class="skip-link" href="#contenido">Saltar al contenido</a>
-
-  <div class="page-bg" aria-hidden="true">
-    <span class="stripe stripe-a"></span>
-    <span class="stripe stripe-b"></span>
-  </div>
 
   <header class="site-header">
     <div class="wrap header-inner">
-      <div class="brand">
+      <div class="brand" aria-label="Barbería">
         <span class="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
             <path d="M7 4c-1.5 0-2.5 1.2-2.2 2.6L7 16l3-4 3 4 2.2-9.4C15.5 5.2 14.5 4 13 4c-.9 0-1.7.5-2 1.2C10.7 4.5 9.9 4 9 4Z"/>
@@ -44,16 +39,19 @@
   </header>
 
   <main id="contenido" class="wrap main" tabindex="-1">
-    <section class="hero hero-compact" aria-label="Panel de control">
-      <p class="eyebrow">Control de la fila</p>
-      <h1 class="hero-title">Gestiona los turnos</h1>
-      <p class="hero-lead">Llama al siguiente cliente o marca el turno actual como terminado.</p>
+    <section class="hero" aria-label="Panel de control">
+      <p class="eyebrow">Control de turnos</p>
+      <h1 class="hero-title">Panel del <span class="hero-accent">barbero.</span></h1>
+      <p class="hero-lead">Selecciona tu perfil, llama al siguiente cliente y lleva el control de la fila.</p>
     </section>
 
     <section class="card card-pin" id="pin-card" aria-labelledby="pin-titulo">
-      <div class="card-head">
-        <p class="card-label" id="pin-titulo">Acceso</p>
-        <p class="card-sub">Ingresa el PIN del barbero para controlar la fila.</p>
+      <div class="section-head" style="margin-bottom: 20px;">
+        <div>
+          <p class="section-kicker">Acceso</p>
+          <h2 class="section-title" id="pin-titulo" style="font-size:1.5rem;">Ingresa el PIN</h2>
+          <p class="section-sub">Este panel es solo para el equipo de la barbería.</p>
+        </div>
       </div>
       <form id="form-pin" class="pin-form" novalidate>
         <div class="field">
@@ -61,82 +59,33 @@
           <input class="input input-pin" id="pin" name="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12" aria-describedby="pin-error" placeholder="••••">
           <p class="field-error" id="pin-error" role="status" aria-live="polite"></p>
         </div>
-        <button type="submit" class="btn btn-primary" id="btn-pin">
+        <button type="submit" class="btn btn-primary" id="btn-pin" style="width:auto;">
           <span class="btn-label">Entrar</span>
-          <span class="btn-spinner" aria-hidden="true"></span>
         </button>
       </form>
-      <p class="form-note">
-        <svg class="form-note-icon" viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.5" stroke="currentColor"/><path d="M8 7.5V11" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><circle cx="8" cy="5.25" r=".5" fill="currentColor"/></svg>
-        <span>PIN por defecto: <strong>1234</strong>. Cámbialo en <code>admin.js</code> antes de publicar.</span>
-      </p>
+      <p class="panel-note">PIN por defecto: <strong>1234</strong>. Cámbialo con la variable <code>ADMIN_PIN</code> en Cloudflare.</p>
     </section>
 
     <div id="panel-admin" class="admin-panel" hidden>
-      <div class="board board-admin">
-        <section class="card card-now" aria-labelledby="ahora-titulo-admin">
-          <div class="card-head">
-            <p class="card-label" id="ahora-titulo-admin">
-              <span class="card-label-dot" aria-hidden="true"></span>
-              Atendiendo ahora
-            </p>
-          </div>
-          <div class="now-display">
-            <p class="now-number" aria-live="polite" aria-atomic="true">
-              <span class="now-hash" aria-hidden="true">#</span><span id="numero-actual">—</span>
-            </p>
-            <p class="now-name" id="nombre-actual">Nadie en silla todavía</p>
-            <p class="now-service" id="servicio-actual"></p>
-          </div>
-          <div class="admin-actions">
-            <button type="button" class="btn btn-primary" id="btn-siguiente">
-              <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><path d="M7 5l5 5-5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-              <span class="btn-label">Llamar siguiente</span>
-              <span class="btn-spinner" aria-hidden="true"></span>
-            </button>
-            <button type="button" class="btn btn-secondary" id="btn-terminar">
-              <span class="btn-label">Terminar actual</span>
-              <span class="btn-spinner" aria-hidden="true"></span>
-            </button>
-          </div>
-          <p class="form-error" id="admin-error" role="alert" aria-live="polite"></p>
-        </section>
-
-        <section class="card card-stats" aria-labelledby="resumen-titulo">
-          <div class="card-head">
-            <p class="card-label" id="resumen-titulo">Resumen de hoy</p>
-          </div>
-          <div class="stats-grid">
-            <div class="stat">
-              <p class="stat-value" id="conteo-espera">0</p>
-              <p class="stat-label">En espera</p>
-            </div>
-            <div class="stat">
-              <p class="stat-value" id="conteo-atendidos">0</p>
-              <p class="stat-label">Atendidos</p>
-            </div>
-            <div class="stat">
-              <p class="stat-value" id="conteo-ultimo">0</p>
-              <p class="stat-label">Último turno</p>
-            </div>
-          </div>
-          <div class="danger-zone">
-            <p class="danger-zone-label">Zona de control</p>
-            <button type="button" class="btn btn-danger-ghost btn-small" id="btn-reiniciar">
-              Reiniciar la fila de hoy
-            </button>
-            <p class="danger-zone-note">Esto borra la lista y vuelve el contador a cero.</p>
-          </div>
-        </section>
-      </div>
-
-      <section class="card card-queue" aria-labelledby="cola-titulo-admin">
-        <div class="card-head card-head-row">
+      <section class="section" aria-labelledby="elige-barbero-titulo">
+        <div class="section-head">
           <div>
-            <p class="card-label" id="cola-titulo-admin">Fila de espera</p>
-            <p class="card-sub" id="cola-sub">El siguiente en la lista es el próximo en pasar.</p>
+            <p class="section-kicker">Paso 1</p>
+            <h2 class="section-title" id="elige-barbero-titulo">Selecciona el barbero</h2>
+            <p class="section-sub">El panel mostrará la fila del barbero seleccionado.</p>
           </div>
-          <button type="button" class="btn btn-ghost btn-small btn-refresh" id="btn-refrescar" aria-label="Actualizar la lista">
+        </div>
+        <div class="barber-grid" id="barber-grid" aria-label="Barberos"></div>
+      </section>
+
+      <section class="section" aria-labelledby="panel-titulo">
+        <div class="section-head">
+          <div>
+            <p class="section-kicker">Paso 2</p>
+            <h2 class="section-title" id="panel-titulo">Gestiona la fila</h2>
+            <p class="section-sub" id="panel-sub">Selecciona un barbero para comenzar.</p>
+          </div>
+          <button type="button" class="btn btn-ghost btn-small btn-refresh" id="btn-refrescar" aria-label="Actualizar">
             <svg class="icon-refresh" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
               <path d="M4 7a6 6 0 0 1 10.2-2.4M16 3v4h-4" stroke-linecap="round"/>
               <path d="M16 13a6 6 0 0 1-10.2 2.4M4 17v-4h4" stroke-linecap="round"/>
@@ -145,20 +94,83 @@
           </button>
         </div>
 
-        <div class="queue-live visually-hidden" id="cola-anuncio" role="status" aria-live="polite" aria-atomic="true"></div>
+        <div class="admin-layout">
+          <div class="card">
+            <div class="selected-barber-top" style="margin-bottom: 0;">
+              <div class="selected-photo-wrap">
+                <img id="adm-photo" class="selected-photo" src="" alt="" width="112" height="112">
+                <span class="selected-availability-dot" id="adm-dot" aria-hidden="true"></span>
+              </div>
+              <div class="selected-barber-info">
+                <p class="selected-label">Barbero activo</p>
+                <p class="selected-name" id="adm-name">—</p>
+                <p class="selected-role" id="adm-role">Selecciona un barbero</p>
+                <p class="selected-status"><span class="status-badge" id="adm-badge">Sin selección</span></p>
+              </div>
+            </div>
 
-        <ul class="queue-list" id="lista-espera" aria-label="Personas en espera" aria-describedby="cola-sub">
-        </ul>
+            <div class="selected-now" style="margin-top: 24px;" aria-live="polite">
+              <p class="selected-now-label">Atendiendo ahora</p>
+              <p class="selected-now-value"><span class="hash">#</span><span id="adm-now-number">—</span></p>
+              <p class="selected-now-name" id="adm-now-name">Nadie en silla</p>
+              <p class="queue-service" id="adm-now-service" style="margin-top:6px;"></p>
+            </div>
 
-        <div class="queue-empty" id="cola-vacia">
-          <div class="queue-empty-icon" aria-hidden="true">
-            <svg viewBox="0 0 48 48" width="48" height="48" fill="none">
-              <circle cx="24" cy="24" r="18" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 3"/>
-              <path d="M17 24h14M24 17v14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-            </svg>
+            <div class="admin-actions">
+              <button type="button" class="btn btn-primary" id="btn-siguiente" style="width:auto;">
+                <span class="btn-label">Llamar siguiente</span>
+                <span class="btn-spinner" aria-hidden="true"></span>
+              </button>
+              <button type="button" class="btn btn-secondary" id="btn-terminar">
+                <span class="btn-label">Terminar actual</span>
+                <span class="btn-spinner" aria-hidden="true"></span>
+              </button>
+            </div>
+            <p class="form-error" id="admin-error" role="alert" aria-live="polite" style="margin-top:12px;"></p>
+
+            <div class="admin-stats">
+              <div class="admin-stat">
+                <p class="admin-stat-value" id="adm-waiting">0</p>
+                <p class="admin-stat-label">En espera</p>
+              </div>
+              <div class="admin-stat">
+                <p class="admin-stat-value" id="adm-served">0</p>
+                <p class="admin-stat-label">Atendidos</p>
+              </div>
+              <div class="admin-stat">
+                <p class="admin-stat-value" id="adm-last">0</p>
+                <p class="admin-stat-label">Último turno</p>
+              </div>
+            </div>
+
+            <div class="danger-zone">
+              <p class="danger-zone-label">Zona de control</p>
+              <button type="button" class="btn btn-danger-ghost btn-small" id="btn-reiniciar">Reiniciar fila de este barbero</button>
+              <p class="danger-zone-note">Borra la fila y el turno actual del barbero seleccionado. No afecta a los demás.</p>
+            </div>
           </div>
-          <p class="queue-empty-title">No hay nadie en espera</p>
-          <p class="queue-empty-text">Cuando un cliente saque turno, aparecerá aquí.</p>
+
+          <div class="card card-queue">
+            <div class="section-head" style="margin-bottom: 16px;">
+              <div>
+                <p class="section-kicker">Fila</p>
+                <h3 class="section-title" style="font-size:1.35rem;">Próximos clientes</h3>
+                <p class="section-sub" id="cola-sub">La fila del barbero seleccionado.</p>
+              </div>
+            </div>
+            <div class="queue-live visually-hidden" id="cola-anuncio" role="status" aria-live="polite" aria-atomic="true"></div>
+            <ul class="queue-list" id="lista-espera" aria-label="Personas en espera"></ul>
+            <div class="queue-empty" id="cola-vacia">
+              <div class="queue-empty-icon" aria-hidden="true">
+                <svg viewBox="0 0 48 48" width="48" height="48" fill="none">
+                  <circle cx="24" cy="24" r="18" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 3"/>
+                  <path d="M17 24h14M24 17v14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                </svg>
+              </div>
+              <p class="queue-empty-title">No hay nadie en espera</p>
+              <p class="queue-empty-text">Cuando un cliente saque turno, aparecerá aquí.</p>
+            </div>
+          </div>
         </div>
       </section>
     </div>
@@ -166,18 +178,12 @@
 
   <footer class="site-footer">
     <div class="wrap footer-inner">
-      <p class="footer-brand">
-        <span class="footer-mark" aria-hidden="true">✂</span>
-        <span>Barbería</span>
-      </p>
+      <p class="footer-brand"><span class="footer-mark" aria-hidden="true">✂</span><span>Barbería</span></p>
       <p class="footer-note">Panel interno. No compartas este enlace con clientes.</p>
     </div>
   </footer>
 
-  <noscript>
-    <p class="noscript-banner">Necesitas activar JavaScript para usar el panel.</p>
-  </noscript>
-
+  <noscript><p class="noscript-banner">Necesitas activar JavaScript para usar el panel.</p></noscript>
   <script src="admin.js" defer></script>
 </body>
 </html>

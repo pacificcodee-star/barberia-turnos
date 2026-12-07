@@ -1,29 +1,24 @@
 /**
  * Cloudflare Pages Function: /api/queue
- *
- * Cola de turnos compartida para la barbería.
- * Requiere un binding de KV llamado TURNOS_KV.
- *
- * GET  /api/queue        -> devuelve el estado
- * POST /api/queue        -> acciones:
- *   { action: "join",  name, service }
- *   { action: "next",  pin }
- *   { action: "done",  pin }
- *   { action: "reset", pin }
- *
- * Variable de entorno opcional: ADMIN_PIN (por defecto "1234")
+ * Cola de turnos por barbero (compartida con KV).
+ * Binding KV: TURNOS_KV
+ * Env opcional: ADMIN_PIN
  */
 
-const DEFAULT_STATE = {
-  lastNumber: 0,
+const STATE_KEY = 'queue_state_v2';
+
+const DEFAULT_BARBER = () => ({
   currentNumber: 0,
   currentName: '',
   currentService: '',
   servedCount: 0,
   waiting: []
-};
+});
 
-const STATE_KEY = 'queue_state';
+const DEFAULT_STATE = {
+  lastNumber: 0,
+  barbers: {}
+};
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -36,37 +31,17 @@ function json(data, status = 200) {
   });
 }
 
-function normalizeState(s) {
-  const base = structuredClone(DEFAULT_STATE);
-  if (!s || typeof s !== 'object') return base;
-  base.lastNumber = toInt(s.lastNumber);
-  base.currentNumber = toInt(s.currentNumber);
-  base.currentName = typeof s.currentName === 'string' ? s.currentName.slice(0, 60) : '';
-  base.currentService = typeof s.currentService === 'string' ? s.currentService.slice(0, 60) : '';
-  base.servedCount = toInt(s.servedCount);
-  base.waiting = Array.isArray(s.waiting)
-    ? s.waiting
-        .map((item) => ({
-          number: toInt(item && item.number),
-          name: typeof (item && item.name) === 'string' ? item.name.slice(0, 60) : 'Cliente',
-          service: typeof (item && item.service) === 'string' ? item.service.slice(0, 60) : '',
-          joinedAt: typeof (item && item.joinedAt) === 'string' ? item.joinedAt : ''
-        }))
-        .filter((item) => item.number > 0)
-    : [];
-  return base;
-}
-
 function toInt(v) {
   const n = Number(v);
   return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
 }
 
 function cleanName(name) {
-  return String(name || '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, 40);
+  return String(name || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+}
+
+function cleanId(id) {
+  return String(id || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40);
 }
 
 function cleanService(service) {
@@ -75,18 +50,72 @@ function cleanService(service) {
   return allowed.has(s) ? s : (s ? 'Otro' : '');
 }
 
-async function readState(env) {
-  const raw = await env.TURNOS_KV.get(STATE_KEY);
-  if (!raw) return structuredClone(DEFAULT_STATE);
-  try {
-    return normalizeState(JSON.parse(raw));
-  } catch {
-    return structuredClone(DEFAULT_STATE);
+function normalizeBarber(b) {
+  const base = DEFAULT_BARBER();
+  if (!b || typeof b !== 'object') return base;
+  base.currentNumber = toInt(b.currentNumber);
+  base.currentName = typeof b.currentName === 'string' ? b.currentName.slice(0, 60) : '';
+  base.currentService = typeof b.currentService === 'string' ? b.currentService.slice(0, 60) : '';
+  base.servedCount = toInt(b.servedCount);
+  base.waiting = Array.isArray(b.waiting)
+    ? b.waiting.map((item) => ({
+        number: toInt(item && item.number),
+        name: typeof (item && item.name) === 'string' ? item.name.slice(0, 60) : 'Cliente',
+        service: typeof (item && item.service) === 'string' ? item.service.slice(0, 60) : '',
+        joinedAt: typeof (item && item.joinedAt) === 'string' ? item.joinedAt : ''
+      })).filter((item) => item.number > 0)
+    : [];
+  return base;
+}
+
+function normalizeState(s) {
+  const base = { lastNumber: 0, barbers: {} };
+  if (!s || typeof s !== 'object') return base;
+  base.lastNumber = toInt(s.lastNumber);
+  if (s.barbers && typeof s.barbers === 'object') {
+    for (const [k, v] of Object.entries(s.barbers)) {
+      const id = cleanId(k);
+      if (id) base.barbers[id] = normalizeBarber(v);
+    }
   }
+  // Migración suave desde v1 (estado global)
+  if (!Object.keys(base.barbers).length && (toInt(s.currentNumber) > 0 || Array.isArray(s.waiting) || toInt(s.lastNumber) > 0)) {
+    base.barbers['general'] = normalizeBarber({
+      currentNumber: s.currentNumber,
+      currentName: s.currentName,
+      currentService: s.currentService,
+      servedCount: s.servedCount,
+      waiting: s.waiting
+    });
+    base.lastNumber = toInt(s.lastNumber);
+  }
+  return base;
+}
+
+async function readState(env) {
+  // Leer v2; si no existe, intentar migrar v1
+  const raw = await env.TURNOS_KV.get(STATE_KEY);
+  if (raw) {
+    try { return normalizeState(JSON.parse(raw)); } catch { return { lastNumber: 0, barbers: {} }; }
+  }
+  const legacy = await env.TURNOS_KV.get('queue_state');
+  if (legacy) {
+    try {
+      const migrated = normalizeState(JSON.parse(legacy));
+      await env.TURNOS_KV.put(STATE_KEY, JSON.stringify(migrated));
+      return migrated;
+    } catch { /* ignore */ }
+  }
+  return { lastNumber: 0, barbers: {} };
 }
 
 async function writeState(env, state) {
   await env.TURNOS_KV.put(STATE_KEY, JSON.stringify(state));
+}
+
+function ensureBarber(state, barberId) {
+  if (!state.barbers[barberId]) state.barbers[barberId] = DEFAULT_BARBER();
+  return state.barbers[barberId];
 }
 
 function requirePin(body, env) {
@@ -97,105 +126,88 @@ function requirePin(body, env) {
 
 export async function onRequestGet(context) {
   const { env } = context;
-  if (!env.TURNOS_KV) {
-    return json({ error: 'Falta el binding TURNOS_KV. Configúralo en Cloudflare.' }, 500);
-  }
+  if (!env.TURNOS_KV) return json({ error: 'Falta el binding TURNOS_KV.' }, 500);
   const state = await readState(env);
   return json(state, 200);
 }
 
 export async function onRequestPost(context) {
   const { request, env } = context;
-
-  if (!env.TURNOS_KV) {
-    return json({ error: 'Falta el binding TURNOS_KV. Configúralo en Cloudflare.' }, 500);
-  }
+  if (!env.TURNOS_KV) return json({ error: 'Falta el binding TURNOS_KV.' }, 500);
 
   let body;
-  try {
-    body = await request.json();
-  } catch {
-    return json({ error: 'Solicitud inválida.' }, 400);
-  }
+  try { body = await request.json(); } catch { return json({ error: 'Solicitud inválida.' }, 400); }
 
   const action = String((body && body.action) || '').trim();
+  const barberId = cleanId(body && body.barberId);
   const state = await readState(env);
 
   if (action === 'join') {
+    if (!barberId) return json({ error: 'Selecciona un barbero.' }, 400);
     const name = cleanName(body.name);
     const service = cleanService(body.service);
+    if (!name) return json({ error: 'Escribe tu nombre para sacar un turno.' }, 400);
+    if (name.length < 2) return json({ error: 'El nombre es muy corto.' }, 400);
 
-    if (!name) {
-      return json({ error: 'Escribe tu nombre para sacar un turno.' }, 400);
-    }
-    if (name.length < 2) {
-      return json({ error: 'El nombre es muy corto.' }, 400);
-    }
-
-    // Evitar duplicado accidental: mismo nombre como último en espera reciente
-    const lastWaiting = state.waiting[state.waiting.length - 1];
-    if (lastWaiting && lastWaiting.name.toLowerCase() === name.toLowerCase()) {
-      // Permitir pero no bloquear: solo devolvemos el estado actual si fue hace segundos? 
-      // Mejor permitir (puede haber dos "Carlos").
-    }
-
+    const barber = ensureBarber(state, barberId);
     const nextNumber = state.lastNumber + 1;
-    const entry = {
+    barber.waiting.push({
       number: nextNumber,
       name,
       service,
       joinedAt: new Date().toISOString()
-    };
+    });
     state.lastNumber = nextNumber;
-    state.waiting.push(entry);
-
     await writeState(env, state);
     return json(state, 200);
   }
 
-  // Acciones protegidas
   if (action === 'next' || action === 'done' || action === 'reset') {
-    if (!requirePin(body, env)) {
-      return json({ error: 'PIN incorrecto.' }, 401);
-    }
+    if (!requirePin(body, env)) return json({ error: 'PIN incorrecto.' }, 401);
   }
 
   if (action === 'next') {
-    if (state.currentNumber > 0) {
-      // cerrar el actual automáticamente
-      state.servedCount += 1;
-      state.currentNumber = 0;
-      state.currentName = '';
-      state.currentService = '';
+    if (!barberId) return json({ error: 'Falta el barbero.' }, 400);
+    const barber = ensureBarber(state, barberId);
+    if (barber.currentNumber > 0) {
+      barber.servedCount += 1;
+      barber.currentNumber = 0;
+      barber.currentName = '';
+      barber.currentService = '';
     }
-    if (state.waiting.length === 0) {
-      // nada que hacer
-      await writeState(env, state);
-      return json(state, 200);
+    if (barber.waiting.length > 0) {
+      const next = barber.waiting.shift();
+      barber.currentNumber = next.number;
+      barber.currentName = next.name;
+      barber.currentService = next.service || '';
     }
-    const next = state.waiting.shift();
-    state.currentNumber = next.number;
-    state.currentName = next.name;
-    state.currentService = next.service || '';
     await writeState(env, state);
     return json(state, 200);
   }
 
   if (action === 'done') {
-    if (state.currentNumber > 0) {
-      state.servedCount += 1;
+    if (!barberId) return json({ error: 'Falta el barbero.' }, 400);
+    const barber = ensureBarber(state, barberId);
+    if (barber.currentNumber > 0) {
+      barber.servedCount += 1;
+      barber.currentNumber = 0;
+      barber.currentName = '';
+      barber.currentService = '';
     }
-    state.currentNumber = 0;
-    state.currentName = '';
-    state.currentService = '';
     await writeState(env, state);
     return json(state, 200);
   }
 
   if (action === 'reset') {
-    const fresh = structuredClone(DEFAULT_STATE);
-    await writeState(env, fresh);
-    return json(fresh, 200);
+    if (barberId === 'all') {
+      const fresh = { lastNumber: 0, barbers: {} };
+      await writeState(env, fresh);
+      return json(fresh, 200);
+    }
+    if (!barberId) return json({ error: 'Falta el barbero.' }, 400);
+    state.barbers[barberId] = DEFAULT_BARBER();
+    await writeState(env, state);
+    return json(state, 200);
   }
 
   return json({ error: 'Acción no reconocida.' }, 400);

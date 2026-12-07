@@ -3,27 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#1f3a2e">
-  <meta name="description" content="Saca tu turno en la barbería y sigue el orden de llegada en tiempo real.">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="Elige tu barbero, revisa si está disponible y saca tu turno por orden de llegada.">
   <title>Turnos | Barbería</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='24' x='2' font-size='26'%3E%F0%9F%92%88%3C/text%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&amp;family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&amp;family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <a class="skip-link" href="#contenido">Saltar al contenido</a>
 
-  <div class="page-bg" aria-hidden="true">
-    <span class="stripe stripe-a"></span>
-    <span class="stripe stripe-b"></span>
-  </div>
-
   <header class="site-header">
     <div class="wrap header-inner">
-      <div class="brand">
+      <div class="brand" aria-label="Barbería">
         <span class="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
             <path d="M7 4c-1.5 0-2.5 1.2-2.2 2.6L7 16l3-4 3 4 2.2-9.4C15.5 5.2 14.5 4 13 4c-.9 0-1.7.5-2 1.2C10.7 4.5 9.9 4 9 4Z"/>
@@ -33,123 +28,33 @@
         </span>
         <div class="brand-name">
           <span class="brand-overline">Barbería</span>
-          <span class="brand-title">Tu turno, sin filas</span>
+          <span class="brand-title">Turnos en línea</span>
         </div>
       </div>
-      <p class="header-tag" id="estado-conexion">
-        <span class="dot" aria-hidden="true"></span>
-        <span class="header-tag-text">Orden de llegada</span>
-      </p>
+      <div class="header-right">
+        <p class="header-pill" id="estado-conexion">
+          <span class="dot dot-live" aria-hidden="true"></span>
+          <span>Actualizado en vivo</span>
+        </p>
+      </div>
     </div>
   </header>
 
   <main id="contenido" class="wrap main" tabindex="-1">
-    <section class="hero" aria-label="Estado actual">
-      <p class="eyebrow">Atención por orden de llegada</p>
-      <h1 class="hero-title">Saca tu turno <span class="hero-title-accent">en segundos.</span></h1>
-      <p class="hero-lead">Regístrate y te avisamos cuál es tu lugar. Sin llamadas, sin perder tu sitio.</p>
+    <section class="hero" aria-label="Inicio">
+      <p class="eyebrow">Turnos por orden de llegada</p>
+      <h1 class="hero-title">Elige tu barbero.<br><span class="hero-accent">Saca tu turno.</span></h1>
+      <p class="hero-lead">Selecciona al barbero de tu preferencia, revisa su disponibilidad y reserva tu lugar en la fila.</p>
     </section>
 
-    <div class="board">
-      <section class="card card-now" aria-labelledby="ahora-titulo">
-        <div class="card-head">
-          <p class="card-label" id="ahora-titulo">
-            <span class="card-label-dot" aria-hidden="true"></span>
-            Atendiendo ahora
-          </p>
-        </div>
-        <div class="now-display">
-          <p class="now-number" aria-live="polite" aria-atomic="true">
-            <span class="now-hash" aria-hidden="true">#</span><span id="numero-actual">—</span>
-          </p>
-          <p class="now-name" id="nombre-actual">Nadie en silla todavía</p>
-        </div>
-        <div class="now-meta">
-          <div class="meta-pill">
-            <span class="meta-pill-value" id="conteo-espera">0</span>
-            <span class="meta-pill-label">en espera</span>
-          </div>
-          <div class="meta-pill">
-            <span class="meta-pill-value" id="conteo-atendidos">0</span>
-            <span class="meta-pill-label">atendidos hoy</span>
-          </div>
-        </div>
-      </section>
-
-      <section class="card card-ticket" aria-labelledby="ticket-titulo">
-        <div class="card-head">
-          <p class="card-label" id="ticket-titulo">Tu turno</p>
-        </div>
-
-        <div id="ticket-resultado" class="ticket-result" hidden>
-          <p class="ticket-result-label">Tu número</p>
-          <p class="ticket-result-number" aria-live="polite">
-            <span class="now-hash" aria-hidden="true">#</span><span id="mi-numero">—</span>
-          </p>
-          <p class="ticket-result-name" id="mi-nombre-display"></p>
-          <div class="ticket-status" id="mi-estado" role="status" aria-live="polite">
-            <span class="ticket-status-icon" aria-hidden="true">
-              <svg viewBox="0 0 20 20" width="18" height="18" fill="none"><circle cx="10" cy="10" r="7.5" stroke="currentColor" stroke-width="1.5"/><path d="M10 6v4l2.5 1.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-            </span>
-            <span id="mi-estado-texto">Estás en la lista</span>
-          </div>
-          <p class="ticket-ahead" id="mi-posicion"></p>
-          <button type="button" class="btn btn-ghost btn-small" id="btn-otro-turno">
-            Sacar otro turno
-          </button>
-        </div>
-
-        <form id="form-turno" class="ticket-form" novalidate>
-          <p class="form-intro">Déjanos tu nombre para reservar tu lugar en la fila.</p>
-
-          <div class="field">
-            <label class="field-label" for="nombre">
-              Nombre <span class="field-required" aria-hidden="true">*</span><span class="visually-hidden">(obligatorio)</span>
-            </label>
-            <input class="input" id="nombre" name="nombre" type="text" autocomplete="name" maxlength="40" required aria-required="true" aria-describedby="nombre-ayuda nombre-error" placeholder="Ej. Carlos">
-            <p class="field-hint" id="nombre-ayuda">El nombre que llamaremos cuando sea tu turno.</p>
-            <p class="field-error" id="nombre-error" role="status" aria-live="polite"></p>
-          </div>
-
-          <div class="field">
-            <label class="field-label" for="servicio">Servicio <span class="field-optional">(opcional)</span></label>
-            <div class="select-wrap">
-              <select class="input input-select" id="servicio" name="servicio">
-                <option value="">Elige un servicio</option>
-                <option value="Corte">Corte</option>
-                <option value="Corte y barba">Corte y barba</option>
-                <option value="Barba">Barba</option>
-                <option value="Cejas / perfilado">Cejas / perfilado</option>
-                <option value="Otro">Otro</option>
-              </select>
-              <span class="select-caret" aria-hidden="true">
-                <svg viewBox="0 0 16 16" width="16" height="16" fill="none"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-              </span>
-            </div>
-          </div>
-
-          <p class="form-error" id="form-error" role="alert" aria-live="polite"></p>
-
-          <button type="submit" class="btn btn-primary" id="btn-sacar">
-            <span class="btn-label">Sacar mi turno</span>
-            <span class="btn-spinner" aria-hidden="true"></span>
-          </button>
-
-          <p class="form-note">
-            <svg class="form-note-icon" viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.5" stroke="currentColor"/><path d="M8 7.5V11" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><circle cx="8" cy="5.25" r=".5" fill="currentColor"/></svg>
-            <span>Atendemos en el orden en que se registra cada persona.</span>
-          </p>
-        </form>
-      </section>
-    </div>
-
-    <section class="card card-queue" aria-labelledby="cola-titulo">
-      <div class="card-head card-head-row">
+    <section class="section" aria-labelledby="barberos-titulo">
+      <div class="section-head">
         <div>
-          <p class="card-label" id="cola-titulo">Fila de espera</p>
-          <p class="card-sub" id="cola-sub">Las personas aparecerán aquí cuando saquen su turno.</p>
+          <p class="section-kicker">Paso 1</p>
+          <h2 class="section-title" id="barberos-titulo">Nuestros barberos</h2>
+          <p class="section-sub">Toca un barbero para ver su fila y sacar tu turno.</p>
         </div>
-        <button type="button" class="btn btn-ghost btn-small btn-refresh" id="btn-refrescar" aria-label="Actualizar la lista">
+        <button type="button" class="btn btn-ghost btn-small btn-refresh" id="btn-refrescar" aria-label="Actualizar disponibilidad">
           <svg class="icon-refresh" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
             <path d="M4 7a6 6 0 0 1 10.2-2.4M16 3v4h-4" stroke-linecap="round"/>
             <path d="M16 13a6 6 0 0 1-10.2 2.4M4 17v-4h4" stroke-linecap="round"/>
@@ -158,21 +63,165 @@
         </button>
       </div>
 
-      <div class="queue-live visually-hidden" id="cola-anuncio" role="status" aria-live="polite" aria-atomic="true"></div>
-
-      <ul class="queue-list" id="lista-espera" aria-label="Personas en espera" aria-describedby="cola-sub">
+      <div class="barber-grid" id="barber-grid" aria-label="Lista de barberos">
         <!-- Renderizado por JS -->
-      </ul>
+      </div>
+    </section>
 
-      <div class="queue-empty" id="cola-vacia">
-        <div class="queue-empty-icon" aria-hidden="true">
-          <svg viewBox="0 0 48 48" width="48" height="48" fill="none">
-            <circle cx="24" cy="24" r="18" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 3"/>
-            <path d="M17 24h14M24 17v14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-          </svg>
+    <section class="section section-booking" id="seccion-turno" aria-labelledby="turno-titulo">
+      <div class="section-head">
+        <div>
+          <p class="section-kicker">Paso 2</p>
+          <h2 class="section-title" id="turno-titulo">Saca tu turno</h2>
+          <p class="section-sub" id="turno-sub">Selecciona un barbero arriba para continuar.</p>
         </div>
-        <p class="queue-empty-title">No hay nadie en espera</p>
-        <p class="queue-empty-text">Sé el primero en sacar un turno.</p>
+      </div>
+
+      <div class="booking-layout">
+        <div class="card card-selected-barber" id="card-barbero-seleccionado">
+          <div class="selected-empty" id="selected-empty">
+            <div class="selected-empty-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 9a7 7 0 0 1 14 0" stroke-linecap="round"/></svg>
+            </div>
+            <p class="selected-empty-title">Ningún barbero seleccionado</p>
+            <p class="selected-empty-text">Elige un barbero para ver su disponibilidad y tomar tu turno.</p>
+          </div>
+
+          <div class="selected-barber" id="selected-barber" hidden>
+            <div class="selected-barber-top">
+              <div class="selected-photo-wrap">
+                <img id="sel-photo" class="selected-photo" src="" alt="" width="96" height="96">
+                <span class="selected-availability-dot" id="sel-dot" aria-hidden="true"></span>
+              </div>
+              <div class="selected-barber-info">
+                <p class="selected-label">Barbero seleccionado</p>
+                <p class="selected-name" id="sel-name"></p>
+                <p class="selected-role" id="sel-role"></p>
+                <p class="selected-status" id="sel-status">
+                  <span class="status-badge" id="sel-badge">Disponible</span>
+                </p>
+              </div>
+            </div>
+
+            <div class="selected-stats">
+              <div class="mini-stat">
+                <p class="mini-stat-value" id="sel-current">—</p>
+                <p class="mini-stat-label">Atendiendo</p>
+              </div>
+              <div class="mini-stat">
+                <p class="mini-stat-value" id="sel-waiting">0</p>
+                <p class="mini-stat-label">En espera</p>
+              </div>
+              <div class="mini-stat">
+                <p class="mini-stat-value" id="sel-served">0</p>
+                <p class="mini-stat-label">Atendidos</p>
+              </div>
+            </div>
+
+            <div class="selected-now" aria-live="polite">
+              <p class="selected-now-label">Turno actual</p>
+              <p class="selected-now-value"><span class="hash">#</span><span id="sel-now-number">—</span></p>
+              <p class="selected-now-name" id="sel-now-name">Sin atender</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="card card-form">
+          <div id="ticket-resultado" class="ticket-result" hidden>
+            <p class="ticket-kicker">Tu turno está listo</p>
+            <p class="ticket-number"><span class="hash">#</span><span id="mi-numero">—</span></p>
+            <p class="ticket-for">Con <span id="mi-barbero" class="ticket-for-name"></span></p>
+            <p class="ticket-name" id="mi-nombre-display"></p>
+            <div class="ticket-status" id="mi-estado" role="status" aria-live="polite">
+              <span class="ticket-status-icon" aria-hidden="true">
+                <svg viewBox="0 0 20 20" width="18" height="18" fill="none"><circle cx="10" cy="10" r="7.5" stroke="currentColor" stroke-width="1.5"/><path d="M10 6v4l2.5 1.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+              </span>
+              <span id="mi-estado-texto">Estás en la lista</span>
+            </div>
+            <p class="ticket-ahead" id="mi-posicion"></p>
+            <button type="button" class="btn btn-ghost btn-small" id="btn-otro-turno">Sacar otro turno</button>
+          </div>
+
+          <form id="form-turno" class="ticket-form" novalidate>
+            <div class="form-top">
+              <p class="form-top-title">Reserva tu lugar</p>
+              <p class="form-top-sub">Completa tu nombre y te asignamos el siguiente número.</p>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="barbero-select">Barbero <span class="req" aria-hidden="true">*</span><span class="visually-hidden">(obligatorio)</span></label>
+              <div class="select-wrap">
+                <select class="input input-select" id="barbero-select" name="barbero" required aria-required="true" aria-describedby="barbero-error">
+                  <option value="">Selecciona un barbero</option>
+                </select>
+                <span class="select-caret" aria-hidden="true">
+                  <svg viewBox="0 0 16 16" width="16" height="16" fill="none"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                </span>
+              </div>
+              <p class="field-error" id="barbero-error" role="status" aria-live="polite"></p>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="nombre">Tu nombre <span class="req" aria-hidden="true">*</span><span class="visually-hidden">(obligatorio)</span></label>
+              <input class="input" id="nombre" name="nombre" type="text" autocomplete="name" maxlength="40" required aria-required="true" aria-describedby="nombre-error" placeholder="Ej. Carlos">
+              <p class="field-error" id="nombre-error" role="status" aria-live="polite"></p>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="servicio">Servicio <span class="field-optional">(opcional)</span></label>
+              <div class="select-wrap">
+                <select class="input input-select" id="servicio" name="servicio">
+                  <option value="">Elige un servicio</option>
+                  <option value="Corte">Corte</option>
+                  <option value="Corte y barba">Corte y barba</option>
+                  <option value="Barba">Barba</option>
+                  <option value="Cejas / perfilado">Cejas / perfilado</option>
+                  <option value="Otro">Otro</option>
+                </select>
+                <span class="select-caret" aria-hidden="true">
+                  <svg viewBox="0 0 16 16" width="16" height="16" fill="none"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                </span>
+              </div>
+            </div>
+
+            <p class="form-error" id="form-error" role="alert" aria-live="polite"></p>
+
+            <button type="submit" class="btn btn-primary" id="btn-sacar">
+              <span class="btn-label">Confirmar mi turno</span>
+              <span class="btn-spinner" aria-hidden="true"></span>
+            </button>
+
+            <p class="form-note">
+              <svg class="form-note-icon" viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.5" stroke="currentColor"/><path d="M8 7.5V11" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><circle cx="8" cy="5.25" r=".5" fill="currentColor"/></svg>
+              <span>La atención es por orden de llegada para el barbero que elijas.</span>
+            </p>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="cola-titulo">
+      <div class="section-head">
+        <div>
+          <p class="section-kicker">En vivo</p>
+          <h2 class="section-title" id="cola-titulo">Fila de espera</h2>
+          <p class="section-sub" id="cola-sub">Selecciona un barbero para ver su fila.</p>
+        </div>
+      </div>
+
+      <div class="card card-queue">
+        <div class="queue-live visually-hidden" id="cola-anuncio" role="status" aria-live="polite" aria-atomic="true"></div>
+        <ul class="queue-list" id="lista-espera" aria-label="Personas en espera" aria-describedby="cola-sub"></ul>
+        <div class="queue-empty" id="cola-vacia">
+          <div class="queue-empty-icon" aria-hidden="true">
+            <svg viewBox="0 0 48 48" width="48" height="48" fill="none">
+              <circle cx="24" cy="24" r="18" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 3"/>
+              <path d="M17 24h14M24 17v14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <p class="queue-empty-title">No hay nadie en espera</p>
+          <p class="queue-empty-text">Cuando alguien saque turno, aparecerá aquí.</p>
+        </div>
       </div>
     </section>
   </main>
@@ -183,7 +232,7 @@
         <span class="footer-mark" aria-hidden="true">✂</span>
         <span>Barbería</span>
       </p>
-      <p class="footer-note">La lista se actualiza sola cada pocos segundos.</p>
+      <p class="footer-note">Los turnos se actualizan automáticamente.</p>
       <p class="footer-admin"><a class="footer-link" href="admin.html">Acceso barbero</a></p>
     </div>
   </footer>
