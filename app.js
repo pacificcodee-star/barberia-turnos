@@ -1,6 +1,6 @@
-/**
- * Turnos Barbería - Cliente
- * Flujo: barbero -> servicio -> datos -> turno con QR/código.
+﻿/**
+ * Turnos BarberÃ­a - Cliente
+ * Flujo: barbero -> servicio -> datos -> turno con QR/cÃ³digo.
  */
 (function () {
   'use strict';
@@ -11,9 +11,9 @@
   var POLL_MS = 5000;
 
   var BARBERS = [
-    { id: 'carlos', name: 'Carlos', role: 'Cortes clásicos y fade', photo: 'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&w=400&h=400&q=75' },
+    { id: 'carlos', name: 'Carlos', role: 'Cortes clÃ¡sicos y fade', photo: 'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&w=400&h=400&q=75' },
     { id: 'miguel', name: 'Miguel', role: 'Barba y perfilado', photo: 'https://images.unsplash.com/photo-1621605815971-fbc98d665033?auto=format&fit=crop&w=400&h=400&q=75' },
-    { id: 'andres', name: 'Andrés', role: 'Corte moderno y tijera', photo: 'https://images.unsplash.com/photo-1599351431202-1e0f0137899a?auto=format&fit=crop&w=400&h=400&q=75' }
+    { id: 'andres', name: 'AndrÃ©s', role: 'Corte moderno y tijera', photo: 'https://images.unsplash.com/photo-1599351431202-1e0f0137899a?auto=format&fit=crop&w=400&h=400&q=75' }
   ];
 
   var state = { lastNumber: 0, barbers: {} };
@@ -162,7 +162,7 @@
   async function apiPost(payload) {
     var res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(payload) });
     var data = await res.json().catch(function () { return {}; });
-    if (!res.ok) { var err = new Error(data && data.error ? data.error : 'No se pudo completar la acción.'); err.status = res.status; throw err; }
+    if (!res.ok) { var err = new Error(data && data.error ? data.error : 'No se pudo completar la acciÃ³n.'); err.status = res.status; throw err; }
     return normalizeState(data);
   }
   async function fetchState() {
@@ -262,12 +262,12 @@
 
   function renderSummary() {
     var b = getBarber(selectedBarberId);
-    if (summaryBarber) summaryBarber.textContent = b ? b.name : '—';
+    if (summaryBarber) summaryBarber.textContent = b ? b.name : 'â€”';
     var price = '';
     for (var i = 0; i < serviceOptionBtns.length; i++) {
       if (serviceOptionBtns[i].dataset.service === serviceInput.value) { price = serviceOptionBtns[i].dataset.price || ''; break; }
     }
-    if (summaryService) summaryService.textContent = serviceInput.value ? (serviceInput.value + (price ? ' (' + price + ')' : '')) : '—';
+    if (summaryService) summaryService.textContent = serviceInput.value ? (serviceInput.value + (price ? ' (' + price + ')' : '')) : 'â€”';
   }
 
   function setService(value) {
@@ -337,9 +337,9 @@
     myNameEl.textContent = displayName ? ('Nombre: ' + displayName) : '';
     myServiceEl.textContent = mine.service ? ('Servicio: ' + mine.service) : '';
     myPhoneEl.textContent = mine.phone ? ('WhatsApp: ' + mine.phone) : '';
-    myCodeEl.textContent = mine.code || '—';
+    myCodeEl.textContent = mine.code || 'â€”';
     myQr.src = mine.code ? qrUrl(mine.code) : '';
-    myQr.alt = mine.code ? 'Código QR del turno ' + mine.code : 'Código QR del turno';
+    myQr.alt = mine.code ? 'CÃ³digo QR del turno ' + mine.code : 'CÃ³digo QR del turno';
 
     myStatusEl.className = 'ticket-status';
     myPositionEl.textContent = '';
@@ -351,23 +351,23 @@
 
     if (bs.currentNumber === mine.number) {
       myStatusEl.classList.add('is-ready');
-      myStatusText.textContent = '¡Es tu turno! Pasa con ' + (barber ? barber.name : 'el barbero') + '.';
+      myStatusText.textContent = 'Â¡Es tu turno! Pasa con ' + (barber ? barber.name : 'el barbero') + '.';
       announce('Es tu turno. Pasa con el barbero.');
     } else if (waitingIndex >= 0) {
       var ahead = waitingIndex;
-      var aheadText = ahead === 0 ? 'Eres el siguiente. Prepárate.' : (ahead === 1 ? 'Hay 1 persona delante de ti.' : 'Hay ' + ahead + ' personas delante de ti.');
-      myStatusText.textContent = waitingIndex === 0 ? 'Eres el siguiente' : 'Estás en la lista';
+      var aheadText = ahead === 0 ? 'Eres el siguiente. PrepÃ¡rate.' : (ahead === 1 ? 'Hay 1 persona delante de ti.' : 'Hay ' + ahead + ' personas delante de ti.');
+      myStatusText.textContent = waitingIndex === 0 ? 'Eres el siguiente' : 'EstÃ¡s en la lista';
       myPositionEl.textContent = aheadText;
     } else if (state.lastNumber === 0 && bs.currentNumber === 0 && bs.waiting.length === 0 && bs.servedCount === 0) {
-      myStatusText.textContent = 'La fila se reinició.';
-      myPositionEl.textContent = 'Si aún necesitas atención, saca un turno nuevo.';
+      myStatusText.textContent = 'La fila se reiniciÃ³.';
+      myPositionEl.textContent = 'Si aÃºn necesitas atenciÃ³n, saca un turno nuevo.';
     } else if (mine.number <= state.lastNumber) {
       myStatusEl.classList.add('is-done');
       myStatusText.textContent = 'Este turno ya fue atendido.';
       myPositionEl.textContent = 'Gracias por tu visita.';
     } else {
-      myStatusText.textContent = 'Tu turno ya no está en la fila.';
-      myPositionEl.textContent = 'Si aún necesitas atención, saca un turno nuevo.';
+      myStatusText.textContent = 'Tu turno ya no estÃ¡ en la fila.';
+      myPositionEl.textContent = 'Si aÃºn necesitas atenciÃ³n, saca un turno nuevo.';
     }
   }
 
@@ -417,13 +417,13 @@
     var result = findTurnByCode(code);
     lookupResult.hidden = false;
     if (!result) {
-      lookupResultBody.innerHTML = '<p class="lookup-not-found">No se encontró un turno con el código <strong>' + escapeHtml(cleanCode(code)) + '</strong>. Verifica el código e intenta de nuevo.</p>';
+      lookupResultBody.innerHTML = '<p class="lookup-not-found">No se encontrÃ³ un turno con el cÃ³digo <strong>' + escapeHtml(cleanCode(code)) + '</strong>. Verifica el cÃ³digo e intenta de nuevo.</p>';
       return;
     }
     var statusText = '';
     var statusClass = '';
     if (result.type === 'current') {
-      statusText = '¡Es tu turno! Pasa con ' + escapeHtml(result.barber.name) + '.';
+      statusText = 'Â¡Es tu turno! Pasa con ' + escapeHtml(result.barber.name) + '.';
       statusClass = 'is-ready';
     } else {
       var ahead = result.ahead;
@@ -442,9 +442,9 @@
         '</div>' +
         '<div class="lookup-found-code">' +
           '<img class="qr-img" src="' + qrUrl(result.code) + '" alt="QR del turno ' + escapeHtml(result.code) + '" width="140" height="140" loading="lazy">' +
-          '<p class="ticket-code-label">Código</p>' +
+          '<p class="ticket-code-label">CÃ³digo</p>' +
           '<p class="ticket-code">' + escapeHtml(result.code) + '</p>' +
-          '<a class="btn btn-ghost btn-small" href="turno.html?code=' + encodeURIComponent(result.code) + '" target="_blank" rel="noopener">Abrir turno</a>' +
+          '<a class="btn btn-ghost btn-small" href="turno?code=' + encodeURIComponent(result.code) + '" target="_blank" rel="noopener">Abrir turno</a>' +
         '</div>' +
       '</div>';
   }
@@ -499,7 +499,7 @@
       ok = false;
     }
     if (!phone || !isValidCoPhone(phone)) {
-      phoneError.textContent = 'Escribe un WhatsApp válido de 10 dígitos.';
+      phoneError.textContent = 'Escribe un WhatsApp vÃ¡lido de 10 dÃ­gitos.';
       phoneInput.setAttribute('aria-invalid', 'true');
       if (ok) phoneInput.focus();
       ok = false;
@@ -533,7 +533,7 @@
       barberSelect.value = barberId;
       selectedBarberId = barberId;
       render();
-      var ticketUrl = 'turno.html?code=' + encodeURIComponent(myCode);
+      var ticketUrl = 'turno?code=' + encodeURIComponent(myCode);
       if (ticketWindow && !ticketWindow.closed) {
         ticketWindow.location.href = ticketUrl;
       } else {
@@ -587,11 +587,11 @@
       try {
         await navigator.clipboard.writeText(mine.code);
         btnCopyCode.textContent = 'Copiado';
-        setTimeout(function () { btnCopyCode.textContent = 'Copiar código'; }, 1600);
+        setTimeout(function () { btnCopyCode.textContent = 'Copiar cÃ³digo'; }, 1600);
       } catch (e) {
         lookupCodeInput.value = mine.code;
-        btnCopyCode.textContent = 'Cópialo manualmente';
-        setTimeout(function () { btnCopyCode.textContent = 'Copiar código'; }, 1600);
+        btnCopyCode.textContent = 'CÃ³pialo manualmente';
+        setTimeout(function () { btnCopyCode.textContent = 'Copiar cÃ³digo'; }, 1600);
       }
     });
   }
@@ -650,3 +650,4 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
+
