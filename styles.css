@@ -660,3 +660,18 @@ input:focus-visible, select:focus-visible { outline: var(--focus-ring-width) sol
 
 /* hide old layout artifacts if any remain */
 .steps-layout { display: block; }
+/* phone + extra fields */
+.phone-input { display: flex; align-items: stretch; gap: 0; }
+.phone-prefix {
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 0 14px; min-height: 52px;
+  font-size: 0.95rem; font-weight: 700; color: var(--color-fg);
+  background: var(--color-surface-2); border: 1px solid #cfd6d2; border-right: 0;
+  border-radius: 10px 0 0 10px; white-space: nowrap;
+}
+.phone-number { border-radius: 0 10px 10px 0 !important; }
+.field-hint { font-size: 0.76rem; color: var(--color-fg-muted); line-height: 1.5; margin-top: -2px; }
+.ticket-phone { font-size: 0.88rem; color: var(--color-fg-muted); margin-top: 4px; }
+.phone-input:focus-within .phone-prefix { border-color: var(--color-focus); }
+.phone-input:has(.input:disabled) .phone-prefix { background: #f6f7f7; color: #7b8482; }
+.phone-input:has(.input[aria-invalid="true"]) .phone-prefix { border-color: #d06a5f; background: #fffafa; }

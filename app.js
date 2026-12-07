@@ -27,7 +27,11 @@
   var barberSelect = document.getElementById('barbero-select');
   var serviceInput = document.getElementById('servicio');
   var nameInput = document.getElementById('nombre');
+  var lastNameInput = document.getElementById('apellido');
+  var phoneInput = document.getElementById('whatsapp');
   var nameError = document.getElementById('nombre-error');
+  var lastNameError = document.getElementById('apellido-error');
+  var phoneError = document.getElementById('whatsapp-error');
   var barberError = document.getElementById('barbero-error');
   var serviceError = document.getElementById('servicio-error');
   var formError = document.getElementById('form-error');
@@ -50,6 +54,7 @@
   var myBarberEl = document.getElementById('mi-barbero');
   var myNameEl = document.getElementById('mi-nombre-display');
   var myServiceEl = document.getElementById('mi-servicio-display');
+  var myPhoneEl = document.getElementById('mi-telefono-display');
   var myStatusEl = document.getElementById('mi-estado');
   var myStatusText = document.getElementById('mi-estado-texto');
   var myPositionEl = document.getElementById('mi-posicion');
@@ -66,10 +71,19 @@
 
   // --- helpers ---
   function defaultBarberState() {
-    return { currentNumber: 0, currentName: '', currentService: '', currentCode: '', servedCount: 0, waiting: [] };
+    return { currentNumber: 0, currentName: '', currentLastName: '', currentPhone: '', currentService: '', currentCode: '', servedCount: 0, waiting: [] };
   }
   function toInt(v) { var n = Number(v); return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0; }
   function cleanCode(v) { return String(v || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 24); }
+  function cleanPhone(v) {
+    var digits = String(v || '').replace(/\D/g, '');
+    if (!digits) return '';
+    if (digits.indexOf('57') === 0 && digits.length > 10) digits = digits.slice(2);
+    if (digits.length > 10) digits = digits.slice(-10);
+    return '+57' + digits;
+  }
+  function isValidCoPhone(v) { return /^\+57\d{10}$/.test(String(v || '')); }
+  function fullName(name, lastName) { return (String(name || '').trim() + ' ' + String(lastName || '').trim()).trim(); }
   function getBarber(id) { for (var i = 0; i < BARBERS.length; i++) if (BARBERS[i].id === id) return BARBERS[i]; return null; }
   function getBarberState(id) { return (state.barbers && state.barbers[id]) ? normalizeBarber(state.barbers[id]) : defaultBarberState(); }
   function normalizeState(s) {
@@ -86,6 +100,8 @@
     if (!b || typeof b !== 'object') return base;
     base.currentNumber = toInt(b.currentNumber);
     base.currentName = typeof b.currentName === 'string' ? b.currentName : '';
+    base.currentLastName = typeof b.currentLastName === 'string' ? b.currentLastName : '';
+    base.currentPhone = typeof b.currentPhone === 'string' ? b.currentPhone : '';
     base.currentService = typeof b.currentService === 'string' ? b.currentService : '';
     base.currentCode = typeof b.currentCode === 'string' ? cleanCode(b.currentCode) : '';
     base.servedCount = toInt(b.servedCount);
@@ -93,6 +109,8 @@
       return {
         number: toInt(item.number),
         name: typeof item.name === 'string' ? item.name : 'Cliente',
+        lastName: typeof item.lastName === 'string' ? item.lastName : '',
+        phone: typeof item.phone === 'string' ? item.phone : '',
         service: typeof item.service === 'string' ? item.service : '',
         code: typeof item.code === 'string' ? cleanCode(item.code) : '',
         joinedAt: typeof item.joinedAt === 'string' ? item.joinedAt : ''
@@ -113,6 +131,8 @@
       var p = JSON.parse(raw);
       if (!p || typeof p.number !== 'number' || !p.barberId) return null;
       p.code = cleanCode(p.code);
+      p.lastName = typeof p.lastName === 'string' ? p.lastName : '';
+      p.phone = typeof p.phone === 'string' ? p.phone : '';
       return p;
     } catch (e) { return null; }
   }
@@ -152,9 +172,9 @@
   async function fetchState() {
     try { state = await apiGet(); return state; } catch (e) { state = loadLocal(); return state; }
   }
-  async function joinQueue(barberId, name, service, code) {
+  async function joinQueue(barberId, name, lastName, phone, service, code) {
     try {
-      state = await apiPost({ action: 'join', barberId: barberId, name: name, service: service, code: code });
+      state = await apiPost({ action: 'join', barberId: barberId, name: name, lastName: lastName, phone: phone, service: service, code: code });
       saveLocal(state);
       return state;
     } catch (e) {
@@ -162,7 +182,7 @@
       state = loadLocal();
       var b = state.barbers[barberId] || defaultBarberState();
       var next = state.lastNumber + 1;
-      b.waiting.push({ number: next, name: name, service: service, code: code, joinedAt: new Date().toISOString() });
+      b.waiting.push({ number: next, name: name, lastName: lastName, phone: phone, service: service, code: code, joinedAt: new Date().toISOString() });
       state.lastNumber = next;
       state.barbers[barberId] = b;
       saveLocal(state);
@@ -266,17 +286,24 @@
   function syncFormState() {
     var hasBarber = !!selectedBarberId;
     var hasService = !!serviceInput.value;
+    var ready = hasBarber && hasService;
     serviceInput.disabled = !hasBarber;
-    nameInput.disabled = !(hasBarber && hasService);
-    submitBtn.disabled = !(hasBarber && hasService);
+    nameInput.disabled = !ready;
+    lastNameInput.disabled = !ready;
+    phoneInput.disabled = !ready;
+    submitBtn.disabled = !ready;
   }
 
   function clearFieldErrors() {
     nameError.textContent = '';
+    lastNameError.textContent = '';
+    phoneError.textContent = '';
     barberError.textContent = '';
     serviceError.textContent = '';
     formError.textContent = '';
     nameInput.removeAttribute('aria-invalid');
+    lastNameInput.removeAttribute('aria-invalid');
+    phoneInput.removeAttribute('aria-invalid');
     barberSelect.removeAttribute('aria-invalid');
     serviceInput.removeAttribute('aria-invalid');
   }
@@ -295,8 +322,10 @@
     ticketResult.hidden = false;
     myNumberEl.textContent = String(mine.number);
     myBarberEl.textContent = barber ? barber.name : 'Barbero';
-    myNameEl.textContent = mine.name ? ('Nombre: ' + mine.name) : '';
+    var displayName = fullName(mine.name, mine.lastName) || mine.name || '';
+    myNameEl.textContent = displayName ? ('Nombre: ' + displayName) : '';
     myServiceEl.textContent = mine.service ? ('Servicio: ' + mine.service) : '';
+    myPhoneEl.textContent = mine.phone ? ('WhatsApp: ' + mine.phone) : '';
     myCodeEl.textContent = mine.code || '—';
     myQr.src = mine.code ? qrUrl(mine.code) : '';
     myQr.alt = mine.code ? 'Código QR del turno ' + mine.code : 'Código QR del turno';
@@ -361,12 +390,12 @@
       var b = BARBERS[i];
       var bs = getBarberState(b.id);
       if (cleanCode(bs.currentCode) === needle && bs.currentNumber > 0) {
-        return { type: 'current', barber: b, barberState: bs, number: bs.currentNumber, name: bs.currentName, service: bs.currentService, code: bs.currentCode };
+        return { type: 'current', barber: b, barberState: bs, number: bs.currentNumber, name: bs.currentName, lastName: bs.currentLastName, phone: bs.currentPhone, service: bs.currentService, code: bs.currentCode };
       }
       for (var j = 0; j < bs.waiting.length; j++) {
         var item = bs.waiting[j];
         if (cleanCode(item.code) === needle) {
-          return { type: 'waiting', barber: b, barberState: bs, number: item.number, name: item.name, service: item.service, code: item.code, ahead: j };
+          return { type: 'waiting', barber: b, barberState: bs, number: item.number, name: item.name, lastName: item.lastName, phone: item.phone, service: item.service, code: item.code, ahead: j };
         }
       }
     }
@@ -389,12 +418,14 @@
       var ahead = result.ahead;
       statusText = ahead === 0 ? 'Eres el siguiente.' : (ahead === 1 ? 'Hay 1 persona delante de ti.' : 'Hay ' + ahead + ' personas delante de ti.');
     }
+    var displayName = fullName(result.name, result.lastName) || result.name || 'Cliente';
     lookupResultBody.innerHTML =
       '<div class="lookup-found">' +
         '<div class="lookup-found-main">' +
           '<p class="ticket-number lookup-number"><span class="hash">#</span>' + result.number + '</p>' +
           '<p class="ticket-for">Con <span class="ticket-for-name">' + escapeHtml(result.barber.name) + '</span></p>' +
-          '<p class="ticket-name">Nombre: ' + escapeHtml(result.name || 'Cliente') + '</p>' +
+          '<p class="ticket-name">Nombre: ' + escapeHtml(displayName) + '</p>' +
+          (result.phone ? '<p class="ticket-phone">WhatsApp: ' + escapeHtml(result.phone) + '</p>' : '') +
           (result.service ? '<p class="ticket-service">Servicio: ' + escapeHtml(result.service) + '</p>' : '') +
           '<div class="ticket-status ' + statusClass + '"><span>' + statusText + '</span></div>' +
         '</div>' +
@@ -417,6 +448,8 @@
 
     var barberId = barberSelect.value;
     var name = nameInput.value.trim();
+    var lastName = lastNameInput.value.trim();
+    var phone = cleanPhone(phoneInput.value);
     var service = serviceInput.value;
     var ok = true;
 
@@ -432,7 +465,7 @@
       ok = false;
     }
     if (!name) {
-      nameError.textContent = 'Escribe tu nombre para confirmar el turno.';
+      nameError.textContent = 'Escribe tu nombre.';
       nameInput.setAttribute('aria-invalid', 'true');
       if (ok) nameInput.focus();
       ok = false;
@@ -440,6 +473,23 @@
       nameError.textContent = 'El nombre es muy corto.';
       nameInput.setAttribute('aria-invalid', 'true');
       if (ok) nameInput.focus();
+      ok = false;
+    }
+    if (!lastName) {
+      lastNameError.textContent = 'Escribe tu apellido.';
+      lastNameInput.setAttribute('aria-invalid', 'true');
+      if (ok) lastNameInput.focus();
+      ok = false;
+    } else if (lastName.length < 2) {
+      lastNameError.textContent = 'El apellido es muy corto.';
+      lastNameInput.setAttribute('aria-invalid', 'true');
+      if (ok) lastNameInput.focus();
+      ok = false;
+    }
+    if (!phone || !isValidCoPhone(phone)) {
+      phoneError.textContent = 'Escribe un WhatsApp válido de 10 dígitos.';
+      phoneInput.setAttribute('aria-invalid', 'true');
+      if (ok) phoneInput.focus();
       ok = false;
     }
     if (!ok) return;
@@ -450,17 +500,21 @@
     formError.textContent = '';
 
     try {
-      // precompute a code (also server will accept it)
       var provisional = makeClientCode(barberId, state.lastNumber + 1);
-      await joinQueue(barberId, name, service, provisional);
+      await joinQueue(barberId, name, lastName, phone, service, provisional);
       var bs = getBarberState(barberId);
       var myNumber = state.lastNumber;
       var myCode = provisional;
-      // find actual record (server may have assigned different code)
+      var myPhone = phone;
       for (var i = bs.waiting.length - 1; i >= 0; i--) {
-        if (bs.waiting[i].name === name && bs.waiting[i].service === service) { myNumber = bs.waiting[i].number; myCode = bs.waiting[i].code || myCode; break; }
+        if (bs.waiting[i].name === name && bs.waiting[i].lastName === lastName && bs.waiting[i].service === service) {
+          myNumber = bs.waiting[i].number;
+          myCode = bs.waiting[i].code || myCode;
+          myPhone = bs.waiting[i].phone || myPhone;
+          break;
+        }
       }
-      setMyTurn({ number: myNumber, name: name, service: service, barberId: barberId, code: myCode });
+      setMyTurn({ number: myNumber, name: name, lastName: lastName, phone: myPhone, service: service, barberId: barberId, code: myCode });
       form.reset();
       barberSelect.value = barberId;
       selectedBarberId = barberId;
@@ -480,6 +534,13 @@
     renderSummary(); syncFormState();
   });
   nameInput.addEventListener('input', function () { nameError.textContent = ''; nameInput.removeAttribute('aria-invalid'); });
+  lastNameInput.addEventListener('input', function () { lastNameError.textContent = ''; lastNameInput.removeAttribute('aria-invalid'); });
+  phoneInput.addEventListener('input', function () {
+    phoneError.textContent = ''; phoneInput.removeAttribute('aria-invalid');
+    var digits = phoneInput.value.replace(/\D/g, '');
+    if (digits.indexOf('57') === 0 && digits.length > 10) digits = digits.slice(2);
+    phoneInput.value = digits.slice(0, 10);
+  });
   barberSelect.addEventListener('change', function () {
     barberError.textContent = ''; barberSelect.removeAttribute('aria-invalid');
     if (barberSelect.value) selectBarber(barberSelect.value, false);

@@ -51,17 +51,21 @@
   var admServed = document.getElementById('adm-served');
   var admLast = document.getElementById('adm-last');
 
-  function defaultBarberState() { return { currentNumber: 0, currentName: '', currentService: '', servedCount: 0, waiting: [] }; }
+  function defaultBarberState() { return { currentNumber: 0, currentName: '', currentLastName: '', currentPhone: '', currentService: '', currentCode: '', servedCount: 0, waiting: [] }; }
   function toInt(v) { var n = Number(v); return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0; }
+  function fullName(name,lastName){ return (String(name||'').trim() + ' ' + String(lastName||'').trim()).trim(); }
   function normalizeBarber(b) {
     var base = defaultBarberState();
     if (!b || typeof b !== 'object') return base;
     base.currentNumber = toInt(b.currentNumber);
     base.currentName = typeof b.currentName === 'string' ? b.currentName : '';
+    base.currentLastName = typeof b.currentLastName === 'string' ? b.currentLastName : '';
+    base.currentPhone = typeof b.currentPhone === 'string' ? b.currentPhone : '';
     base.currentService = typeof b.currentService === 'string' ? b.currentService : '';
+    base.currentCode = typeof b.currentCode === 'string' ? b.currentCode : '';
     base.servedCount = toInt(b.servedCount);
     base.waiting = Array.isArray(b.waiting) ? b.waiting.map(function (item) {
-      return { number: toInt(item.number), name: typeof item.name === 'string' ? item.name : 'Cliente', service: typeof item.service === 'string' ? item.service : '', joinedAt: typeof item.joinedAt === 'string' ? item.joinedAt : '' };
+      return { number: toInt(item.number), name: typeof item.name === 'string' ? item.name : 'Cliente', lastName: typeof item.lastName === 'string' ? item.lastName : '', phone: typeof item.phone === 'string' ? item.phone : '', service: typeof item.service === 'string' ? item.service : '', code: typeof item.code === 'string' ? item.code : '', joinedAt: typeof item.joinedAt === 'string' ? item.joinedAt : '' };
     }).filter(function (item) { return item.number > 0; }) : [];
     return base;
   }
@@ -237,11 +241,14 @@
     bs.waiting.forEach(function (item, index) {
       var li = document.createElement('li');
       li.className = 'queue-item';
-      var info = '<div class="queue-info"><p class="queue-name"></p>' + (item.service ? '<p class="queue-service"></p>' : '') + '</div>';
+      var meta = [];
+      if (item.phone) meta.push(item.phone);
+      if (item.service) meta.push(item.service);
+      var info = '<div class="queue-info"><p class="queue-name"></p>' + (meta.length ? '<p class="queue-service"></p>' : '') + '</div>';
       li.innerHTML = '<span class="queue-pos">#' + item.number + '</span>' + info + '<span class="queue-badge ' + (index === 0 ? '' : 'queue-badge-muted') + '">' + (index === 0 ? 'Siguiente' : 'Espera') + '</span>';
-      li.querySelector('.queue-name').textContent = item.name;
+      li.querySelector('.queue-name').textContent = fullName(item.name, item.lastName) || item.name;
       var svc = li.querySelector('.queue-service');
-      if (svc) svc.textContent = item.service;
+      if (svc) { var meta=[]; if (item.phone) meta.push(item.phone); if (item.service) meta.push(item.service); svc.textContent = meta.join(' · '); }
       queueList.appendChild(li);
     });
   }

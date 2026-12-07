@@ -10,6 +10,8 @@ const STATE_KEY = 'queue_state_v2';
 const DEFAULT_BARBER = () => ({
   currentNumber: 0,
   currentName: '',
+  currentLastName: '',
+  currentPhone: '',
   currentService: '',
   currentCode: '',
   servedCount: 0,
@@ -55,6 +57,20 @@ function cleanCode(code) {
   return String(code || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 24);
 }
 
+function cleanPhone(phone) {
+  let digits = String(phone || '').replace(/\D/g, '');
+  if (!digits) return '';
+  // quitar prefijo 57 si ya viene, para normalizar
+  if (digits.startsWith('57') && digits.length > 10) digits = digits.slice(2);
+  // quedarnos con los últimos 10 dígitos (móvil CO)
+  if (digits.length > 10) digits = digits.slice(-10);
+  return '+57' + digits;
+}
+
+function isValidCoPhone(phone) {
+  return /^\+57\d{10}$/.test(String(phone || ''));
+}
+
 function makeCode(barberId, number) {
   const rand = Math.random().toString(36).toUpperCase().slice(2, 6).padEnd(4, '0');
   const prefix = (barberId || 'T').slice(0, 2).toUpperCase();
@@ -66,6 +82,8 @@ function normalizeBarber(b) {
   if (!b || typeof b !== 'object') return base;
   base.currentNumber = toInt(b.currentNumber);
   base.currentName = typeof b.currentName === 'string' ? b.currentName.slice(0, 60) : '';
+  base.currentLastName = typeof b.currentLastName === 'string' ? b.currentLastName.slice(0, 60) : '';
+  base.currentPhone = typeof b.currentPhone === 'string' ? b.currentPhone.slice(0, 20) : '';
   base.currentService = typeof b.currentService === 'string' ? b.currentService.slice(0, 60) : '';
   base.currentCode = typeof b.currentCode === 'string' ? cleanCode(b.currentCode) : '';
   base.servedCount = toInt(b.servedCount);
@@ -73,6 +91,8 @@ function normalizeBarber(b) {
     ? b.waiting.map((item) => ({
         number: toInt(item && item.number),
         name: typeof (item && item.name) === 'string' ? item.name.slice(0, 60) : 'Cliente',
+        lastName: typeof (item && item.lastName) === 'string' ? item.lastName.slice(0, 60) : '',
+        phone: typeof (item && item.phone) === 'string' ? item.phone.slice(0, 20) : '',
         service: typeof (item && item.service) === 'string' ? item.service.slice(0, 60) : '',
         code: typeof (item && item.code) === 'string' ? cleanCode(item.code) : '',
         joinedAt: typeof (item && item.joinedAt) === 'string' ? item.joinedAt : ''
@@ -158,9 +178,14 @@ export async function onRequestPost(context) {
   if (action === 'join') {
     if (!barberId) return json({ error: 'Selecciona un barbero.' }, 400);
     const name = cleanName(body.name);
+    const lastName = cleanName(body.lastName);
+    const phone = cleanPhone(body.phone);
     const service = cleanService(body.service);
     if (!name) return json({ error: 'Escribe tu nombre para sacar un turno.' }, 400);
     if (name.length < 2) return json({ error: 'El nombre es muy corto.' }, 400);
+    if (!lastName) return json({ error: 'Escribe tu apellido.' }, 400);
+    if (lastName.length < 2) return json({ error: 'El apellido es muy corto.' }, 400);
+    if (!phone || !isValidCoPhone(phone)) return json({ error: 'Escribe un WhatsApp válido (10 dígitos). Se guardará con +57.' }, 400);
 
     const barber = ensureBarber(state, barberId);
     const nextNumber = state.lastNumber + 1;
@@ -168,6 +193,8 @@ export async function onRequestPost(context) {
     barber.waiting.push({
       number: nextNumber,
       name,
+      lastName,
+      phone,
       service,
       code,
       joinedAt: new Date().toISOString()
@@ -188,6 +215,8 @@ export async function onRequestPost(context) {
       barber.servedCount += 1;
       barber.currentNumber = 0;
       barber.currentName = '';
+      barber.currentLastName = '';
+      barber.currentPhone = '';
       barber.currentService = '';
       barber.currentCode = '';
     }
@@ -195,6 +224,8 @@ export async function onRequestPost(context) {
       const next = barber.waiting.shift();
       barber.currentNumber = next.number;
       barber.currentName = next.name;
+      barber.currentLastName = next.lastName || '';
+      barber.currentPhone = next.phone || '';
       barber.currentService = next.service || '';
       barber.currentCode = next.code || '';
     }
@@ -209,6 +240,8 @@ export async function onRequestPost(context) {
       barber.servedCount += 1;
       barber.currentNumber = 0;
       barber.currentName = '';
+      barber.currentLastName = '';
+      barber.currentPhone = '';
       barber.currentService = '';
       barber.currentCode = '';
     }

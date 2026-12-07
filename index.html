@@ -128,9 +128,25 @@
             <p class="field-error" id="barbero-error" role="status" aria-live="polite"></p>
 
             <div class="field">
-              <label class="field-label" for="nombre">Tu nombre <span class="req" aria-hidden="true">*</span><span class="visually-hidden">(obligatorio)</span></label>
-              <input class="input" id="nombre" name="nombre" type="text" autocomplete="name" maxlength="40" required aria-required="true" aria-describedby="nombre-error" placeholder="Ej. Carlos" disabled>
+              <label class="field-label" for="nombre">Nombre <span class="req" aria-hidden="true">*</span><span class="visually-hidden">(obligatorio)</span></label>
+              <input class="input" id="nombre" name="nombre" type="text" autocomplete="given-name" maxlength="40" required aria-required="true" aria-describedby="nombre-error" placeholder="Ej. Carlos" disabled>
               <p class="field-error" id="nombre-error" role="status" aria-live="polite"></p>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="apellido">Apellido <span class="req" aria-hidden="true">*</span><span class="visually-hidden">(obligatorio)</span></label>
+              <input class="input" id="apellido" name="apellido" type="text" autocomplete="family-name" maxlength="40" required aria-required="true" aria-describedby="apellido-error" placeholder="Ej. Pérez" disabled>
+              <p class="field-error" id="apellido-error" role="status" aria-live="polite"></p>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="whatsapp">WhatsApp <span class="req" aria-hidden="true">*</span><span class="visually-hidden">(obligatorio)</span></label>
+              <div class="phone-input">
+                <span class="phone-prefix" aria-hidden="true">+57</span>
+                <input class="input phone-number" id="whatsapp" name="whatsapp" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="10" required aria-required="true" aria-describedby="whatsapp-error" placeholder="3001234567" disabled>
+              </div>
+              <p class="field-hint">Se guardará con el indicativo +57.</p>
+              <p class="field-error" id="whatsapp-error" role="status" aria-live="polite"></p>
             </div>
 
             <div class="confirm-summary" id="confirm-summary">
@@ -179,6 +195,7 @@
                 <p class="ticket-for">Con <span id="mi-barbero" class="ticket-for-name"></span></p>
                 <p class="ticket-name" id="mi-nombre-display"></p>
                 <p class="ticket-service" id="mi-servicio-display"></p>
+                <p class="ticket-phone" id="mi-telefono-display"></p>
 
                 <div class="ticket-status" id="mi-estado" role="status" aria-live="polite">
                   <span class="ticket-status-icon" aria-hidden="true">
