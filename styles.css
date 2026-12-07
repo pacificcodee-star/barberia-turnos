@@ -529,3 +529,17 @@ input:focus-visible, select:focus-visible { outline: var(--focus-ring-width) sol
 
 .queue-name, .ticket-name, .selected-name, .hero-title { overflow-wrap: break-word; word-break: break-word; }
 .input:disabled { background: #f6f7f7; color: #7b8482; cursor: not-allowed; }
+/* Steps layout horizontal */
+.steps-layout { display: grid; grid-template-columns: 1fr; gap: calc(var(--spacing) * 6); align-items: start; }
+@media (min-width: 980px) {
+  .steps-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: calc(var(--spacing) * 6); }
+}
+.step-block { margin-bottom: 0; }
+@media (min-width: 980px) {
+  .step-block .booking-layout { grid-template-columns: 1fr; }
+}
+@media (min-width: 1180px) {
+  .step-block .booking-layout { grid-template-columns: 1fr; }
+}
+.step-block .barber-grid { grid-template-columns: 1fr; }
+@media (min-width: 1400px) { .step-block .barber-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

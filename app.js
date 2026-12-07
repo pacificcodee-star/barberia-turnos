@@ -341,14 +341,15 @@
     selWaiting.textContent = String(bs.waiting.length);
     selServed.textContent = String(bs.servedCount);
 
-    selNowNumber.textContent = bs.currentNumber > 0 ? String(bs.currentNumber) : '—';
-    selNowName.textContent = bs.currentNumber > 0 ? (bs.currentName || 'Cliente') : 'Sin atender ahora';
+    if (selNowNumber) selNowNumber.textContent = bs.currentNumber > 0 ? String(bs.currentNumber) : '—';
+    if (selNowName) selNowName.textContent = bs.currentNumber > 0 ? (bs.currentName || 'Cliente') : 'Sin atender ahora';
 
-    turnoSub.textContent = 'Estás sacando turno con ' + b.name + '.';
-    colaSub.textContent = 'Fila actual de ' + b.name + '.';
+    if (turnoSub) turnoSub.textContent = 'Estás sacando turno con ' + b.name + '.';
+    if (colaSub) colaSub.textContent = 'Fila actual de ' + b.name + '.';
   }
 
   function renderQueue() {
+    if (!queueList || !queueEmpty) return;
     var bs = getBarberState(selectedBarberId);
     queueList.innerHTML = '';
     if (!bs.waiting.length) {
@@ -437,6 +438,7 @@
   }
 
   function announce(msg) {
+    if (!queueAnnounce) return;
     var key = msg + '|' + selectedBarberId + '|' + (getBarberState(selectedBarberId).currentNumber);
     if (key === lastAnnouncedKey) return;
     lastAnnouncedKey = key;
