@@ -20,6 +20,7 @@
   var currentModule = 'inicio';
   var editingBarberId = '';
   var editingServiceId = '';
+  var editingSpecialDateId = '';
   var barberQuery = '';
   var turnsBarber = 'all';
   var turnsStatus = 'all';
@@ -335,6 +336,26 @@
   function isSameMonth(value, date) {
     var d = new Date(value);
     return !Number.isNaN(d.getTime()) && d.getFullYear() === date.getFullYear() && d.getMonth() === date.getMonth();
+  }
+
+  function dateKey(value) {
+    var date = value instanceof Date ? value : new Date(value);
+    if (Number.isNaN(date.getTime())) return '';
+    return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
+  }
+
+  function specialDates() {
+    return Array.isArray(config.specialDates) ? config.specialDates : [];
+  }
+
+  function specialPercentFor(date) {
+    var key = dateKey(date || new Date());
+    var rule = specialDates().filter(function (item) { return item.date === key; })[0];
+    return rule ? Math.min(toInt(rule.percent), 200) : 0;
+  }
+
+  function effectivePrice(base) {
+    return Math.round(toInt(base) * (1 + specialPercentFor(new Date()) / 100));
   }
 
   function fillSelect(select, options, selected) {
@@ -759,7 +780,7 @@
       var pending = 0;
       bs.waiting.forEach(function (item) {
         var matched = (config.services || []).filter(function (s) { return s.name === item.service; })[0];
-        pending += matched ? toInt(matched.price) : 0;
+        pending += matched ? effectivePrice(matched.price) : 0;
       });
 
       var tr = document.createElement('tr');
@@ -859,6 +880,11 @@
       name.appendChild(small);
       var price = document.createElement('td');
       price.textContent = money(s.price);
+      if (specialPercentFor(new Date())) {
+        var promo = document.createElement('small');
+        promo.textContent = 'Hoy ' + money(effectivePrice(s.price));
+        price.appendChild(promo);
+      }
       var duration = document.createElement('td');
       duration.textContent = toInt(s.duration) + ' min';
       var actions = document.createElement('td');
@@ -957,11 +983,15 @@
   }
 
   function renderConfigForm() {
-    $('config-name').value = config.businessName || 'Turniqo';
-    $('config-phone').value = config.phone || '';
-    $('config-address').value = config.address || '';
-    $('config-logo').value = config.logo || '/logo.png';
-    $('config-currency').value = 'COP';
+    var nameEl = $('config-name');
+    var phoneEl = $('config-phone');
+    var addressEl = $('config-address');
+    var currencyEl = $('config-currency');
+    if (nameEl) nameEl.value = config.businessName || 'Turniqo';
+    if (phoneEl) phoneEl.value = config.phone || '';
+    if (addressEl) addressEl.value = config.address || '';
+    if (currencyEl) currencyEl.value = 'COP';
+    setConfigLogo(config.logo || '/logo.png');
     renderScheduleForm();
   }
 
@@ -1168,17 +1198,22 @@
   }
 
   function renderModule(name) {
-    if (name === 'turnos') { renderTurnos(); return; }
-    if (name === 'barberos') { renderBarberTable(); return; }
-    if (name === 'servicios') { renderServiceTable(); return; }
-    if (name === 'configuracion') { renderConfigForm(); return; }
-    if (name === 'reportes') { renderReports(); return; }
-    renderKpis();
-    renderChart();
-    if (isBusiness()) { renderQueueStatus(); renderTodayTurns(); }
-    else renderOperations();
-    renderLastSales();
-    renderTopServices();
+    try {
+      if (name === 'turnos') { renderTurnos(); return; }
+      if (name === 'barberos') { renderBarberTable(); return; }
+      if (name === 'servicios') { renderServiceTable(); renderSpecialDates(); return; }
+      if (name === 'configuracion') { renderConfigForm(); return; }
+      if (name === 'reportes') { renderReports(); return; }
+      renderKpis();
+      renderChart();
+      if (isBusiness()) { renderQueueStatus(); renderTodayTurns(); }
+      else renderOperations();
+      renderLastSales();
+      renderTopServices();
+    } catch (err) {
+      console.error('No se pudo renderizar el módulo ' + name, err);
+      showGlobalError('No se pudo actualizar una parte del módulo. Actualiza la página e intenta de nuevo.');
+    }
   }
 
   function notifyWaitingChanges() {
@@ -1243,6 +1278,7 @@
     applyRoleUi();
     ensureSelection();
     fillSelects();
+    applyBusinessLogo();
     renderModule(currentModule);
   }
 
@@ -1395,7 +1431,8 @@
       currency: 'COP',
       barbers: configBarbers(),
       services: config.services || [],
-      schedule: config.schedule || { days: [] }
+      schedule: config.schedule || { days: [] },
+      specialDates: config.specialDates || []
     };
     if (overrides) Object.keys(overrides).forEach(function (key) { base[key] = overrides[key]; });
     return base;
@@ -1495,6 +1532,60 @@
     }
   }
 
+  function applyBusinessLogo() {
+    var logo = (config && config.logo) || '/logo.png';
+    var imgs = document.querySelectorAll('.dash-sidebar-brand img, .dash-login-art-logo');
+    for (var i = 0; i < imgs.length; i++) {
+      if (imgs[i].getAttribute('src') !== logo) imgs[i].src = logo;
+    }
+  }
+
+  function setConfigLogo(value) {
+    var logo = value || '/logo.png';
+    var input = $('config-logo');
+    if (input) input.value = logo;
+    var preview = $('config-logo-preview');
+    var placeholder = $('config-logo-placeholder');
+    if (preview) {
+      if (logo) { preview.src = logo; preview.hidden = false; }
+      else { preview.removeAttribute('src'); preview.hidden = true; }
+    }
+    if (placeholder) placeholder.hidden = !!logo;
+    var clear = $('config-logo-clear');
+    if (clear) clear.hidden = logo === '/logo.png';
+  }
+
+  function resizeLogo(file) {
+    return new Promise(function (resolve, reject) {
+      if (!file || !/^image\//.test(file.type)) return reject(new Error('Elige un archivo de imagen.'));
+      if (file.size > 8 * 1024 * 1024) return reject(new Error('La imagen supera los 8 MB.'));
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        URL.revokeObjectURL(url);
+        var maxSide = 360;
+        var scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        var canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        var ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        var data = canvas.toDataURL('image/png');
+        while (data.length > 110000 && canvas.width > 60) {
+          canvas.width = Math.max(1, Math.round(canvas.width * 0.8));
+          canvas.height = Math.max(1, Math.round(canvas.height * 0.8));
+          ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          data = canvas.toDataURL('image/png');
+        }
+        if (data.length > 118000) return reject(new Error('El logo es muy pesado. Usa una imagen más simple.'));
+        resolve(data);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('No se pudo leer la imagen.')); };
+      img.src = url;
+    });
+  }
+
   function openBarberForm(id, focusAccess) {
     var dialog = $('barber-form-card');
     if (!dialog.open) {
@@ -1583,6 +1674,72 @@
     $('service-cancel').hidden = true;
     $('service-save').querySelector('.btn-label').textContent = 'Guardar servicio';
     $('service-error').textContent = '';
+  }
+
+  function formatSpecialDate(value) {
+    var date = new Date(String(value) + 'T00:00:00');
+    if (Number.isNaN(date.getTime())) return value || '—';
+    return new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium' }).format(date);
+  }
+
+  function renderSpecialDates() {
+    var body = $('special-date-rows');
+    if (!body) return;
+    body.innerHTML = '';
+    var list = specialDates();
+    if (!list.length) {
+      body.innerHTML = '<tr><td colspan="4" class="dash-empty-row">Sin fechas especiales.</td></tr>';
+      return;
+    }
+    list.forEach(function (rule) {
+      var tr = document.createElement('tr');
+      tr.appendChild(textCell(formatSpecialDate(rule.date)));
+      tr.appendChild(textCell(rule.label || 'Precio especial'));
+      var percent = document.createElement('td');
+      percent.innerHTML = '<strong>+' + toInt(rule.percent) + '%</strong>';
+      tr.appendChild(percent);
+      var actions = document.createElement('td');
+      actions.className = 'dash-row-actions';
+      var edit = document.createElement('button');
+      edit.type = 'button';
+      edit.className = 'btn btn-ghost btn-small';
+      edit.dataset.action = 'edit-special';
+      edit.dataset.id = rule.id;
+      edit.textContent = 'Editar';
+      var del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'btn btn-danger-ghost btn-small';
+      del.dataset.action = 'delete-special';
+      del.dataset.id = rule.id;
+      del.textContent = 'Eliminar';
+      actions.appendChild(edit);
+      actions.appendChild(del);
+      tr.appendChild(actions);
+      body.appendChild(tr);
+    });
+  }
+
+  function editSpecialDate(id) {
+    var rule = specialDates().filter(function (item) { return item.id === id; })[0];
+    if (!rule) return;
+    editingSpecialDateId = id;
+    $('special-date-id').value = id;
+    $('special-date-date').value = rule.date;
+    $('special-date-percent').value = rule.percent;
+    $('special-date-label').value = rule.label || '';
+    $('special-date-cancel').hidden = false;
+    $('special-date-save').querySelector('.btn-label').textContent = 'Guardar cambios';
+    $('special-date-date').focus();
+  }
+
+  function resetSpecialDateForm() {
+    editingSpecialDateId = '';
+    $('special-date-form').reset();
+    $('special-date-id').value = '';
+    $('special-date-percent').value = '20';
+    $('special-date-cancel').hidden = true;
+    $('special-date-save').querySelector('.btn-label').textContent = 'Agregar fecha';
+    $('special-date-error').textContent = '';
   }
 
   function isSidebarCollapsed() {
@@ -1881,6 +2038,75 @@
     });
 
     $('service-cancel').addEventListener('click', resetServiceForm);
+
+    $('special-date-cancel').addEventListener('click', resetSpecialDateForm);
+    $('special-date-form').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      $('special-date-error').textContent = '';
+      var date = $('special-date-date').value;
+      var percent = Number($('special-date-percent').value);
+      var label = $('special-date-label').value.trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        $('special-date-error').textContent = 'Elige una fecha válida.';
+        $('special-date-date').focus();
+        return;
+      }
+      if (!Number.isFinite(percent) || percent <= 0 || percent > 200) {
+        $('special-date-error').textContent = 'El aumento debe ser mayor que 0 y máximo 200%.';
+        $('special-date-percent').focus();
+        return;
+      }
+      var id = editingSpecialDateId || date;
+      var duplicate = specialDates().filter(function (rule) { return rule.date === date && rule.id !== id; })[0];
+      if (duplicate) {
+        $('special-date-error').textContent = 'Ya hay un precio especial para esa fecha.';
+        return;
+      }
+      var next = specialDates().filter(function (rule) { return rule.id !== id; });
+      next.push({ id: id, date: date, percent: Math.round(percent), label: label });
+      setBusy($('special-date-save'), true);
+      try {
+        await saveConfig(configPayload({ specialDates: next }));
+        resetSpecialDateForm();
+        toast('Precio especial guardado.');
+      } catch (err) {
+        $('special-date-error').textContent = err.message || 'No se pudo guardar el precio especial.';
+      } finally { setBusy($('special-date-save'), false); }
+    });
+    $('special-date-rows').addEventListener('click', async function (e) {
+      var btn = e.target.closest ? e.target.closest('button[data-action]') : null;
+      if (!btn) return;
+      var id = btn.dataset.id;
+      if (btn.dataset.action === 'edit-special') { editSpecialDate(id); return; }
+      if (btn.dataset.action === 'delete-special') {
+        if (!window.confirm('¿Eliminar este precio especial?')) return;
+        var next = specialDates().filter(function (rule) { return rule.id !== id; });
+        try {
+          await saveConfig(configPayload({ specialDates: next }));
+          resetSpecialDateForm();
+          toast('Precio especial eliminado.');
+        } catch (err) { handleError(err, 'No se pudo eliminar el precio especial.'); }
+      }
+    });
+
+    $('config-logo-file').addEventListener('change', async function () {
+      var file = this.files && this.files[0];
+      this.value = '';
+      if (!file) return;
+      try {
+        setConfigLogo(await resizeLogo(file));
+        $('config-error').textContent = '';
+      } catch (err) {
+        $('config-error').textContent = err.message || 'No se pudo cargar el logo.';
+      }
+    });
+    $('config-logo-clear').addEventListener('click', function () { setConfigLogo('/logo.png'); });
+    $('config-phone').addEventListener('input', function () {
+      this.value = this.value.replace(/[^\d+\s()-]/g, '');
+    });
+    $('turn-create-phone').addEventListener('input', function () {
+      this.value = this.value.replace(/[^\d+\s-]/g, '');
+    });
 
     $('service-rows').addEventListener('click', async function (e) {
       var btn = e.target.closest ? e.target.closest('button[data-action]') : null;

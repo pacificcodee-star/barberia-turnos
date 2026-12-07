@@ -70,6 +70,19 @@ function serviceDuration(service, explicit, config) {
   return SERVICE_MINUTES[String(service || '').trim()] || 15;
 }
 
+function dateKey(value) {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
+}
+
+function specialPercent(config, date) {
+  const rules = config && Array.isArray(config.specialDates) ? config.specialDates : [];
+  const key = dateKey(date || new Date());
+  const rule = rules.find((item) => item && item.date === key);
+  return rule ? Math.min(toInt(rule.percent), 200) : 0;
+}
+
 function cleanService(service) {
   return String(service || '').replace(/\s+/g, ' ').trim().slice(0, 40);
 }
@@ -390,13 +403,15 @@ export async function onRequestPost(context) {
       const config = await readConfig(env);
       const priced = config.services.find((item) => item.name === barber.currentService);
       const barberMeta = config.barbers.find((item) => item.id === barberId);
+      const extraPercent = specialPercent(config, new Date());
+      const finalPrice = priced ? Math.round(toInt(priced.price) * (1 + extraPercent / 100)) : 0;
       if (!Array.isArray(state.sales)) state.sales = [];
       state.sales.unshift({
         id: 's_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
         barberId,
         barberName: barberMeta ? barberMeta.name : barberId,
         service: barber.currentService,
-        price: priced ? priced.price : 0,
+        price: finalPrice,
         duration: barber.currentDuration || (priced ? priced.duration : 0),
         number: barber.currentNumber,
         code: barber.currentCode,

@@ -18,7 +18,8 @@ const DEFAULT_CONFIG = {
     { id: 'barba', name: 'Barba', description: 'Arreglo y perfilado', price: 15000, duration: 15 },
     { id: 'cejas', name: 'Cejas / perfilado', description: 'Detalle y acabado', price: 10000, duration: 10 }
   ],
-  schedule: normalizeSchedule({})
+  schedule: normalizeSchedule({}),
+  specialDates: []
 };
 
 function toInt(v, fallback = 0) {
@@ -98,10 +99,33 @@ function normalizeService(s) {
   };
 }
 
+function normalizeSpecialDate(item) {
+  if (!item || typeof item !== 'object') return null;
+  const date = String(item.date || '').trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const percent = Math.min(toInt(item.percent, 0), 200);
+  if (!percent) return null;
+  return {
+    id: cleanId(item.id) || cleanId(date),
+    date,
+    percent,
+    label: cleanText(item.label, 40)
+  };
+}
+
 function normalizeConfig(c) {
   const src = c && typeof c === 'object' ? c : {};
   const barbers = Array.isArray(src.barbers) ? src.barbers.map(normalizeBarber).filter(Boolean) : [];
   const services = Array.isArray(src.services) ? src.services.map(normalizeService).filter(Boolean) : [];
+  const specialDates = [];
+  const usedDates = new Set();
+  (Array.isArray(src.specialDates) ? src.specialDates : []).forEach((item) => {
+    const clean = normalizeSpecialDate(item);
+    if (!clean || usedDates.has(clean.date)) return;
+    usedDates.add(clean.date);
+    specialDates.push(clean);
+  });
+  specialDates.sort((a, b) => a.date.localeCompare(b.date));
   return {
     businessName: cleanText(src.businessName, 60) || DEFAULT_CONFIG.businessName,
     phone: cleanText(src.phone, 40),
@@ -110,7 +134,8 @@ function normalizeConfig(c) {
     currency: 'COP',
     barbers: barbers.length ? barbers : DEFAULT_CONFIG.barbers.map(normalizeBarber),
     services: services.length ? services : DEFAULT_CONFIG.services.map(normalizeService),
-    schedule: normalizeSchedule(src.schedule)
+    schedule: normalizeSchedule(src.schedule),
+    specialDates
   };
 }
 
@@ -126,4 +151,4 @@ async function writeConfig(env, config) {
   return clean;
 }
 
-export { CONFIG_KEY, DEFAULT_CONFIG, normalizeConfig, normalizeSchedule, readConfig, writeConfig };
+export { CONFIG_KEY, DEFAULT_CONFIG, normalizeConfig, normalizeSchedule, normalizeSpecialDate, readConfig, writeConfig };

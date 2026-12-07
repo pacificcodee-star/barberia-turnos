@@ -218,6 +218,7 @@
       if (!data || !Array.isArray(data.barbers) || !Array.isArray(data.services)) return;
       CONFIG = data;
       BARBERS = data.barbers.filter(function (b) { return b.active !== false; });
+      applyLogo();
       renderServices();
       renderSchedule();
     } catch (e) {
@@ -284,16 +285,43 @@
     el.hidden = false;
   }
 
+  function dateKey(value) {
+    var date = value instanceof Date ? value : new Date(value);
+    if (Number.isNaN(date.getTime())) return '';
+    return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
+  }
+
+  function specialPercent() {
+    var rules = Array.isArray(CONFIG.specialDates) ? CONFIG.specialDates : [];
+    var key = dateKey(new Date());
+    var rule = rules.filter(function (item) { return item && item.date === key; })[0];
+    return rule ? Math.min(Number(rule.percent) || 0, 200) : 0;
+  }
+
+  function effectivePrice(base) {
+    return Math.round((Number(base) || 0) * (1 + specialPercent() / 100));
+  }
+
+  function applyLogo() {
+    var logo = CONFIG.logo || 'logo.png';
+    ['brand-logo', 'footer-logo'].forEach(function (className) {
+      var images = document.querySelectorAll('.' + className);
+      for (var i = 0; i < images.length; i++) images[i].src = logo;
+    });
+  }
+
   function renderServices() {
     if (!serviceOptionsWrap) return;
     var previous = serviceInput.value;
+    var percent = specialPercent();
     serviceOptionsWrap.innerHTML = '';
     CONFIG.services.forEach(function (item) {
+      var finalPrice = effectivePrice(item.price);
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'service-option';
       btn.dataset.service = item.name;
-      btn.dataset.price = money(item.price);
+      btn.dataset.price = money(finalPrice);
       btn.dataset.duration = String(item.duration || 15);
       btn.setAttribute('role', 'radio');
       btn.setAttribute('aria-checked', 'false');
@@ -301,11 +329,11 @@
       btn.innerHTML =
         '<span class="service-option-main">' +
           '<span class="service-option-name">' + escapeHtml(item.name) + '</span>' +
-          '<span class="service-option-desc">' + escapeHtml(item.description || '') + '</span>' +
+          '<span class="service-option-desc">' + escapeHtml(item.description || '') + (percent ? ' · Precio especial +' + percent + '%' : '') + '</span>' +
         '</span>' +
         '<span class="service-option-meta">' +
           '<span class="service-option-time">' + (item.duration || 15) + ' min</span>' +
-          '<span class="service-option-price">' + escapeHtml(money(item.price)) + '</span>' +
+          '<span class="service-option-price">' + escapeHtml(money(finalPrice)) + '</span>' +
         '</span>';
       serviceOptionsWrap.appendChild(btn);
     });

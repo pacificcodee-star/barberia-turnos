@@ -35,8 +35,8 @@ Para rotar la contraseña de `root`, regenera `salt` + `hash` con PBKDF2-SHA-256
 - **Dashboard:** tarjetas de ventas de hoy, servicios realizados, clientes en espera y ventas del mes; gráfica de 7 días con puntas redondeadas; estado de las filas; turnos de hoy; últimas ventas y servicios más vendidos. El barbero conserva su atención en vivo.
 - **Turnos:** filtros por barbero, estado y búsqueda; contadores de en espera, atendiendo y atendidos; alta manual de turnos; y tabla con acciones para llamar, terminar o cancelar.
 - **Barberos:** tabla de equipo con foto, especialidad, servicios realizados, pendiente en fila, estado y acciones; alta y edición en ventana emergente, activar/inactivar conservando el acceso y gestión del acceso al panel (usuario y contraseña).
-- **Servicios:** alta, edición, precio, duración y eliminación.
-- **Configuración:** nombre visible, teléfono, dirección, logo y horario personalizado por día (apertura, cierre o cerrado).
+- **Servicios:** alta, edición, precio, duración, eliminación y precios especiales por fecha (aumento porcentual aplicado al turno y a la venta).
+- **Configuración:** nombre visible, teléfono, dirección, logo subido desde el panel y horario personalizado por día (apertura, cierre o cerrado).
 - **Reportes:** ventas por periodo y barbero, totales, promedio y exportación CSV.
 
 El acceso de negocio ve todos los módulos. El acceso de barbero ve **Dashboard** y **Reportes**, limitados a su propio `barberId`.
