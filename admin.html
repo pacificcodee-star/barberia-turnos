@@ -94,6 +94,10 @@
         </div>
         <div class="dash-nav-section">
           <p class="dash-nav-title">Gestión</p>
+          <button type="button" class="dash-nav-item" data-module="turnos">
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            <span>Turnos</span>
+          </button>
           <button type="button" class="dash-nav-item" data-module="barberos" data-role="business">
             <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><circle cx="10" cy="7" r="3" stroke="currentColor" stroke-width="1.5"/><path d="M4 17c0-3 2.7-5 6-5s6 2 6 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
             <span>Barberos</span>
@@ -407,6 +411,93 @@
                 </tr>
               </thead>
               <tbody id="barber-rows" aria-live="polite"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <section class="dash-module" id="module-turnos" data-module-panel="turnos" hidden>
+        <article class="dash-card dash-card-split">
+          <div class="dash-card-head">
+            <div class="dash-card-heading">
+              <span class="head-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="16" height="16" fill="none"><path d="M3 5h14l-5.5 6v5l-3 1.5v-6.5L3 5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></span>
+              <h2 class="dash-card-title">Filtrar turnos</h2>
+            </div>
+            <button type="button" class="btn btn-gold btn-small" id="turns-call-next">Llamar siguiente</button>
+          </div>
+          <div class="dash-card-body">
+            <div class="dash-filters">
+              <label class="field-label" for="turns-barber">Barbero</label>
+              <select class="input" id="turns-barber"><option value="all">Todos</option></select>
+              <label class="field-label" for="turns-status">Estado</label>
+              <select class="input" id="turns-status">
+                <option value="all">Todos</option>
+                <option value="waiting">En espera</option>
+                <option value="current">Atendiendo</option>
+                <option value="done">Atendidos</option>
+              </select>
+              <label class="field-label" for="turns-search">Buscar</label>
+              <input class="input" id="turns-search" type="search" placeholder="Cliente o teléfono">
+            </div>
+            <p class="field-error" id="turns-error" role="alert" aria-live="polite"></p>
+          </div>
+        </article>
+
+        <div class="status-strip">
+          <div class="status-chip"><span>En espera</span><span class="badge-soft gold" id="turns-count-waiting">0</span></div>
+          <div class="status-chip"><span>Atendiendo</span><span class="badge-soft blue" id="turns-count-current">0</span></div>
+          <div class="status-chip"><span>Atendidos hoy</span><span class="badge-soft green" id="turns-count-done">0</span></div>
+        </div>
+
+        <article class="dash-card dash-card-split">
+          <div class="dash-card-head">
+            <div class="dash-card-heading">
+              <span class="head-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="16" height="16" fill="none"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+              <h2 class="dash-card-title">Dar turno</h2>
+            </div>
+          </div>
+          <div class="dash-card-body">
+            <form id="turn-create-form" class="dash-form" novalidate>
+              <div class="dash-form-grid">
+                <div class="field" id="turn-create-barber-field">
+                  <label class="field-label" for="turn-create-barber">Barbero</label>
+                  <select class="input" id="turn-create-barber"></select>
+                </div>
+                <div class="field">
+                  <label class="field-label" for="turn-create-name">Cliente</label>
+                  <input class="input" id="turn-create-name" maxlength="40" placeholder="Nombre del cliente" required>
+                </div>
+                <div class="field">
+                  <label class="field-label" for="turn-create-lastname">Apellido <span class="field-optional">Opcional</span></label>
+                  <input class="input" id="turn-create-lastname" maxlength="40" placeholder="Apellido">
+                </div>
+                <div class="field">
+                  <label class="field-label" for="turn-create-phone">WhatsApp <span class="field-optional">Opcional</span></label>
+                  <input class="input" id="turn-create-phone" maxlength="20" inputmode="tel" placeholder="300 000 0000">
+                </div>
+                <div class="field">
+                  <label class="field-label" for="turn-create-service">Servicio</label>
+                  <select class="input" id="turn-create-service"></select>
+                </div>
+              </div>
+              <button type="submit" class="btn btn-gold" id="turn-create-save"><span class="btn-label">Dar turno</span></button>
+            </form>
+          </div>
+        </article>
+
+        <article class="dash-card dash-card-split">
+          <div class="dash-card-head">
+            <div class="dash-card-heading">
+              <span class="head-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="16" height="16" fill="none"><path d="M3 5h14M3 10h14M3 15h9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+              <h2 class="dash-card-title">Turnos de hoy</h2>
+            </div>
+            <span class="badge-soft" id="turns-total">0</span>
+          </div>
+          <div class="dash-table-wrap">
+            <table class="dash-table turns-table">
+              <caption class="visually-hidden">Turnos del día</caption>
+              <thead><tr><th scope="col">Turno</th><th scope="col">Hora</th><th scope="col">Cliente</th><th scope="col">Servicio</th><th scope="col">Barbero</th><th scope="col">Estado</th><th scope="col"><span class="visually-hidden">Acciones</span></th></tr></thead>
+              <tbody id="turns-rows"></tbody>
             </table>
           </div>
         </article>

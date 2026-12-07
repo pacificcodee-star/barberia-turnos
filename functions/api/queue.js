@@ -230,6 +230,12 @@ function removeTurn(state, barberId, code) {
   return null;
 }
 
+// Deja un aviso para que el worker lo envíe al equipo (nuevo, cancelado o renovado).
+async function recordStaffEvent(env, event) {
+  const key = 'staff_event_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+  await env.TURNOS_KV.put(key, JSON.stringify(Object.assign({ at: new Date().toISOString() }, event)), { expirationTtl: 86400 });
+}
+
 async function requireAuth(body, env) {
   const token = String((body && body.token) || '');
   if (!token) return false;
@@ -261,6 +267,7 @@ export async function onRequestPost(context) {
 
   if (action === 'join') {
     if (!barberId) return json({ error: 'Selecciona un barbero.' }, 400);
+    const staff = body.token ? await requireAuth(body, env) : false;
     const name = cleanName(body.name);
     const lastName = cleanName(body.lastName);
     const phone = cleanPhone(body.phone);
@@ -269,9 +276,9 @@ export async function onRequestPost(context) {
     if (!config.services.some((item) => item.name === service)) return json({ error: 'Ese servicio ya no está disponible.' }, 400);
     if (!name) return json({ error: 'Escribe tu nombre para sacar un turno.' }, 400);
     if (name.length < 2) return json({ error: 'El nombre es muy corto.' }, 400);
-    if (!lastName) return json({ error: 'Escribe tu apellido.' }, 400);
-    if (lastName.length < 2) return json({ error: 'El apellido es muy corto.' }, 400);
-    if (!phone || !isValidCoPhone(phone)) return json({ error: 'Escribe un WhatsApp válido (10 dígitos). Se guardará con +57.' }, 400);
+    if (!staff && !lastName) return json({ error: 'Escribe tu apellido.' }, 400);
+    if (!staff && lastName.length < 2) return json({ error: 'El apellido es muy corto.' }, 400);
+    if (!staff && (!phone || !isValidCoPhone(phone))) return json({ error: 'Escribe un WhatsApp válido (10 dígitos). Se guardará con +57.' }, 400);
 
     const barber = ensureBarber(state, barberId);
     const nextNumber = nextBarberNumber(state, barber);
@@ -287,12 +294,14 @@ export async function onRequestPost(context) {
       joinedAt: new Date().toISOString()
     });
     await writeState(env, state);
+    if (!staff) await recordStaffEvent(env, { type: 'join', barberId, number: nextNumber, code, name: String(name + ' ' + lastName).trim(), service });
     return json(state, 200);
   }
 
   // El cliente puede cancelar o mover su propio turno usando su código.
   if (action === 'cancel' || action === 'reassign') {
     if (!barberId) return json({ error: 'Falta el barbero.' }, 400);
+    const staff = body.token ? await requireAuth(body, env) : false;
     const oldCode = cleanCode(body.code);
     if (!oldCode) return json({ error: 'Falta el código del turno.' }, 400);
 
@@ -301,6 +310,7 @@ export async function onRequestPost(context) {
 
     if (action === 'cancel') {
       await writeState(env, state);
+      if (!staff) await recordStaffEvent(env, { type: 'cancel', barberId, number: found.item.number, code: oldCode, name: String((found.item.name || '') + ' ' + (found.item.lastName || '')).trim(), service: found.item.service || '' });
       return json(state, 200);
     }
 
@@ -332,6 +342,7 @@ export async function onRequestPost(context) {
         await env.TURNOS_KV.delete(oldSubKey);
       } catch { /* ignorar suscripción inválida */ }
     }
+    if (!staff) await recordStaffEvent(env, { type: 'renew', barberId, number: found.item.number, newNumber: nextNumber, code: newCode, name: String((found.item.name || '') + ' ' + (found.item.lastName || '')).trim(), service: found.item.service || '' });
     return json({ state: state, number: nextNumber, code: newCode }, 200);
   }
 

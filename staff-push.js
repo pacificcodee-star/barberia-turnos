@@ -154,14 +154,9 @@
     }).catch(function () { return false; });
   }
 
-  function notifyNewTurns(items) {
-    if (state.name !== 'local' || !items || !items.length) return;
-    var first = items[0];
-    var title = items.length === 1 ? 'Nuevo turno en la fila' : items.length + ' turnos nuevos en la fila';
-    var body = items.length === 1
-      ? '#' + first.number + ' ' + first.name + ' · ' + first.service
-      : items.slice(0, 3).map(function (item) { return '#' + item.number + ' ' + item.name; }).join(' · ');
-    showLocal(title, body, '/acceso', 'turniqo-staff-new');
+  function notifyLocal(title, body, url, tag) {
+    if (state.name !== 'local') return;
+    showLocal(title, body, url || '/acceso', tag || 'turniqo-staff');
   }
 
   var turns = [];
@@ -226,7 +221,7 @@
     enable: enable,
     sync: sync,
     test: function () { return showLocal('Prueba de aviso', 'Así te llegarán los turnos nuevos.', '/acceso', 'turniqo-staff-test'); },
-    notifyNewTurns: notifyNewTurns,
+    notifyLocal: notifyLocal,
     setTurns: setTurns,
     disable: disable
   };

@@ -33,6 +33,7 @@ Para rotar la contraseña de `root`, regenera `salt` + `hash` con PBKDF2-SHA-256
 ### Panel `/acceso`
 
 - **Dashboard:** tarjetas de ventas de hoy, servicios realizados, clientes en espera y ventas del mes; gráfica de 7 días con puntas redondeadas; estado de las filas; turnos de hoy; últimas ventas y servicios más vendidos. El barbero conserva su atención en vivo.
+- **Turnos:** filtros por barbero, estado y búsqueda; contadores de en espera, atendiendo y atendidos; alta manual de turnos; y tabla con acciones para llamar, terminar o cancelar.
 - **Barberos:** tabla de equipo con foto, especialidad, servicios realizados, pendiente en fila, estado y acciones; alta y edición en ventana emergente, activar/inactivar conservando el acceso y gestión del acceso al panel (usuario y contraseña).
 - **Servicios:** alta, edición, precio, duración y eliminación.
 - **Configuración:** nombre visible, teléfono, dirección, logo y horario personalizado por día (apertura, cierre o cerrado).
@@ -87,7 +88,7 @@ Binding: `TURNOS_KV` (namespace `barberia-turnos-kv`).
 | `admin_users_v1` | Usuarios con `salt`, `hash` e iteraciones. |
 | `notify_sub_<codigo>` | Suscripción push de cada turno. |
 | `staff_push_<id>` | Suscripción push de un dispositivo del equipo. |
-| `staff_seen_v1` | Turnos ya avisados al equipo. |
+| `staff_event_<id>` | Avisos pendientes para el equipo (nuevo, cancelado o renovado). |
 
 ## APIs
 
@@ -131,7 +132,7 @@ Configura `AUTH_SECRET` (recomendado) o `ADMIN_PIN` como variable/secreto del pr
 
 ## Notificaciones
 
-El worker `barberia-turnos-notify` se ejecuta cada minuto y envía push cuando faltan 15 minutos para el turno del cliente o cuando llega. También avisa al equipo cuando entra un turno nuevo a la fila, respetando el barbero asignado a cada dispositivo suscrito. Usa la duración guardada en cada turno y la clave privada VAPID configurada como secreto del worker.
+El worker `barberia-turnos-notify` se ejecuta cada minuto y envía push cuando faltan 15 minutos para el turno del cliente o cuando llega. También procesa los avisos del equipo cuando un cliente saca un turno, lo cancela o lo renueva, respetando el barbero asignado a cada dispositivo suscrito. Usa la duración guardada en cada turno y la clave privada VAPID configurada como secreto del worker.
 
 El panel se puede instalar como PWA desde `/acceso` (`panel.webmanifest`). Los avisos se activan desde la campana del panel o el aviso flotante y funcionan en el navegador y en la app instalada; en iPhone requieren instalar el panel en la pantalla de inicio.
 

@@ -1303,6 +1303,11 @@ body.has-modal { overflow: hidden; }
 .mini-stat-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 6px; }
 .mini-stat-row strong { font-size: 1.25rem; font-weight: 800; letter-spacing: -0.02em; }
 .mini-stat-row span { color: var(--color-fg-muted); font-size: 0.82rem; font-weight: 600; }
+.status-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.status-chip { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; padding: 0 16px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); box-shadow: var(--shadow-sm); color: var(--color-fg-muted); font-size: 0.84rem; font-weight: 600; }
+.turns-table { min-inline-size: 820px; }
+.turns-table td strong { display: block; }
+.turns-table .dash-row-actions { flex-wrap: nowrap; }
 .dash-module-icon[data-tone="brand"] { background: var(--color-accent-soft); color: var(--color-accent); }
 .dash-module-icon[data-tone="violet"] { background: var(--color-violet-soft); color: var(--color-violet); }
 .dash-module-icon[data-tone="amber"] { background: var(--color-amber-soft); color: var(--color-amber); }

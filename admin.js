@@ -21,9 +21,12 @@
   var editingBarberId = '';
   var editingServiceId = '';
   var barberQuery = '';
+  var turnsBarber = 'all';
+  var turnsStatus = 'all';
+  var turnsSearch = '';
   var pollTimer = null;
   var busy = false;
-  var knownWaitingCodes = null;
+  var knownWaiting = null;
 
   function $(id) { return document.getElementById(id); }
 
@@ -962,6 +965,165 @@
     renderScheduleForm();
   }
 
+  function turnBarbers() {
+    return configBarbers().filter(function (b) {
+      return isBusiness() || b.id === currentUser().barberId;
+    });
+  }
+
+  function turnTimeLabel(value) {
+    var date = new Date(value || '');
+    if (Number.isNaN(date.getTime())) return '—';
+    return new Intl.DateTimeFormat('es-CO', { hour: '2-digit', minute: '2-digit' }).format(date);
+  }
+
+  function turnRows() {
+    var rows = [];
+    turnBarbers().forEach(function (b) {
+      var bs = getBarberState(b.id);
+      if (bs.currentNumber > 0) {
+        rows.push({
+          kind: 'current', status: 'current', statusLabel: 'Atendiendo',
+          barberId: b.id, barberName: b.name, number: bs.currentNumber,
+          name: String(bs.currentName + ' ' + (bs.currentLastName || '')).trim() || 'Cliente',
+          phone: bs.currentPhone || '', service: bs.currentService || 'Servicio por definir',
+          code: bs.currentCode || '', at: bs.currentStartedAt || ''
+        });
+      }
+      bs.waiting.forEach(function (item, index) {
+        rows.push({
+          kind: 'waiting', status: 'waiting', statusLabel: 'En espera',
+          barberId: b.id, barberName: b.name, number: item.number,
+          name: String(item.name + ' ' + (item.lastName || '')).trim() || 'Cliente',
+          phone: item.phone || '', service: item.service || 'Servicio por definir',
+          code: item.code || '', at: item.joinedAt || '', first: index === 0,
+          hasCurrent: bs.currentNumber > 0
+        });
+      });
+    });
+    var today = new Date();
+    scopedSales().filter(function (s) { return isSameDay(s.at, today); }).forEach(function (s) {
+      var owner = getBarber(s.barberId);
+      rows.push({
+        kind: 'sale', status: 'done', statusLabel: 'Atendido',
+        barberId: s.barberId, barberName: (owner && owner.name) || s.barberName || 'Barbero',
+        number: s.number, name: s.client || 'Cliente', phone: '',
+        service: s.service || 'Servicio por definir', code: s.code || '', at: s.at || '',
+        price: toInt(s.price)
+      });
+    });
+    var weight = { current: 0, waiting: 1, sale: 2 };
+    rows.sort(function (a, b) {
+      if (weight[a.kind] !== weight[b.kind]) return weight[a.kind] - weight[b.kind];
+      if (a.kind === 'waiting') return a.number - b.number;
+      return String(b.at).localeCompare(String(a.at));
+    });
+    return rows;
+  }
+
+  function renderTurnos() {
+    var all = turnRows();
+    $('turns-count-waiting').textContent = String(all.filter(function (r) { return r.status === 'waiting'; }).length);
+    $('turns-count-current').textContent = String(all.filter(function (r) { return r.status === 'current'; }).length);
+    $('turns-count-done').textContent = String(all.filter(function (r) { return r.status === 'done'; }).length);
+
+    var barbers = turnBarbers();
+    var barberSelect = $('turns-barber');
+    fillSelect(barberSelect, [{ value: 'all', label: 'Todos' }].concat(barbers.map(function (b) { return { value: b.id, label: b.name }; })), turnsBarber);
+    turnsBarber = barberSelect.value || 'all';
+
+    var createBarber = $('turn-create-barber');
+    fillSelect(createBarber, barbers.map(function (b) { return { value: b.id, label: b.name }; }), createBarber.value);
+    $('turn-create-barber-field').hidden = !isBusiness();
+
+    var serviceSelect = $('turn-create-service');
+    fillSelect(serviceSelect, (config.services || []).map(function (s) { return { value: s.name, label: s.name }; }), serviceSelect.value);
+    $('turn-create-save').disabled = !barbers.length || !(config.services || []).length;
+
+    var query = turnsSearch.trim().toLowerCase();
+    var list = all.filter(function (row) {
+      if (turnsBarber !== 'all' && row.barberId !== turnsBarber) return false;
+      if (turnsStatus !== 'all' && row.status !== turnsStatus) return false;
+      if (query && (row.name + ' ' + row.phone).toLowerCase().indexOf(query) < 0) return false;
+      return true;
+    });
+    $('turns-total').textContent = String(list.length);
+
+    var body = $('turns-rows');
+    body.innerHTML = '';
+    if (!list.length) {
+      body.innerHTML = '<tr><td colspan="7" class="dash-empty-row">No hay turnos que coincidan con el filtro.</td></tr>';
+      return;
+    }
+    list.forEach(function (row) {
+      var tr = document.createElement('tr');
+      var turn = document.createElement('td');
+      turn.innerHTML = '<span class="agenda-time">#' + toInt(row.number) + '</span>';
+      tr.appendChild(turn);
+      tr.appendChild(textCell(turnTimeLabel(row.at)));
+      var client = document.createElement('td');
+      var strong = document.createElement('strong');
+      strong.textContent = row.name;
+      var small = document.createElement('small');
+      small.textContent = row.phone || (row.kind === 'sale' ? money(row.price) : 'Sin teléfono');
+      client.appendChild(strong);
+      client.appendChild(small);
+      tr.appendChild(client);
+      tr.appendChild(textCell(row.service));
+      tr.appendChild(textCell(row.barberName));
+      var status = document.createElement('td');
+      var badge = document.createElement('span');
+      badge.className = 'badge-soft ' + (row.status === 'waiting' ? 'gold' : (row.status === 'current' ? 'blue' : 'green'));
+      badge.textContent = row.statusLabel;
+      status.appendChild(badge);
+      tr.appendChild(status);
+
+      var actions = document.createElement('td');
+      actions.className = 'dash-row-actions';
+      if (row.kind === 'waiting') {
+        if (row.first && !row.hasCurrent) actions.appendChild(turnActionButton('call', row, 'Llamar', 'btn-ghost'));
+        actions.appendChild(turnActionButton('cancel', row, 'Cancelar', 'btn-danger-ghost'));
+      } else if (row.kind === 'current') {
+        actions.appendChild(turnActionButton('finish', row, 'Terminar', 'btn-ghost'));
+        actions.appendChild(turnActionButton('cancel', row, 'Cancelar', 'btn-danger-ghost'));
+      }
+      tr.appendChild(actions);
+      body.appendChild(tr);
+    });
+  }
+
+  function turnActionButton(action, row, label, variant) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn ' + variant + ' btn-small';
+    btn.dataset.turnAction = action;
+    btn.dataset.barber = row.barberId;
+    btn.dataset.code = row.code || '';
+    btn.textContent = label;
+    return btn;
+  }
+
+  async function handleTurnAction(action, barberId, code, btn) {
+    if (busy) return;
+    busy = true;
+    setBusy(btn, true);
+    $('turns-error').textContent = '';
+    try {
+      var payload = { action: action, barberId: barberId, token: session.token };
+      if (code) payload.code = code;
+      var data = await request(QUEUE_URL, { method: 'POST', body: payload });
+      state = normalizeState(data.state || data);
+      renderAll();
+      toast(action === 'done' ? 'Turno terminado y venta registrada.' : (action === 'next' ? 'Turno llamado.' : 'Turno cancelado.'));
+    } catch (err) {
+      $('turns-error').textContent = err.message || 'No se pudo completar la acción.';
+      if (err && err.status === 401) showLogin('Tu sesión terminó. Ingresa de nuevo.');
+    } finally {
+      busy = false;
+      setBusy(btn, false);
+    }
+  }
+
   function renderReports() {
     var sales = scopedSales();
     var range = $('report-range') ? $('report-range').value : '7';
@@ -1006,6 +1168,7 @@
   }
 
   function renderModule(name) {
+    if (name === 'turnos') { renderTurnos(); return; }
     if (name === 'barberos') { renderBarberTable(); return; }
     if (name === 'servicios') { renderServiceTable(); return; }
     if (name === 'configuracion') { renderConfigForm(); return; }
@@ -1034,11 +1197,28 @@
         });
       });
     });
-    var codes = current.map(function (item) { return item.code; });
-    if (knownWaitingCodes === null) { knownWaitingCodes = codes; return; }
-    var fresh = current.filter(function (item) { return knownWaitingCodes.indexOf(item.code) < 0; });
-    knownWaitingCodes = codes;
-    if (fresh.length && window.staffPush) window.staffPush.notifyNewTurns(fresh);
+    var byCode = {};
+    current.forEach(function (item) { byCode[item.code] = item; });
+    if (knownWaiting === null) { knownWaiting = current; return; }
+    var before = {};
+    knownWaiting.forEach(function (item) { before[item.code] = item; });
+    var added = current.filter(function (item) { return !before[item.code]; });
+    var removed = knownWaiting.filter(function (item) { return !byCode[item.code]; });
+    knownWaiting = current;
+    if (!window.staffPush) return;
+    added.forEach(function (item) {
+      var renewed = removed.filter(function (old) {
+        return old.name === item.name && old.service === item.service && old.barberId === item.barberId;
+      })[0];
+      if (renewed) window.staffPush.notifyLocal('Turno renovado', '#' + renewed.number + ' → #' + item.number + ' ' + item.name);
+      else window.staffPush.notifyLocal('Nuevo turno en la fila', '#' + item.number + ' ' + item.name + ' · ' + item.service);
+    });
+    removed.forEach(function (item) {
+      var renewed = added.filter(function (next) {
+        return next.name === item.name && next.service === item.service && next.barberId === item.barberId;
+      })[0];
+      if (!renewed) window.staffPush.notifyLocal('Turno cancelado', '#' + item.number + ' ' + item.name + ' · ' + item.service);
+    });
   }
 
   function renderDynamic() {
@@ -1051,6 +1231,8 @@
       else renderOperations();
       renderLastSales();
       renderTopServices();
+    } else if (currentModule === 'turnos') {
+      renderTurnos();
     } else if (currentModule === 'reportes') {
       renderReports();
     }
@@ -1112,6 +1294,7 @@
     }
     var titles = {
       inicio: ['Panel', 'Resumen', isBusiness() ? 'Ganancias y desempeño del negocio.' : 'Tus ganancias, tu fila y tus reportes.'],
+      turnos: ['Turnos', 'Fila', 'Gestiona los turnos del día.'],
       barberos: ['Barberos', 'Equipo', 'Registra barberos, fotos y accesos al panel.'],
       servicios: ['Servicios', 'Catálogo', 'Precios y duraciones usados al sacar un turno.'],
       configuracion: ['Configuración', 'Negocio', 'Datos públicos y preferencias de Turniqo.'],
@@ -1143,7 +1326,7 @@
     window.dispatchEvent(new Event('turniqo:session-ended'));
     clearSession();
     stopPolling();
-    knownWaitingCodes = null;
+    knownWaiting = null;
     $('dashboard').hidden = true;
     $('login-view').hidden = false;
     showLoginError(message || '');
@@ -1435,7 +1618,7 @@
         var data = await request(AUTH_URL, { method: 'POST', body: { username: username, password: password } });
         saveSession(data);
         $('login-password').value = '';
-        knownWaitingCodes = null;
+        knownWaiting = null;
         window.dispatchEvent(new Event('turniqo:session'));
         showDashboard();
         await loadAll();
@@ -1457,6 +1640,64 @@
 
     $('sidebar-toggle').addEventListener('click', function () {
       applySidebarState(!isSidebarCollapsed(), true);
+    });
+
+    $('turns-barber').addEventListener('change', function () { turnsBarber = this.value || 'all'; renderTurnos(); });
+    $('turns-status').addEventListener('change', function () { turnsStatus = this.value || 'all'; renderTurnos(); });
+    $('turns-search').addEventListener('input', function () { turnsSearch = this.value || ''; renderTurnos(); });
+    $('turns-call-next').addEventListener('click', function () {
+      var barberId = turnsBarber !== 'all' ? turnsBarber : '';
+      if (!barberId) {
+        var candidate = turnBarbers().filter(function (b) {
+          var bs = getBarberState(b.id);
+          return bs.waiting.length > 0 && bs.currentNumber === 0;
+        })[0];
+        barberId = candidate ? candidate.id : '';
+      }
+      if (!barberId) { $('turns-error').textContent = 'No hay turnos en espera.'; return; }
+      if (getBarberState(barberId).currentNumber > 0) {
+        $('turns-error').textContent = 'Termina el turno actual antes de llamar al siguiente.';
+        return;
+      }
+      handleTurnAction('next', barberId, '', this);
+    });
+    $('turn-create-form').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      $('turns-error').textContent = '';
+      var barberId = $('turn-create-barber').value;
+      var name = $('turn-create-name').value.trim();
+      var service = $('turn-create-service').value;
+      if (!barberId || !name || !service) {
+        $('turns-error').textContent = 'Completa barbero, cliente y servicio.';
+        return;
+      }
+      var btn = $('turn-create-save');
+      setBusy(btn, true);
+      try {
+        var data = await request(QUEUE_URL, {
+          method: 'POST',
+          body: {
+            action: 'join', barberId: barberId, name: name,
+            lastName: $('turn-create-lastname').value.trim(),
+            phone: $('turn-create-phone').value.trim(),
+            service: service, token: session.token
+          }
+        });
+        state = normalizeState(data);
+        $('turn-create-form').reset();
+        renderAll();
+        toast('Turno agregado.');
+      } catch (err) {
+        $('turns-error').textContent = err.message || 'No se pudo agregar el turno.';
+      } finally { setBusy(btn, false); }
+    });
+    $('turns-rows').addEventListener('click', function (e) {
+      var btn = e.target.closest ? e.target.closest('button[data-turn-action]') : null;
+      if (!btn) return;
+      var action = btn.dataset.turnAction;
+      if (action === 'cancel' && !window.confirm('¿Cancelar este turno?')) return;
+      var queueAction = action === 'call' ? 'next' : (action === 'finish' ? 'done' : 'cancel');
+      handleTurnAction(queueAction, btn.dataset.barber, btn.dataset.code, btn);
     });
 
     $('staff-notify-foot').addEventListener('click', function () {
