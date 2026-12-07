@@ -28,7 +28,7 @@
       "url": "/?accion=nuevo"
     },
     {
-      "name": "Mi turno",
+      "name": "Consultar",
       "url": "/turno"
     }
   ]

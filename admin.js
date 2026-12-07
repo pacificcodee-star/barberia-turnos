@@ -51,7 +51,7 @@
   var admServed = document.getElementById('adm-served');
   var admLast = document.getElementById('adm-last');
 
-  function defaultBarberState() { return { currentNumber: 0, currentName: '', currentLastName: '', currentPhone: '', currentService: '', currentCode: '', servedCount: 0, waiting: [] }; }
+  function defaultBarberState() { return { lastNumber: 0, currentNumber: 0, currentName: '', currentLastName: '', currentPhone: '', currentService: '', currentCode: '', servedCount: 0, waiting: [] }; }
   function toInt(v) { var n = Number(v); return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0; }
   function fullName(name,lastName){ return (String(name||'').trim() + ' ' + String(lastName||'').trim()).trim(); }
   function normalizeBarber(b) {
@@ -67,6 +67,8 @@
     base.waiting = Array.isArray(b.waiting) ? b.waiting.map(function (item) {
       return { number: toInt(item.number), name: typeof item.name === 'string' ? item.name : 'Cliente', lastName: typeof item.lastName === 'string' ? item.lastName : '', phone: typeof item.phone === 'string' ? item.phone : '', service: typeof item.service === 'string' ? item.service : '', code: typeof item.code === 'string' ? item.code : '', joinedAt: typeof item.joinedAt === 'string' ? item.joinedAt : '' };
     }).filter(function (item) { return item.number > 0; }) : [];
+    base.lastNumber = Math.max(toInt(b.lastNumber), base.currentNumber, base.servedCount);
+    for (var i = 0; i < base.waiting.length; i++) base.lastNumber = Math.max(base.lastNumber, base.waiting[i].number);
     return base;
   }
   function normalizeState(s) {
@@ -224,7 +226,7 @@
 
     admWaiting.textContent = String(bs.waiting.length);
     admServed.textContent = String(bs.servedCount);
-    admLast.textContent = String(state.lastNumber || 0);
+    admLast.textContent = String(bs.lastNumber || 0);
 
     nextBtn.disabled = bs.waiting.length === 0;
     doneBtn.disabled = bs.currentNumber === 0;

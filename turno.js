@@ -41,7 +41,7 @@
   function escapeHtml(str) { return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
   function getBarber(id) { for (var i = 0; i < BARBERS.length; i++) if (BARBERS[i].id === id) return BARBERS[i]; return null; }
 
-  function defaultBarberState() { return { currentNumber: 0, currentName: '', currentLastName: '', currentPhone: '', currentService: '', currentCode: '', servedCount: 0, waiting: [] }; }
+  function defaultBarberState() { return { lastNumber: 0, currentNumber: 0, currentName: '', currentLastName: '', currentPhone: '', currentService: '', currentCode: '', servedCount: 0, waiting: [] }; }
   function normalizeState(s) {
     var out = { lastNumber: 0, barbers: {} };
     if (!s || typeof s !== 'object') return out;
@@ -72,6 +72,8 @@
         joinedAt: typeof item.joinedAt === 'string' ? item.joinedAt : ''
       };
     }).filter(function (item) { return item.number > 0; }) : [];
+    base.lastNumber = Math.max(toInt(b.lastNumber), base.currentNumber, base.servedCount);
+    for (var i = 0; i < base.waiting.length; i++) base.lastNumber = Math.max(base.lastNumber, base.waiting[i].number);
     return base;
   }
   function getBarberState(id) { return (state.barbers && state.barbers[id]) ? normalizeBarber(state.barbers[id]) : defaultBarberState(); }

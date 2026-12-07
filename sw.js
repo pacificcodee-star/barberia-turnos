@@ -1,5 +1,5 @@
 /* Service worker: app shell + notificaciones push */
-const CACHE_NAME = 'barberia-turnos-v5';
+const CACHE_NAME = 'barberia-turnos-v6';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -12,7 +12,8 @@ const APP_SHELL = [
   '/admin.js',
   '/manifest.webmanifest',
   '/icon-192.png',
-  '/icon-512.png'
+  '/icon-512.png',
+  '/logo.png'
 ];
 
 self.addEventListener('install', (event) => {

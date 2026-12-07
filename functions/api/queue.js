@@ -8,6 +8,7 @@
 const STATE_KEY = 'queue_state_v2';
 
 const DEFAULT_BARBER = () => ({
+  lastNumber: 0,
   currentNumber: 0,
   currentName: '',
   currentLastName: '',
@@ -98,6 +99,8 @@ function normalizeBarber(b) {
         joinedAt: typeof (item && item.joinedAt) === 'string' ? item.joinedAt : ''
       })).filter((item) => item.number > 0)
     : [];
+  base.lastNumber = Math.max(toInt(b.lastNumber), base.currentNumber, base.servedCount);
+  for (const item of base.waiting) base.lastNumber = Math.max(base.lastNumber, item.number);
   return base;
 }
 
@@ -120,6 +123,7 @@ function normalizeState(s) {
       servedCount: s.servedCount,
       waiting: s.waiting
     });
+    base.barbers['general'].lastNumber = Math.max(base.barbers['general'].lastNumber, toInt(s.lastNumber));
     base.lastNumber = toInt(s.lastNumber);
   }
   return base;
@@ -149,6 +153,14 @@ async function writeState(env, state) {
 function ensureBarber(state, barberId) {
   if (!state.barbers[barberId]) state.barbers[barberId] = DEFAULT_BARBER();
   return state.barbers[barberId];
+}
+
+// Cada barbero lleva su propia numeración; el global se mantiene solo para compatibilidad.
+function nextBarberNumber(state, barber) {
+  const next = (toInt(barber.lastNumber) || 0) + 1;
+  barber.lastNumber = next;
+  state.lastNumber = Math.max(toInt(state.lastNumber), next);
+  return next;
 }
 
 // Quita un turno por código (en espera o siendo atendido) y devuelve sus datos.
@@ -217,7 +229,7 @@ export async function onRequestPost(context) {
     if (!phone || !isValidCoPhone(phone)) return json({ error: 'Escribe un WhatsApp válido (10 dígitos). Se guardará con +57.' }, 400);
 
     const barber = ensureBarber(state, barberId);
-    const nextNumber = state.lastNumber + 1;
+    const nextNumber = nextBarberNumber(state, barber);
     const code = cleanCode(body.code) || makeCode(barberId, nextNumber);
     barber.waiting.push({
       number: nextNumber,
@@ -228,7 +240,6 @@ export async function onRequestPost(context) {
       code,
       joinedAt: new Date().toISOString()
     });
-    state.lastNumber = nextNumber;
     await writeState(env, state);
     return json(state, 200);
   }
@@ -248,7 +259,7 @@ export async function onRequestPost(context) {
     }
 
     const barber = ensureBarber(state, barberId);
-    const nextNumber = state.lastNumber + 1;
+    const nextNumber = nextBarberNumber(state, barber);
     const newCode = cleanCode(body.newCode) || makeCode(barberId, nextNumber);
     const item = found.item;
     barber.waiting.push({
@@ -260,7 +271,6 @@ export async function onRequestPost(context) {
       code: newCode,
       joinedAt: new Date().toISOString()
     });
-    state.lastNumber = nextNumber;
     await writeState(env, state);
     return json({ state: state, number: nextNumber, code: newCode }, 200);
   }

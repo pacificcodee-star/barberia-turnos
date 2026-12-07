@@ -72,7 +72,13 @@
 
   // --- helpers ---
   function defaultBarberState() {
-    return { currentNumber: 0, currentName: '', currentLastName: '', currentPhone: '', currentService: '', currentCode: '', servedCount: 0, waiting: [] };
+    return { lastNumber: 0, currentNumber: 0, currentName: '', currentLastName: '', currentPhone: '', currentService: '', currentCode: '', servedCount: 0, waiting: [] };
+  }
+  function nextBarberNumber(s, b) {
+    var next = (toInt(b.lastNumber) || 0) + 1;
+    b.lastNumber = next;
+    s.lastNumber = Math.max(toInt(s.lastNumber), next);
+    return next;
   }
   function toInt(v) { var n = Number(v); return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0; }
   function cleanCode(v) { return String(v || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 24); }
@@ -117,6 +123,8 @@
         joinedAt: typeof item.joinedAt === 'string' ? item.joinedAt : ''
       };
     }).filter(function (item) { return item.number > 0; }) : [];
+    base.lastNumber = Math.max(toInt(b.lastNumber), base.currentNumber, base.servedCount);
+    for (var i = 0; i < base.waiting.length; i++) base.lastNumber = Math.max(base.lastNumber, base.waiting[i].number);
     return base;
   }
   function escapeInitial(name) { var n = (name || '').trim(); return n ? n.charAt(0).toUpperCase() : '?'; }
@@ -189,9 +197,8 @@
       if (e && e.status) throw e;
       state = loadLocal();
       var b = state.barbers[barberId] || defaultBarberState();
-      var next = state.lastNumber + 1;
+      var next = nextBarberNumber(state, b);
       b.waiting.push({ number: next, name: name, lastName: lastName, phone: phone, service: service, code: code, joinedAt: new Date().toISOString() });
-      state.lastNumber = next;
       state.barbers[barberId] = b;
       saveLocal(state);
       return state;
@@ -249,7 +256,7 @@
     var mine = getMyTurn();
     if (!mine) return;
     setBusy(btnReassignTurn, true);
-    var newCode = makeClientCode(mine.barberId, state.lastNumber + 1);
+    var newCode = makeClientCode(mine.barberId, getBarberState(mine.barberId).lastNumber + 1);
     try {
       var data = await apiPostRaw({
         action: 'reassign', barberId: mine.barberId, code: mine.code, newCode: newCode
@@ -270,15 +277,14 @@
         setBusy(btnReassignTurn, false);
         return;
       }
-      var next = local.lastNumber + 1;
       var b = local.barbers[mine.barberId] || defaultBarberState();
+      var next = nextBarberNumber(local, b);
       b.waiting.push({
         number: next, name: item.name || mine.name, lastName: item.lastName || mine.lastName,
         phone: item.phone || mine.phone, service: item.service || mine.service,
         code: newCode, joinedAt: new Date().toISOString()
       });
       local.barbers[mine.barberId] = b;
-      local.lastNumber = next;
       state = local;
       saveLocal(local);
       setMyTurn({
@@ -481,10 +487,10 @@
       var aheadText = ahead === 0 ? 'Eres el siguiente. Prepárate.' : (ahead === 1 ? 'Hay 1 persona delante de ti.' : 'Hay ' + ahead + ' personas delante de ti.');
       if (myStatusText) myStatusText.textContent = waitingIndex === 0 ? 'Eres el siguiente' : 'Estás en la lista';
       if (myPositionEl) myPositionEl.textContent = aheadText;
-    } else if (state.lastNumber === 0 && bs.currentNumber === 0 && bs.waiting.length === 0 && bs.servedCount === 0) {
+    } else if (bs.lastNumber === 0 && bs.currentNumber === 0 && bs.waiting.length === 0 && bs.servedCount === 0) {
       if (myStatusText) myStatusText.textContent = 'La fila se reinició.';
       if (myPositionEl) myPositionEl.textContent = 'Si aún necesitas atención, saca un turno nuevo.';
-    } else if (mine.number <= state.lastNumber) {
+    } else if (mine.number <= bs.lastNumber) {
       if (myStatusEl) myStatusEl.classList.add('is-done');
       if (myStatusText) myStatusText.textContent = 'Este turno ya fue atendido.';
       if (myPositionEl) myPositionEl.textContent = 'Este turno ya fue atendido. Gracias por tu visita.';
@@ -635,10 +641,10 @@
     formError.textContent = '';
 
     try {
-      var provisional = makeClientCode(barberId, state.lastNumber + 1);
+      var provisional = makeClientCode(barberId, getBarberState(barberId).lastNumber + 1);
       await joinQueue(barberId, name, lastName, phone, service, provisional);
       var bs = getBarberState(barberId);
-      var myNumber = state.lastNumber;
+      var myNumber = bs.lastNumber;
       var myCode = provisional;
       var myPhone = phone;
       for (var i = bs.waiting.length - 1; i >= 0; i--) {
