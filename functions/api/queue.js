@@ -6,6 +6,7 @@
  */
 
 import { verifySession } from '../auth-token.js';
+import { readConfig } from '../config-store.js';
 
 const STATE_KEY = 'queue_state_v2';
 const SERVICE_MINUTES = {
@@ -31,7 +32,8 @@ const DEFAULT_BARBER = () => ({
 
 const DEFAULT_STATE = {
   lastNumber: 0,
-  barbers: {}
+  barbers: {},
+  sales: []
 };
 
 function json(data, status = 200) {
@@ -58,16 +60,18 @@ function cleanId(id) {
   return String(id || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40);
 }
 
-function serviceDuration(service, explicit) {
+function serviceDuration(service, explicit, config) {
   const n = toInt(explicit);
   if (n > 0) return Math.min(n, 180);
+  const configured = config && Array.isArray(config.services)
+    ? config.services.find((item) => item && item.name === String(service || '').trim())
+    : null;
+  if (configured) return serviceDuration(configured.name, configured.duration);
   return SERVICE_MINUTES[String(service || '').trim()] || 15;
 }
 
 function cleanService(service) {
-  const allowed = new Set(['', 'Corte', 'Corte y barba', 'Barba', 'Cejas / perfilado', 'Otro']);
-  const s = String(service || '').trim().slice(0, 40);
-  return allowed.has(s) ? s : (s ? 'Otro' : '');
+  return String(service || '').replace(/\s+/g, ' ').trim().slice(0, 40);
 }
 
 function cleanCode(code) {
@@ -124,9 +128,21 @@ function normalizeBarber(b) {
 }
 
 function normalizeState(s) {
-  const base = { lastNumber: 0, barbers: {} };
+  const base = { lastNumber: 0, barbers: {}, sales: [] };
   if (!s || typeof s !== 'object') return base;
   base.lastNumber = toInt(s.lastNumber);
+  base.sales = Array.isArray(s.sales) ? s.sales.slice(0, 5000).map((item) => ({
+    id: typeof (item && item.id) === 'string' ? item.id.slice(0, 40) : '',
+    barberId: cleanId(item && item.barberId),
+    barberName: typeof (item && item.barberName) === 'string' ? item.barberName.slice(0, 60) : '',
+    service: typeof (item && item.service) === 'string' ? item.service.slice(0, 60) : '',
+    price: toInt(item && item.price),
+    duration: toInt(item && item.duration),
+    number: toInt(item && item.number),
+    code: cleanCode(item && item.code),
+    client: typeof (item && item.client) === 'string' ? item.client.slice(0, 80) : '',
+    at: typeof (item && item.at) === 'string' ? item.at : ''
+  })).filter((item) => item.price >= 0) : [];
   if (s.barbers && typeof s.barbers === 'object') {
     for (const [k, v] of Object.entries(s.barbers)) {
       const id = cleanId(k);
@@ -152,7 +168,7 @@ async function readState(env) {
   // Leer v2; si no existe, intentar migrar v1
   const raw = await env.TURNOS_KV.get(STATE_KEY);
   if (raw) {
-    try { return normalizeState(JSON.parse(raw)); } catch { return { lastNumber: 0, barbers: {} }; }
+    try { return normalizeState(JSON.parse(raw)); } catch { return { lastNumber: 0, barbers: {}, sales: [] }; }
   }
   const legacy = await env.TURNOS_KV.get('queue_state');
   if (legacy) {
@@ -162,7 +178,7 @@ async function readState(env) {
       return migrated;
     } catch { /* ignore */ }
   }
-  return { lastNumber: 0, barbers: {} };
+  return { lastNumber: 0, barbers: {}, sales: [] };
 }
 
 async function writeState(env, state) {
@@ -249,6 +265,8 @@ export async function onRequestPost(context) {
     const lastName = cleanName(body.lastName);
     const phone = cleanPhone(body.phone);
     const service = cleanService(body.service);
+    const config = await readConfig(env);
+    if (!config.services.some((item) => item.name === service)) return json({ error: 'Ese servicio ya no está disponible.' }, 400);
     if (!name) return json({ error: 'Escribe tu nombre para sacar un turno.' }, 400);
     if (name.length < 2) return json({ error: 'El nombre es muy corto.' }, 400);
     if (!lastName) return json({ error: 'Escribe tu apellido.' }, 400);
@@ -264,7 +282,7 @@ export async function onRequestPost(context) {
       lastName,
       phone,
       service,
-      duration: serviceDuration(service, body.duration),
+      duration: serviceDuration(service, body.duration || (config.services.find((item) => item.name === service) || {}).duration),
       code,
       joinedAt: new Date().toISOString()
     });
@@ -358,6 +376,23 @@ export async function onRequestPost(context) {
     if (!barberId) return json({ error: 'Falta el barbero.' }, 400);
     const barber = ensureBarber(state, barberId);
     if (barber.currentNumber > 0) {
+      const config = await readConfig(env);
+      const priced = config.services.find((item) => item.name === barber.currentService);
+      const barberMeta = config.barbers.find((item) => item.id === barberId);
+      if (!Array.isArray(state.sales)) state.sales = [];
+      state.sales.unshift({
+        id: 's_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+        barberId,
+        barberName: barberMeta ? barberMeta.name : barberId,
+        service: barber.currentService,
+        price: priced ? priced.price : 0,
+        duration: barber.currentDuration || (priced ? priced.duration : 0),
+        number: barber.currentNumber,
+        code: barber.currentCode,
+        client: String(barber.currentName + ' ' + barber.currentLastName).replace(/\s+/g, ' ').trim(),
+        at: new Date().toISOString()
+      });
+      state.sales = state.sales.slice(0, 5000);
       barber.servedCount += 1;
       barber.currentNumber = 0;
       barber.currentName = '';
@@ -374,7 +409,7 @@ export async function onRequestPost(context) {
 
   if (action === 'reset') {
     if (barberId === 'all') {
-      const fresh = { lastNumber: 0, barbers: {} };
+      const fresh = { lastNumber: 0, barbers: {}, sales: Array.isArray(state.sales) ? state.sales : [] };
       await writeState(env, fresh);
       return json(fresh, 200);
     }

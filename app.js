@@ -10,22 +10,26 @@
   var MY_TURN_KEY = 'barberia_mi_turno_v2';
   var POLL_MS = 5000;
 
-  var BARBERS = [
-    { id: 'carlos', name: 'Carlos', role: 'Cortes clásicos y fade', photo: 'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&w=400&h=400&q=75' },
-    { id: 'miguel', name: 'Miguel', role: 'Barba y perfilado', photo: 'https://images.unsplash.com/photo-1621605815971-fbc98d665033?auto=format&fit=crop&w=400&h=400&q=75' },
-    { id: 'andres', name: 'Andrés', role: 'Corte moderno y tijera', photo: 'https://images.unsplash.com/photo-1599351431202-1e0f0137899a?auto=format&fit=crop&w=400&h=400&q=75' }
-  ];
-
-  var SERVICE_MINUTES = {
-    'Corte': 20,
-    'Corte y barba': 35,
-    'Barba': 15,
-    'Cejas / perfilado': 10
+  var CONFIG = {
+    businessName: 'Turniqo',
+    barbers: [
+      { id: 'carlos', name: 'Carlos', role: 'Cortes clásicos y fade', photo: 'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&w=400&h=400&q=75', active: true },
+      { id: 'miguel', name: 'Miguel', role: 'Barba y perfilado', photo: 'https://images.unsplash.com/photo-1621605815971-fbc98d665033?auto=format&fit=crop&w=400&h=400&q=75', active: true },
+      { id: 'andres', name: 'Andrés', role: 'Corte moderno y tijera', photo: 'https://images.unsplash.com/photo-1599351431202-1e0f0137899a?auto=format&fit=crop&w=400&h=400&q=75', active: true }
+    ],
+    services: [
+      { id: 'corte', name: 'Corte', description: 'Corte clásico o moderno', price: 25000, duration: 20 },
+      { id: 'corte-barba', name: 'Corte y barba', description: 'Corte completo + barba', price: 35000, duration: 35 },
+      { id: 'barba', name: 'Barba', description: 'Arreglo y perfilado', price: 15000, duration: 15 },
+      { id: 'cejas', name: 'Cejas / perfilado', description: 'Detalle y acabado', price: 10000, duration: 10 }
+    ]
   };
+  var BARBERS = CONFIG.barbers.filter(function (b) { return b.active !== false; });
 
   var state = { lastNumber: 0, barbers: {} };
   var selectedBarberId = '';
   var pollTimer = null;
+  var configPollTimer = null;
   var isSubmitting = false;
   var lastAnnouncedKey = '';
   var pendingConfirm = null;
@@ -82,12 +86,15 @@
     return { lastNumber: 0, currentNumber: 0, currentName: '', currentLastName: '', currentPhone: '', currentService: '', currentDuration: 0, currentCode: '', servedCount: 0, waiting: [] };
   }
   function serviceDuration(service) {
-    if (SERVICE_MINUTES[service]) return SERVICE_MINUTES[service];
-    for (var i = 0; i < serviceOptionBtns.length; i++) {
-      if (serviceOptionBtns[i].dataset.service === service) return toInt(serviceOptionBtns[i].dataset.duration);
+    for (var i = 0; i < CONFIG.services.length; i++) {
+      if (CONFIG.services[i].name === service) return toInt(CONFIG.services[i].duration) || 15;
+    }
+    for (var j = 0; j < serviceOptionBtns.length; j++) {
+      if (serviceOptionBtns[j].dataset.service === service) return toInt(serviceOptionBtns[j].dataset.duration);
     }
     return 15;
   }
+  function money(value) { return '$' + toInt(value).toLocaleString('es-CO'); }
   function nextBarberNumber(s, b) {
     var next = (toInt(b.lastNumber) || 0) + 1;
     b.lastNumber = next;
@@ -202,6 +209,49 @@
     return data;
   }
   async function apiPost(payload) { return normalizeState(await apiPostRaw(payload)); }
+  async function loadConfig() {
+    try {
+      var res = await fetch('/api/config', { method: 'GET', headers: { 'Accept': 'application/json' }, cache: 'no-store' });
+      if (!res.ok) throw new Error('config');
+      var data = await res.json();
+      if (!data || !Array.isArray(data.barbers) || !Array.isArray(data.services)) return;
+      CONFIG = data;
+      BARBERS = data.barbers.filter(function (b) { return b.active !== false; });
+      renderServices();
+    } catch (e) {
+      renderServices();
+    }
+  }
+
+  function renderServices() {
+    if (!serviceOptionsWrap) return;
+    var previous = serviceInput.value;
+    serviceOptionsWrap.innerHTML = '';
+    CONFIG.services.forEach(function (item) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'service-option';
+      btn.dataset.service = item.name;
+      btn.dataset.price = money(item.price);
+      btn.dataset.duration = String(item.duration || 15);
+      btn.setAttribute('role', 'radio');
+      btn.setAttribute('aria-checked', 'false');
+      btn.disabled = !selectedBarberId;
+      btn.innerHTML =
+        '<span class="service-option-main">' +
+          '<span class="service-option-name">' + escapeHtml(item.name) + '</span>' +
+          '<span class="service-option-desc">' + escapeHtml(item.description || '') + '</span>' +
+        '</span>' +
+        '<span class="service-option-meta">' +
+          '<span class="service-option-time">' + (item.duration || 15) + ' min</span>' +
+          '<span class="service-option-price">' + escapeHtml(money(item.price)) + '</span>' +
+        '</span>';
+      serviceOptionsWrap.appendChild(btn);
+    });
+    serviceOptionBtns = Array.prototype.slice.call(serviceOptionsWrap.querySelectorAll('.service-option'));
+    setService(previous);
+  }
+
   async function fetchState() {
     try { state = await apiGet(); return state; } catch (e) { state = loadLocal(); return state; }
   }
@@ -691,12 +741,13 @@
     }
   });
 
-  serviceOptionBtns.forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      if (btn.disabled) return;
+  if (serviceOptionsWrap) {
+    serviceOptionsWrap.addEventListener('click', function (e) {
+      var btn = e.target.closest ? e.target.closest('.service-option') : null;
+      if (!btn || btn.disabled) return;
       setService(btn.dataset.service || '');
     });
-  });
+  }
   nameInput.addEventListener('input', function () { nameError.textContent = ''; nameInput.removeAttribute('aria-invalid'); });
   lastNameInput.addEventListener('input', function () { lastNameError.textContent = ''; lastNameInput.removeAttribute('aria-invalid'); });
   phoneInput.addEventListener('input', function () {
@@ -794,8 +845,15 @@
       if (document.hidden) return;
       try { await fetchState(); render(); } catch (e) {}
     }, POLL_MS);
+    configPollTimer = window.setInterval(function () {
+      if (document.hidden || isSubmitting) return;
+      loadConfig().then(render).catch(function () {});
+    }, 30000);
   }
-  function stopPolling() { if (pollTimer) { window.clearInterval(pollTimer); pollTimer = null; } }
+  function stopPolling() {
+    if (pollTimer) { window.clearInterval(pollTimer); pollTimer = null; }
+    if (configPollTimer) { window.clearInterval(configPollTimer); configPollTimer = null; }
+  }
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) { stopPolling(); }
     else { fetchState().then(render).catch(function () {}); startPolling(); }
@@ -811,6 +869,7 @@
   }
 
   async function init() {
+    await loadConfig();
     var mine = getMyTurn();
     if (mine && mine.barberId && getBarber(mine.barberId)) {
       selectedBarberId = mine.barberId;

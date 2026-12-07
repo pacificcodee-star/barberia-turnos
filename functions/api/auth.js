@@ -1,11 +1,11 @@
 /**
  * Cloudflare Pages Function: /api/auth
- * Login por rol: negocio o barbero.
+ * Login profesional con usuario y contraseña hasheada.
+ * El rol viene del usuario: no se selecciona en el formulario.
  */
 import { signSession } from '../auth-token.js';
+import { readUsers, verifyPassword } from '../auth-store.js';
 
-const VALID_ROLES = new Set(['negocio', 'barbero']);
-const VALID_BARBERS = new Set(['carlos', 'miguel', 'andres']);
 const SESSION_HOURS = 12;
 
 function json(data, status = 200) {
@@ -19,37 +19,42 @@ function json(data, status = 200) {
   });
 }
 
-function cleanId(id) {
-  return String(id || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40);
-}
-
 export async function onRequestPost(context) {
   const { request, env } = context;
   let body;
   try { body = await request.json(); } catch { return json({ error: 'Solicitud inválida.' }, 400); }
 
-  const role = String((body && body.role) || '').trim().toLowerCase();
-  const barberId = cleanId(body && body.barberId);
-  const pin = String((body && body.pin) || '');
+  const username = String((body && body.username) || '').trim().toLowerCase();
+  const password = String((body && body.password) || '');
+  if (!username || !password) return json({ error: 'Ingresa tu usuario y contraseña.' }, 400);
 
-  if (!VALID_ROLES.has(role)) return json({ error: 'Selecciona un tipo de acceso.' }, 400);
-  if (role === 'barbero' && !VALID_BARBERS.has(barberId)) return json({ error: 'Selecciona un barbero válido.' }, 400);
-  if (!pin) return json({ error: 'Ingresa el PIN.' }, 400);
-
-  const businessPin = String(env.BUSINESS_PIN || env.ADMIN_PIN || '1234');
-  const barberPin = String(env.BARBER_PIN || env.ADMIN_PIN || '1234');
-  const expected = role === 'negocio' ? businessPin : barberPin;
-  if (pin !== expected) return json({ error: 'PIN incorrecto.' }, 401);
+  const users = await readUsers(env);
+  const user = users.find((u) => u.username === username);
+  if (!user || !(await verifyPassword(password, user))) {
+    return json({ error: 'Usuario o contraseña incorrectos.' }, 401);
+  }
 
   const now = Date.now();
   const expiresAt = now + SESSION_HOURS * 60 * 60 * 1000;
-  const secret = String(env.AUTH_SECRET || expected);
+  const secret = String(env.AUTH_SECRET || env.ADMIN_PIN || '1234');
   const token = await signSession({
-    role,
-    barberId: role === 'barbero' ? barberId : '',
+    role: user.role,
+    barberId: user.barberId || '',
+    userId: user.id,
+    username: user.username,
     iat: now,
     exp: expiresAt
   }, secret);
 
-  return json({ token, role, barberId: role === 'barbero' ? barberId : '', expiresAt }, 200);
+  return json({
+    token,
+    expiresAt,
+    user: {
+      id: user.id,
+      username: user.username,
+      name: user.name,
+      role: user.role,
+      barberId: user.barberId || ''
+    }
+  }, 200);
 }

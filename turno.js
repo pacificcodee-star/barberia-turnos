@@ -9,18 +9,20 @@
   var MY_TURN_KEY = 'barberia_mi_turno_v2';
   var POLL_MS = 5000;
 
-  var BARBERS = [
-    { id: 'carlos', name: 'Carlos' },
-    { id: 'miguel', name: 'Miguel' },
-    { id: 'andres', name: 'Andrés' }
-  ];
-
-  var SERVICE_MINUTES = {
-    'Corte': 20,
-    'Corte y barba': 35,
-    'Barba': 15,
-    'Cejas / perfilado': 10
+  var CONFIG = {
+    barbers: [
+      { id: 'carlos', name: 'Carlos' },
+      { id: 'miguel', name: 'Miguel' },
+      { id: 'andres', name: 'Andrés' }
+    ],
+    services: [
+      { name: 'Corte', duration: 20 },
+      { name: 'Corte y barba', duration: 35 },
+      { name: 'Barba', duration: 15 },
+      { name: 'Cejas / perfilado', duration: 10 }
+    ]
   };
+  var BARBERS = CONFIG.barbers.slice();
 
   var state = { lastNumber: 0, barbers: {} };
   var pollTimer = null;
@@ -47,7 +49,10 @@
   function serviceDuration(service, explicit) {
     var n = toInt(explicit);
     if (n > 0) return n;
-    return SERVICE_MINUTES[String(service || '').trim()] || 15;
+    for (var i = 0; i < CONFIG.services.length; i++) {
+      if (CONFIG.services[i].name === String(service || '').trim()) return toInt(CONFIG.services[i].duration) || 15;
+    }
+    return 15;
   }
   function fullName(name, lastName) { return (String(name || '').trim() + ' ' + String(lastName || '').trim()).trim(); }
   function escapeHtml(str) { return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
@@ -104,6 +109,19 @@
       p.code = cleanCode(p.code);
       return p;
     } catch (e) { return null; }
+  }
+
+  async function loadConfig() {
+    try {
+      var res = await fetch('/api/config', { method: 'GET', headers: { 'Accept': 'application/json' }, cache: 'no-store' });
+      if (!res.ok) return;
+      var data = await res.json();
+      if (!data || !Array.isArray(data.barbers) || !Array.isArray(data.services)) return;
+      CONFIG = data;
+      BARBERS = data.barbers.filter(function (b) { return b.active !== false; }).map(function (b) {
+        return { id: b.id, name: b.name };
+      });
+    } catch (e) {}
   }
 
   async function fetchState() {
@@ -221,6 +239,7 @@
   }
 
   async function init() {
+    await loadConfig();
     currentCode = getCodeFromUrl();
     if (!currentCode) {
       var mine = getMyTurn();

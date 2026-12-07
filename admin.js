@@ -1,86 +1,170 @@
 /**
- * Turnos Turniqo - Acceso (/acceso) con login por rol.
- * negocio: gestiona todos los barberos. barbero: solo su propia fila.
+ * Turnos Turniqo - Panel administrativo (/acceso).
+ * Login por usuario y contraseña hasheada; el rol viene del servidor.
  */
 (function () {
   'use strict';
 
   var AUTH_URL = '/api/auth';
-  var API_URL = '/api/queue';
-  var STORAGE_KEY = 'barberia_turnos_v2';
-  var SESSION_KEY = 'barberia_admin_session_v1';
-  var LEGACY_AUTH_KEY = 'barberia_admin_auth_v1';
+  var QUEUE_URL = '/api/queue';
+  var CONFIG_URL = '/api/config';
+  var USERS_URL = '/api/users';
+  var SESSION_KEY = 'turniqo_admin_session_v1';
   var POLL_MS = 5000;
 
-  var BARBERS = [
-    { id: 'carlos', name: 'Carlos', role: 'Cortes clásicos y fade', photo: 'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&w=800&h=1000&q=80' },
-    { id: 'miguel', name: 'Miguel', role: 'Barba y perfilado', photo: 'https://images.unsplash.com/photo-1621605815971-fbc98d665033?auto=format&fit=crop&w=800&h=1000&q=80' },
-    { id: 'andres', name: 'Andrés', role: 'Corte moderno y tijera', photo: 'https://images.unsplash.com/photo-1599351431202-1e0f0137899a?auto=format&fit=crop&w=800&h=1000&q=80' }
-  ];
-
-  var SERVICE_MINUTES = {
-    'Corte': 20,
-    'Corte y barba': 35,
-    'Barba': 15,
-    'Cejas / perfilado': 10
-  };
-
-  var state = { lastNumber: 0, barbers: {} };
   var session = null;
-  var selectedBarberId = BARBERS[0].id;
+  var config = { businessName: 'Turniqo', barbers: [], services: [] };
+  var state = { lastNumber: 0, barbers: {}, sales: [] };
+  var users = [];
+  var selectedBarberId = '';
+  var currentModule = 'inicio';
+  var editingBarberId = '';
+  var editingServiceId = '';
   var pollTimer = null;
   var busy = false;
 
-  // DOM
-  var loginCard = document.getElementById('login-card');
-  var loginForm = document.getElementById('form-login');
-  var loginError = document.getElementById('login-error');
-  var pinInput = document.getElementById('login-pin');
-  var roleInputs = Array.prototype.slice.call(document.querySelectorAll('input[name="login-role"]'));
-  var loginBarberField = document.getElementById('login-barber-field');
-  var loginBarberSelect = document.getElementById('login-barbero');
-  var logoutBtn = document.getElementById('btn-logout');
-  var heroTitle = document.getElementById('admin-hero-title');
-  var heroLead = document.getElementById('admin-hero-lead');
-  var barberStep = document.getElementById('paso-barberos');
-  var panel = document.getElementById('panel-admin');
-  var barberGrid = document.getElementById('barber-grid');
-  var refreshBtn = document.getElementById('btn-refrescar');
-  var nextBtn = document.getElementById('btn-siguiente');
-  var doneBtn = document.getElementById('btn-terminar');
-  var resetBtn = document.getElementById('btn-reiniciar');
-  var resetAllBtn = document.getElementById('btn-reiniciar-todo');
-  var adminError = document.getElementById('admin-error');
-  var queueList = document.getElementById('lista-espera');
-  var queueEmpty = document.getElementById('cola-vacia');
-  var queueAnnounce = document.getElementById('cola-anuncio');
-  var panelSub = document.getElementById('panel-sub');
-  var colaSub = document.getElementById('cola-sub');
+  function $(id) { return document.getElementById(id); }
 
-  var admPhoto = document.getElementById('adm-photo');
-  var admDot = document.getElementById('adm-dot');
-  var admName = document.getElementById('adm-name');
-  var admRole = document.getElementById('adm-role');
-  var admBadge = document.getElementById('adm-badge');
-  var admNowNumber = document.getElementById('adm-now-number');
-  var admNowName = document.getElementById('adm-now-name');
-  var admNowService = document.getElementById('adm-now-service');
-  var admWaiting = document.getElementById('adm-waiting');
-  var admServed = document.getElementById('adm-served');
-  var admLast = document.getElementById('adm-last');
+  function toInt(v) {
+    var n = Number(v);
+    return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
+  }
+
+  function money(v) {
+    return '$' + Math.round(toInt(v)).toLocaleString('es-CO');
+  }
+
+  function compactMoney(v) {
+    var n = toInt(v);
+    if (n >= 1000000) return '$' + (n / 1000000).toFixed(1).replace('.', ',') + 'M';
+    if (n >= 1000) return '$' + Math.round(n / 1000) + 'k';
+    return '$' + n;
+  }
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function slug(v) {
+    return String(v || '').trim().toLowerCase()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+  }
+
+  function setBusy(btn, on) {
+    if (!btn) return;
+    if (on) { btn.setAttribute('aria-busy', 'true'); btn.disabled = true; }
+    else { btn.removeAttribute('aria-busy'); btn.disabled = false; }
+  }
+
+  function toast(message) {
+    var el = document.createElement('div');
+    el.className = 'dash-toast';
+    el.setAttribute('role', 'status');
+    el.textContent = message;
+    document.body.appendChild(el);
+    window.setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 3200);
+  }
+
+  function showGlobalError(message, isSuccess) {
+    var el = $('dash-global-error');
+    if (!el) return;
+    el.textContent = message || '';
+    el.hidden = !message;
+    el.classList.toggle('is-success', !!isSuccess);
+  }
+
+  function showLoginError(message) {
+    var el = $('login-error');
+    if (el) el.textContent = message || '';
+  }
+
+  function announce(message) {
+    var el = $('op-announce');
+    if (!el) return;
+    el.textContent = '';
+    window.setTimeout(function () { el.textContent = message; }, 60);
+  }
+
+  function readSession() {
+    try {
+      var raw = sessionStorage.getItem(SESSION_KEY);
+      if (!raw) return null;
+      var value = JSON.parse(raw);
+      if (!value || !value.token || !value.user || Number(value.expiresAt) <= Date.now()) {
+        sessionStorage.removeItem(SESSION_KEY);
+        return null;
+      }
+      return value;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function saveSession(data) {
+    session = { token: data.token, expiresAt: data.expiresAt, user: data.user };
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  }
+
+  function clearSession() {
+    session = null;
+    sessionStorage.removeItem(SESSION_KEY);
+  }
+
+  function currentUser() { return (session && session.user) || {}; }
+  function isBusiness() { return currentUser().role === 'negocio'; }
+
+  async function request(url, options) {
+    options = options || {};
+    var headers = options.headers || {};
+    headers['Accept'] = 'application/json';
+    var body;
+    if (options.body !== undefined) {
+      headers['Content-Type'] = 'application/json';
+      body = JSON.stringify(options.body);
+    }
+    var res = await fetch(url, {
+      method: options.method || 'GET',
+      headers: headers,
+      body: body,
+      cache: 'no-store'
+    });
+    var data = await res.json().catch(function () { return {}; });
+    if (!res.ok) {
+      var err = new Error(data && data.error ? data.error : 'No se pudo completar la acción.');
+      err.status = res.status;
+      throw err;
+    }
+    return data;
+  }
+
+  function authHeaders() {
+    return { 'Authorization': 'Bearer ' + (session ? session.token : '') };
+  }
 
   function defaultBarberState() {
-    return { lastNumber: 0, currentNumber: 0, currentName: '', currentLastName: '', currentPhone: '', currentService: '', currentDuration: 0, currentStartedAt: '', currentCode: '', servedCount: 0, waiting: [] };
+    return {
+      lastNumber: 0, currentNumber: 0, currentName: '', currentLastName: '', currentPhone: '',
+      currentService: '', currentDuration: 0, currentStartedAt: '', currentCode: '',
+      servedCount: 0, waiting: []
+    };
   }
-  function toInt(v) { var n = Number(v); return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0; }
+
   function serviceDuration(service, explicit) {
     var n = toInt(explicit);
-    if (n > 0) return n;
-    return SERVICE_MINUTES[String(service || '').trim()] || 15;
+    if (n > 0) return Math.min(n, 180);
+    for (var i = 0; i < config.services.length; i++) {
+      if (config.services[i].name === String(service || '').trim()) return toInt(config.services[i].duration) || 15;
+    }
+    return 15;
   }
-  function fullName(name, lastName) { return (String(name || '').trim() + ' ' + String(lastName || '').trim()).trim(); }
 
-  function normalizeBarber(b) {
+  function normalizeBarberState(b) {
     var base = defaultBarberState();
     if (!b || typeof b !== 'object') return base;
     base.currentNumber = toInt(b.currentNumber);
@@ -94,393 +178,973 @@
     base.servedCount = toInt(b.servedCount);
     base.waiting = Array.isArray(b.waiting) ? b.waiting.map(function (item) {
       return {
-        number: toInt(item.number),
-        name: typeof item.name === 'string' ? item.name : 'Cliente',
-        lastName: typeof item.lastName === 'string' ? item.lastName : '',
-        phone: typeof item.phone === 'string' ? item.phone : '',
-        service: typeof item.service === 'string' ? item.service : '',
-        duration: serviceDuration(item.service, item.duration),
-        code: typeof item.code === 'string' ? item.code : '',
-        joinedAt: typeof item.joinedAt === 'string' ? item.joinedAt : ''
+        number: toInt(item && item.number),
+        name: typeof (item && item.name) === 'string' ? item.name : 'Cliente',
+        lastName: typeof (item && item.lastName) === 'string' ? item.lastName : '',
+        phone: typeof (item && item.phone) === 'string' ? item.phone : '',
+        service: typeof (item && item.service) === 'string' ? item.service : '',
+        duration: serviceDuration(item && item.service, item && item.duration),
+        code: typeof (item && item.code) === 'string' ? item.code : '',
+        joinedAt: typeof (item && item.joinedAt) === 'string' ? item.joinedAt : ''
       };
     }).filter(function (item) { return item.number > 0; }) : [];
     base.lastNumber = Math.max(toInt(b.lastNumber), base.currentNumber, base.servedCount);
     for (var i = 0; i < base.waiting.length; i++) base.lastNumber = Math.max(base.lastNumber, base.waiting[i].number);
     return base;
   }
+
   function normalizeState(s) {
-    var out = { lastNumber: 0, barbers: {} };
+    var out = { lastNumber: 0, barbers: {}, sales: [] };
     if (!s || typeof s !== 'object') return out;
     out.lastNumber = toInt(s.lastNumber);
+    out.sales = Array.isArray(s.sales) ? s.sales.slice(0, 5000).map(function (item) {
+      return {
+        id: typeof (item && item.id) === 'string' ? item.id : '',
+        barberId: typeof (item && item.barberId) === 'string' ? item.barberId : '',
+        barberName: typeof (item && item.barberName) === 'string' ? item.barberName : '',
+        service: typeof (item && item.service) === 'string' ? item.service : '',
+        price: toInt(item && item.price),
+        duration: toInt(item && item.duration),
+        number: toInt(item && item.number),
+        code: typeof (item && item.code) === 'string' ? item.code : '',
+        client: typeof (item && item.client) === 'string' ? item.client : '',
+        at: typeof (item && item.at) === 'string' ? item.at : ''
+      };
+    }) : [];
     if (s.barbers && typeof s.barbers === 'object') {
-      for (var k in s.barbers) { if (Object.prototype.hasOwnProperty.call(s.barbers, k)) out.barbers[k] = normalizeBarber(s.barbers[k]); }
+      Object.keys(s.barbers).forEach(function (key) { out.barbers[key] = normalizeBarberState(s.barbers[key]); });
     }
     return out;
   }
-  function getBarber(id) { for (var i = 0; i < BARBERS.length; i++) if (BARBERS[i].id === id) return BARBERS[i]; return null; }
-  function getBarberState(id) { return (state.barbers && state.barbers[id]) ? normalizeBarber(state.barbers[id]) : defaultBarberState(); }
-  function loadLocal() { try { var raw = localStorage.getItem(STORAGE_KEY); return raw ? normalizeState(JSON.parse(raw)) : { lastNumber: 0, barbers: {} }; } catch (e) { return { lastNumber: 0, barbers: {} }; } }
-  function saveLocal(s) { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); }
 
-  function getSession() {
-    if (!session) return null;
-    if (Number(session.expiresAt) <= Date.now()) { clearSession(); return null; }
-    return session;
+  function getBarberState(id) {
+    return state.barbers && state.barbers[id] ? normalizeBarberState(state.barbers[id]) : defaultBarberState();
   }
-  function setSession(value) { session = value; sessionStorage.setItem(SESSION_KEY, JSON.stringify(value)); }
-  function clearSession() { session = null; sessionStorage.removeItem(SESSION_KEY); sessionStorage.removeItem(LEGACY_AUTH_KEY); }
 
-  function setBusyBtn(btn, on) { if (!btn) return; if (on) { btn.setAttribute('aria-busy', 'true'); btn.disabled = true; } else { btn.removeAttribute('aria-busy'); btn.disabled = false; } }
-  function showAdminError(msg) { if (adminError) adminError.textContent = msg || ''; }
-  function showLoginError(msg) { if (loginError) loginError.textContent = msg || ''; }
-  function announce(msg) { if (queueAnnounce) { queueAnnounce.textContent = ''; window.setTimeout(function () { queueAnnounce.textContent = msg; }, 60); } }
-
-  async function apiGet() {
-    var res = await fetch(API_URL, { method: 'GET', headers: { 'Accept': 'application/json' }, cache: 'no-store' });
-    if (!res.ok) throw new Error('API error');
-    return normalizeState(await res.json());
+  function configBarbers() {
+    return Array.isArray(config.barbers) ? config.barbers : [];
   }
-  async function apiPost(payload) {
-    var res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(payload) });
-    var data = await res.json().catch(function () { return {}; });
-    if (!res.ok) { var err = new Error(data && data.error ? data.error : 'No se pudo completar la acción.'); err.status = res.status; throw err; }
-    return normalizeState(data.state || data);
-  }
-  async function fetchState() { try { state = await apiGet(); return state; } catch (e) { state = loadLocal(); return state; } }
 
-  function applyLocalAction(action, barberId) {
-    var b = state.barbers[barberId] || defaultBarberState();
-    if (action === 'next') {
-      if (b.currentNumber > 0) {
-        b.servedCount += 1;
-        b.currentNumber = 0; b.currentName = ''; b.currentService = ''; b.currentDuration = 0; b.currentStartedAt = ''; b.currentCode = '';
-      }
-      if (b.waiting.length > 0) {
-        var next = b.waiting.shift();
-        b.currentNumber = next.number;
-        b.currentName = next.name;
-        b.currentService = next.service || '';
-        b.currentDuration = next.duration || serviceDuration(next.service);
-        b.currentStartedAt = new Date().toISOString();
-        b.currentCode = next.code || '';
-      }
-    } else if (action === 'done') {
-      if (b.currentNumber > 0) b.servedCount += 1;
-      b.currentNumber = 0; b.currentName = ''; b.currentService = ''; b.currentDuration = 0; b.currentStartedAt = ''; b.currentCode = '';
-    } else if (action === 'reset') {
-      b = defaultBarberState();
+  function visibleBarbers() {
+    return configBarbers().filter(function (b) { return b && b.active !== false; });
+  }
+
+  function getBarber(id) {
+    var list = configBarbers();
+    for (var i = 0; i < list.length; i++) if (list[i] && list[i].id === id) return list[i];
+    if (!isBusiness() && currentUser().barberId === id) {
+      return {
+        id: id,
+        name: currentUser().name || 'Mi fila',
+        role: 'Atención personal',
+        photo: '',
+        active: true
+      };
     }
-    state.barbers[barberId] = b;
+    return null;
   }
 
-  async function postAction(action) {
-    var active = getSession();
-    var payload = { action: action, barberId: selectedBarberId, token: active ? active.token : '' };
-    try {
-      state = await apiPost(payload);
-      saveLocal(state);
-      return state;
-    } catch (e) {
-      if (e && e.status === 401) { logout('Tu sesión terminó. Ingresa de nuevo.'); throw e; }
-      if (e && e.status) throw e;
-      state = loadLocal();
-      applyLocalAction(action, selectedBarberId);
-      saveLocal(state);
-      return state;
+  function barberOptions() {
+    var list = visibleBarbers();
+    if (!isBusiness() && currentUser().barberId && !list.some(function (b) { return b.id === currentUser().barberId; })) {
+      list = [{ id: currentUser().barberId, name: currentUser().name || 'Mi fila' }].concat(list);
+    }
+    return list;
+  }
+
+  function ensureSelection() {
+    if (!isBusiness()) {
+      selectedBarberId = currentUser().barberId || (visibleBarbers()[0] && visibleBarbers()[0].id) || '';
+      return;
+    }
+    var list = visibleBarbers();
+    if (!list.some(function (b) { return b.id === selectedBarberId; })) {
+      selectedBarberId = list.length ? list[0].id : '';
     }
   }
 
-  function renderLoginBarberField() {
-    var role = getSelectedRole();
-    if (loginBarberField) loginBarberField.hidden = role !== 'barbero';
-    if (loginBarberSelect) loginBarberSelect.disabled = role !== 'barbero';
+  function scopedSales() {
+    var sales = Array.isArray(state.sales) ? state.sales : [];
+    if (isBusiness()) return sales;
+    return sales.filter(function (s) { return s.barberId === currentUser().barberId; });
   }
 
-  function getSelectedRole() {
-    for (var i = 0; i < roleInputs.length; i++) if (roleInputs[i].checked) return roleInputs[i].value;
-    return 'negocio';
+  function sumSales(list) {
+    return list.reduce(function (total, item) { return total + toInt(item.price); }, 0);
   }
 
-  function renderBarberSelect() {
-    if (!loginBarberSelect) return;
-    if (loginBarberSelect.options.length !== BARBERS.length) {
-      loginBarberSelect.innerHTML = '';
-      BARBERS.forEach(function (b) {
-        var opt = document.createElement('option');
-        opt.value = b.id; opt.textContent = b.name; loginBarberSelect.appendChild(opt);
-      });
-    }
-    if (!loginBarberSelect.value) loginBarberSelect.value = BARBERS[0].id;
+  function isSameDay(value, date) {
+    var d = new Date(value);
+    return !Number.isNaN(d.getTime()) && d.toDateString() === date.toDateString();
   }
 
-  function renderRoleUi() {
-    var active = getSession();
-    if (!active) return;
-    var isBusiness = active.role === 'negocio';
-    if (barberStep) barberStep.hidden = !isBusiness;
-    if (resetAllBtn) resetAllBtn.hidden = !isBusiness;
-    if (logoutBtn) logoutBtn.hidden = false;
-    if (heroTitle) heroTitle.innerHTML = isBusiness ? 'Panel del <span class="hero-accent">negocio.</span>' : 'Panel del <span class="hero-accent">barbero.</span>';
-    if (heroLead) heroLead.textContent = isBusiness
-      ? 'Gestiona las filas de todos los barberos desde un solo lugar.'
-      : 'Gestiona únicamente tu fila y llama al siguiente cliente.';
-    if (!isBusiness) selectedBarberId = active.barberId || BARBERS[0].id;
+  function isSameMonth(value, date) {
+    var d = new Date(value);
+    return !Number.isNaN(d.getTime()) && d.getFullYear() === date.getFullYear() && d.getMonth() === date.getMonth();
   }
 
-  function renderBarberCards() {
-    if (!barberGrid) return;
-    barberGrid.innerHTML = '';
-    BARBERS.forEach(function (b) {
-      var bs = getBarberState(b.id);
-      var busyNow = bs.currentNumber > 0;
-      var waiting = bs.waiting.length;
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'barber-card';
-      btn.setAttribute('aria-pressed', selectedBarberId === b.id ? 'true' : 'false');
-      btn.dataset.barberId = b.id;
-      btn.setAttribute('aria-label', (selectedBarberId === b.id ? 'Seleccionado: ' : 'Seleccionar a ') + b.name);
-
-      var head = document.createElement('div');
-      head.className = 'barber-card-head';
-      var img = document.createElement('img');
-      img.className = 'barber-card-photo';
-      img.src = b.photo;
-      img.alt = 'Foto de ' + b.name;
-      img.loading = 'lazy';
-      head.appendChild(img);
-
-      var badge = document.createElement('span');
-      badge.className = 'availability-badge' + (busyNow ? ' is-busy' : '');
-      var dot = document.createElement('span');
-      dot.className = 'availability-dot' + (busyNow ? ' is-busy' : '');
-      badge.appendChild(dot);
-      badge.appendChild(document.createTextNode(busyNow ? 'Ocupado' : 'Disponible'));
-      head.appendChild(badge);
-      btn.appendChild(head);
-
-      var name = document.createElement('span');
-      name.className = 'barber-card-name';
-      name.textContent = b.name;
-      btn.appendChild(name);
-
-      var role = document.createElement('span');
-      role.className = 'barber-card-role';
-      role.textContent = b.role;
-      btn.appendChild(role);
-
-      var meta = document.createElement('span');
-      meta.className = 'barber-card-meta';
-      var count = document.createElement('span');
-      count.className = 'barber-card-count';
-      count.textContent = waiting + (waiting === 1 ? ' en espera' : ' en espera');
-      var arrow = document.createElement('span');
-      arrow.className = 'barber-card-arrow';
-      arrow.setAttribute('aria-hidden', 'true');
-      arrow.innerHTML = '<svg viewBox="0 0 16 16" width="15" height="15" fill="none"><path d="m6 3 5 5-5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-      meta.appendChild(count);
-      meta.appendChild(arrow);
-      btn.appendChild(meta);
-
-      btn.addEventListener('click', function () { selectedBarberId = b.id; render(); });
-      barberGrid.appendChild(btn);
+  function fillSelect(select, options, selected) {
+    if (!select) return;
+    select.innerHTML = '';
+    options.forEach(function (opt) {
+      var el = document.createElement('option');
+      el.value = opt.value;
+      el.textContent = opt.label;
+      select.appendChild(el);
     });
+    if (selected) select.value = selected;
   }
 
-  function renderPanel() {
+  function fillSelects() {
+    var options = barberOptions().map(function (b) { return { value: b.id, label: b.name }; });
+
+    var opSelect = $('op-barber');
+    if (opSelect) {
+      fillSelect(opSelect, options, selectedBarberId);
+      opSelect.disabled = !isBusiness() || options.length <= 1;
+    }
+
+    var userSelect = $('user-barber');
+    if (userSelect) {
+      fillSelect(userSelect, configBarbers().filter(function (b) { return b.active !== false; })
+        .map(function (b) { return { value: b.id, label: b.name }; }), '');
+    }
+
+    var reportSelect = $('report-barber');
+    if (reportSelect) {
+      var previous = reportSelect.value || 'all';
+      var reportOptions = [{ value: 'all', label: 'Todos' }].concat(options.map(function (o) {
+        return { value: o.value, label: o.label };
+      }));
+      fillSelect(reportSelect, reportOptions, previous);
+      if (!isBusiness() && currentUser().barberId) {
+        reportSelect.value = currentUser().barberId;
+        reportSelect.disabled = true;
+      } else {
+        reportSelect.disabled = false;
+      }
+    }
+  }
+
+  function renderKpis() {
+    var now = new Date();
+    var sales = scopedSales();
+    var today = sales.filter(function (s) { return isSameDay(s.at, now); });
+    var month = sales.filter(function (s) { return isSameMonth(s.at, now); });
+    var served = 0;
+    if (isBusiness()) {
+      Object.keys(state.barbers || {}).forEach(function (id) { served += toInt(state.barbers[id].servedCount); });
+    } else {
+      served = toInt((state.barbers[currentUser().barberId] || {}).servedCount);
+    }
+
+    $('kpi-today').textContent = money(sumSales(today));
+    $('kpi-month').textContent = money(sumSales(month));
+    $('kpi-served').textContent = String(served);
+    $('kpi-ticket').textContent = today.length ? money(sumSales(today) / today.length) : '$0';
+    $('kpi-today-note').textContent = today.length + ' turnos terminados';
+    $('kpi-month-note').textContent = month.length + ' turnos terminados';
+  }
+
+  function lastDays(days) {
+    var result = [];
+    var formatter = new Intl.DateTimeFormat('es-CO', { weekday: 'short' });
+    for (var i = days - 1; i >= 0; i--) {
+      var date = new Date();
+      date.setHours(0, 0, 0, 0);
+      date.setDate(date.getDate() - i);
+      var label = formatter.format(date).replace('.', '').trim().slice(0, 2);
+      result.push({ date: date, label: label.charAt(0).toUpperCase() + label.slice(1) });
+    }
+    return result;
+  }
+
+  function renderChart() {
+    var host = $('earnings-chart');
+    if (!host) return;
+
+    var days = lastDays(7);
+    var sales = scopedSales();
+    var data = days.map(function (day) {
+      return {
+        label: day.label,
+        value: sumSales(sales.filter(function (s) { return isSameDay(s.at, day.date); }))
+      };
+    });
+
+    var width = 720;
+    var height = 240;
+    var pad = { left: 56, right: 18, top: 18, bottom: 38 };
+    var plotW = width - pad.left - pad.right;
+    var plotH = height - pad.top - pad.bottom;
+    var max = Math.max.apply(null, data.map(function (d) { return d.value; }).concat([0]));
+    if (max <= 0) max = 1000;
+
+    var x = function (i) { return pad.left + (data.length === 1 ? plotW / 2 : (i / (data.length - 1)) * plotW); };
+    var y = function (v) { return pad.top + plotH - (v / max) * plotH; };
+
+    var grid = '';
+    for (var g = 0; g <= 2; g++) {
+      var value = max * g / 2;
+      var gy = y(value);
+      grid += '<line class="dash-chart-grid" x1="' + pad.left + '" y1="' + gy.toFixed(1) + '" x2="' + (width - pad.right) + '" y2="' + gy.toFixed(1) + '"/>';
+      grid += '<text class="dash-chart-tick" x="' + (pad.left - 10) + '" y="' + (gy + 4).toFixed(1) + '" text-anchor="end">' + escapeHtml(compactMoney(value)) + '</text>';
+    }
+
+    var line = data.map(function (d, i) {
+      return (i === 0 ? 'M' : 'L') + x(i).toFixed(1) + ' ' + y(d.value).toFixed(1);
+    }).join(' ');
+    var area = line + ' L ' + x(data.length - 1).toFixed(1) + ' ' + (pad.top + plotH) + ' L ' + x(0).toFixed(1) + ' ' + (pad.top + plotH) + ' Z';
+
+    var dots = data.map(function (d, i) {
+      return '<circle class="dash-chart-dot" cx="' + x(i).toFixed(1) + '" cy="' + y(d.value).toFixed(1) + '" r="4"><title>' + escapeHtml(d.label) + ': ' + escapeHtml(money(d.value)) + '</title></circle>';
+    }).join('');
+
+    var labels = data.map(function (d, i) {
+      return '<text class="dash-chart-label" x="' + x(i).toFixed(1) + '" y="' + (height - 12) + '" text-anchor="middle">' + escapeHtml(d.label) + '</text>';
+    }).join('');
+
+    host.innerHTML =
+      '<svg viewBox="0 0 ' + width + ' ' + height + '" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">' +
+        '<defs><linearGradient id="dash-chart-fill" x1="0" y1="0" x2="0" y2="1">' +
+          '<stop offset="0%" stop-color="var(--color-accent)" stop-opacity="0.22"/>' +
+          '<stop offset="100%" stop-color="var(--color-accent)" stop-opacity="0"/>' +
+        '</linearGradient></defs>' +
+        grid +
+        '<path class="dash-chart-area" d="' + area + '"/>' +
+        '<path class="dash-chart-line" d="' + line + '"/>' +
+        dots + labels +
+      '</svg>';
+
+    $('chart-total').textContent = money(sumSales(data.map(function (d) { return { price: d.value }; })));
+
+    var details = $('chart-data');
+    if (details) {
+      var rows = data.map(function (d) {
+        return '<tr><th scope="row">' + escapeHtml(d.label) + '</th><td>' + escapeHtml(money(d.value)) + '</td></tr>';
+      }).join('');
+      details.innerHTML = '<summary>Ver datos de la gráfica</summary><table><thead><tr><th scope="col">Día</th><th scope="col">Ganancia</th></tr></thead><tbody>' + rows + '</tbody></table>';
+    }
+  }
+
+  function renderOperations() {
     var b = getBarber(selectedBarberId);
     var bs = getBarberState(selectedBarberId);
-    if (!b) return;
+    var field = $('op-barber-field');
+    if (field) field.hidden = !isBusiness();
+    $('op-subtitle').textContent = isBusiness()
+      ? 'Gestiona la fila del barbero seleccionado.'
+      : 'Gestiona únicamente tu fila.';
 
-    admPhoto.src = b.photo;
-    admPhoto.alt = 'Foto de ' + b.name;
-    admPhoto.onerror = function () { admPhoto.style.visibility = 'hidden'; };
-    admPhoto.style.visibility = 'visible';
-    admName.textContent = b.name;
-    admRole.textContent = b.role;
-    var busyNow = bs.currentNumber > 0;
-    admBadge.textContent = busyNow ? 'Ocupado' : 'Disponible';
-    admBadge.className = 'status-badge' + (busyNow ? ' is-busy' : '');
-    admDot.className = 'selected-availability-dot' + (busyNow ? ' is-busy' : '');
+    var photo = $('op-photo');
+    if (photo) {
+      if (b && b.photo) { photo.src = b.photo; photo.alt = 'Foto de ' + b.name; photo.hidden = false; }
+      else { photo.removeAttribute('src'); photo.alt = ''; photo.hidden = true; }
+    }
+    $('op-name').textContent = b ? b.name : 'Sin barbero';
+    $('op-service').textContent = bs.currentNumber > 0 && bs.currentService
+      ? bs.currentService + ' · ' + bs.currentDuration + ' min'
+      : 'Nadie en silla';
+    $('op-number').textContent = bs.currentNumber > 0 ? '#' + bs.currentNumber : '#—';
 
-    admNowNumber.textContent = busyNow ? String(bs.currentNumber) : '—';
-    admNowName.textContent = busyNow ? (bs.currentName || 'Cliente') : 'Nadie en silla';
-    var currentService = bs.currentService ? (bs.currentService + ' · ' + bs.currentDuration + ' min') : '';
-    admNowService.textContent = currentService;
+    var status = $('op-status');
+    status.textContent = bs.currentNumber > 0 ? 'Ocupado' : 'Disponible';
+    status.classList.toggle('is-busy', bs.currentNumber > 0);
 
-    admWaiting.textContent = String(bs.waiting.length);
-    admServed.textContent = String(bs.servedCount);
-    admLast.textContent = String(bs.lastNumber || 0);
+    $('op-next').disabled = bs.waiting.length === 0 || busy;
+    $('op-done').disabled = bs.currentNumber === 0 || busy;
+    $('op-reset').disabled = busy || !selectedBarberId;
+    $('op-waiting-count').textContent = String(bs.waiting.length);
 
-    nextBtn.disabled = bs.waiting.length === 0;
-    doneBtn.disabled = bs.currentNumber === 0;
-    panelSub.textContent = 'Gestionando la fila de ' + b.name + '.';
-    colaSub.textContent = 'Fila actual de ' + b.name + '.';
-
-    renderQueue(bs);
-  }
-
-  function renderQueue(bs) {
-    if (!queueList) return;
-    queueList.innerHTML = '';
-    if (!bs.waiting.length) { if (queueEmpty) queueEmpty.hidden = false; return; }
-    if (queueEmpty) queueEmpty.hidden = true;
+    var list = $('op-queue');
+    list.innerHTML = '';
     bs.waiting.forEach(function (item, index) {
       var li = document.createElement('li');
       li.className = 'queue-item';
-      var meta = [];
-      if (item.phone) meta.push(item.phone);
-      if (item.service) meta.push(item.service + (item.duration ? ' · ' + item.duration + ' min' : ''));
-      var info = '<div class="queue-info"><p class="queue-name"></p>' + (meta.length ? '<p class="queue-service"></p>' : '') + '</div>';
-      li.innerHTML = '<span class="queue-pos">#' + item.number + '</span>' + info + '<span class="queue-badge ' + (index === 0 ? '' : 'queue-badge-muted') + '">' + (index === 0 ? 'Siguiente' : 'Espera') + '</span>';
-      li.querySelector('.queue-name').textContent = fullName(item.name, item.lastName) || item.name;
-      var svc = li.querySelector('.queue-service');
-      if (svc) svc.textContent = meta.join(' · ');
-      queueList.appendChild(li);
+      var pos = document.createElement('span');
+      pos.className = 'queue-pos';
+      pos.textContent = '#' + item.number;
+      var info = document.createElement('div');
+      info.className = 'queue-info';
+      var name = document.createElement('p');
+      name.className = 'queue-name';
+      name.textContent = String(item.name + ' ' + (item.lastName || '')).trim() || 'Cliente';
+      var meta = document.createElement('p');
+      meta.className = 'queue-service';
+      meta.textContent = [item.service + (item.duration ? ' · ' + item.duration + ' min' : ''), item.phone].filter(Boolean).join(' · ');
+      info.appendChild(name);
+      info.appendChild(meta);
+      var badge = document.createElement('span');
+      badge.className = 'queue-badge' + (index === 0 ? '' : ' queue-badge-muted');
+      badge.textContent = index === 0 ? 'Siguiente' : 'Espera';
+      li.appendChild(pos);
+      li.appendChild(info);
+      li.appendChild(badge);
+      list.appendChild(li);
+    });
+    $('op-empty').hidden = bs.waiting.length > 0;
+  }
+
+  function renderBarberTable() {
+    var body = $('barber-rows');
+    if (!body) return;
+    body.innerHTML = '';
+    var list = configBarbers();
+    $('barbers-count').textContent = list.length + (list.length === 1 ? ' barbero' : ' barberos');
+    if (!list.length) {
+      body.innerHTML = '<tr><td colspan="3" class="dash-empty-row">Aún no hay barberos registrados.</td></tr>';
+      return;
+    }
+    list.forEach(function (b) {
+      var tr = document.createElement('tr');
+      var person = document.createElement('td');
+      var wrap = document.createElement('div');
+      wrap.className = 'dash-person';
+      var img = document.createElement('img');
+      img.src = b.photo || '';
+      img.alt = '';
+      img.width = 36;
+      img.height = 36;
+      img.hidden = !b.photo;
+      var text = document.createElement('span');
+      var strong = document.createElement('strong');
+      strong.textContent = b.name;
+      var small = document.createElement('small');
+      small.textContent = b.role || 'Sin especialidad';
+      text.appendChild(strong);
+      text.appendChild(small);
+      wrap.appendChild(img);
+      wrap.appendChild(text);
+      person.appendChild(wrap);
+
+      var statusCell = document.createElement('td');
+      var badge = document.createElement('span');
+      badge.className = 'dash-status' + (b.active === false ? ' is-off' : '');
+      badge.textContent = b.active === false ? 'Inactivo' : 'Activo';
+      statusCell.appendChild(badge);
+
+      var actions = document.createElement('td');
+      actions.className = 'dash-row-actions';
+      var edit = document.createElement('button');
+      edit.type = 'button';
+      edit.className = 'btn btn-ghost btn-small';
+      edit.dataset.action = 'edit-barber';
+      edit.dataset.id = b.id;
+      edit.textContent = 'Editar';
+      var del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'btn btn-danger-ghost btn-small';
+      del.dataset.action = 'delete-barber';
+      del.dataset.id = b.id;
+      del.textContent = 'Eliminar';
+      actions.appendChild(edit);
+      actions.appendChild(del);
+
+      tr.appendChild(person);
+      tr.appendChild(statusCell);
+      tr.appendChild(actions);
+      body.appendChild(tr);
     });
   }
 
-  function render() {
-    renderRoleUi();
-    renderBarberCards();
-    renderPanel();
+  function renderServiceTable() {
+    var body = $('service-rows');
+    if (!body) return;
+    body.innerHTML = '';
+    var list = Array.isArray(config.services) ? config.services : [];
+    $('services-count').textContent = list.length + (list.length === 1 ? ' servicio' : ' servicios');
+    if (!list.length) {
+      body.innerHTML = '<tr><td colspan="4" class="dash-empty-row">Aún no hay servicios registrados.</td></tr>';
+      return;
+    }
+    list.forEach(function (s) {
+      var tr = document.createElement('tr');
+      var name = document.createElement('td');
+      var strong = document.createElement('strong');
+      strong.textContent = s.name;
+      var small = document.createElement('small');
+      small.textContent = s.description || 'Sin descripción';
+      name.appendChild(strong);
+      name.appendChild(document.createElement('br'));
+      name.appendChild(small);
+      var price = document.createElement('td');
+      price.textContent = money(s.price);
+      var duration = document.createElement('td');
+      duration.textContent = toInt(s.duration) + ' min';
+      var actions = document.createElement('td');
+      actions.className = 'dash-row-actions';
+      var edit = document.createElement('button');
+      edit.type = 'button';
+      edit.className = 'btn btn-ghost btn-small';
+      edit.dataset.action = 'edit-service';
+      edit.dataset.id = s.id;
+      edit.textContent = 'Editar';
+      var del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'btn btn-danger-ghost btn-small';
+      del.dataset.action = 'delete-service';
+      del.dataset.id = s.id;
+      del.textContent = 'Eliminar';
+      actions.appendChild(edit);
+      actions.appendChild(del);
+      tr.appendChild(name);
+      tr.appendChild(price);
+      tr.appendChild(duration);
+      tr.appendChild(actions);
+      body.appendChild(tr);
+    });
   }
 
-  function unlock() {
-    if (loginCard) loginCard.hidden = true;
-    if (panel) panel.hidden = false;
-    renderRoleUi();
-    startPolling();
-    fetchState().then(render).catch(function () {});
+  function renderConfigForm() {
+    $('config-name').value = config.businessName || 'Turniqo';
+    $('config-phone').value = config.phone || '';
+    $('config-address').value = config.address || '';
+    $('config-logo').value = config.logo || '/logo.png';
+    $('config-currency').value = 'COP';
   }
 
-  function logout(message) {
+  function renderUserTable() {
+    var body = $('user-rows');
+    if (!body) return;
+    body.innerHTML = '';
+    if (!isBusiness()) return;
+    if (!users.length) {
+      body.innerHTML = '<tr><td colspan="3" class="dash-empty-row">Solo existe el acceso del negocio.</td></tr>';
+      return;
+    }
+    users.forEach(function (u) {
+      var tr = document.createElement('tr');
+      var who = document.createElement('td');
+      var strong = document.createElement('strong');
+      strong.textContent = u.username;
+      var small = document.createElement('small');
+      small.textContent = u.name || u.username;
+      who.appendChild(strong);
+      who.appendChild(document.createElement('br'));
+      who.appendChild(small);
+      var role = document.createElement('td');
+      var badge = document.createElement('span');
+      badge.className = 'dash-status' + (u.role === 'negocio' ? '' : ' is-barber');
+      badge.textContent = u.role === 'negocio' ? 'Negocio' : 'Barbero';
+      role.appendChild(badge);
+      var actions = document.createElement('td');
+      actions.className = 'dash-row-actions';
+      if (u.id !== 'root') {
+        var del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'btn btn-danger-ghost btn-small';
+        del.dataset.action = 'delete-user';
+        del.dataset.id = u.id;
+        del.textContent = 'Eliminar';
+        actions.appendChild(del);
+      } else {
+        actions.textContent = 'Principal';
+      }
+      tr.appendChild(who);
+      tr.appendChild(role);
+      tr.appendChild(actions);
+      body.appendChild(tr);
+    });
+  }
+
+  function renderReports() {
+    var sales = scopedSales();
+    var range = $('report-range') ? $('report-range').value : '7';
+    var barber = $('report-barber') ? $('report-barber').value : 'all';
+    var cutoff = range === 'all' ? null : new Date(Date.now() - toInt(range) * 24 * 60 * 60 * 1000);
+    var filtered = sales.filter(function (s) {
+      if (barber && barber !== 'all' && s.barberId !== barber) return false;
+      if (!cutoff) return true;
+      var at = new Date(s.at);
+      return !Number.isNaN(at.getTime()) && at >= cutoff;
+    }).slice().sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); });
+
+    $('report-total').textContent = money(sumSales(filtered));
+    $('report-count').textContent = String(filtered.length);
+    $('report-average').textContent = filtered.length ? money(sumSales(filtered) / filtered.length) : '$0';
+    $('report-desc').textContent = isBusiness()
+      ? 'Detalle de los turnos terminados en el periodo seleccionado.'
+      : 'Detalle de tus turnos terminados en el periodo seleccionado.';
+
+    var body = $('report-rows');
+    body.innerHTML = '';
+    if (!filtered.length) {
+      body.innerHTML = '<tr><td colspan="5" class="dash-empty-row">No hay ventas en este periodo.</td></tr>';
+      return;
+    }
+    filtered.forEach(function (s) {
+      var tr = document.createElement('tr');
+      [
+        s.at ? new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(s.at)) : '—',
+        (getBarber(s.barberId) || {}).name || s.barberName || 'Barbero',
+        s.client || 'Cliente',
+        s.service || '—',
+        money(s.price)
+      ].forEach(function (text, index) {
+        var td = document.createElement('td');
+        td.textContent = text;
+        if (index === 4) td.className = 'dash-money';
+        tr.appendChild(td);
+      });
+      body.appendChild(tr);
+    });
+  }
+
+  function renderDynamic() {
+    ensureSelection();
+    fillSelects();
+    renderKpis();
+    renderChart();
+    renderOperations();
+    renderReports();
+  }
+
+  function renderAll() {
+    applyRoleUi();
+    renderDynamic();
+    renderBarberTable();
+    renderServiceTable();
+    renderConfigForm();
+    renderUserTable();
+    fillSelects();
+  }
+
+  function applyRoleUi() {
+    var business = isBusiness();
+    var hiddenSections = document.querySelectorAll('[data-role="business"]');
+    for (var i = 0; i < hiddenSections.length; i++) hiddenSections[i].hidden = !business;
+
+    $('dash-user-name').textContent = currentUser().name || currentUser().username || 'Usuario';
+    $('dash-user-role').textContent = business ? 'Negocio' : 'Barbero';
+    $('dash-user-initial').textContent = (currentUser().name || currentUser().username || 'T').charAt(0).toUpperCase();
+
+    $('dash-kicker').textContent = business ? 'Panel del negocio' : 'Mi panel';
+    $('dash-subtitle').textContent = business
+      ? 'Ganancias, filas y desempeño de todos los barberos.'
+      : 'Tus ganancias, tu fila y tus reportes.';
+
+    if (!business && ['barberos', 'servicios', 'configuracion'].indexOf(currentModule) >= 0) setModule('inicio');
+  }
+
+  function setModule(name) {
+    var sections = document.querySelectorAll('.dash-module');
+    for (var i = 0; i < sections.length; i++) {
+      sections[i].hidden = sections[i].getAttribute('data-module-panel') !== name;
+    }
+    var navs = document.querySelectorAll('.dash-nav-item');
+    for (var j = 0; j < navs.length; j++) {
+      var active = navs[j].getAttribute('data-module') === name;
+      navs[j].classList.toggle('is-active', active);
+      if (active) navs[j].setAttribute('aria-current', 'page');
+      else navs[j].removeAttribute('aria-current');
+    }
+    var titles = {
+      inicio: ['Inicio', 'Resumen', isBusiness() ? 'Ganancias, filas y desempeño de todos los barberos.' : 'Tus ganancias, tu fila y tus reportes.'],
+      barberos: ['Barberos', 'Equipo', 'Registra barberos, fotos y accesos al panel.'],
+      servicios: ['Servicios', 'Catálogo', 'Precios y duraciones usados al sacar un turno.'],
+      configuracion: ['Configuración', 'Negocio', 'Datos públicos y preferencias de Turniqo.'],
+      reportes: ['Reportes', 'Ventas', 'Consulta el detalle de los turnos terminados.']
+    };
+    var info = titles[name] || titles.inicio;
+    currentModule = name;
+    $('dash-title').textContent = info[0];
+    $('dash-kicker').textContent = info[1];
+    $('dash-subtitle').textContent = info[2];
+    if (name === 'reportes') renderReports();
+  }
+
+  function showLogin(message) {
     clearSession();
     stopPolling();
-    if (panel) panel.hidden = true;
-    if (loginCard) loginCard.hidden = false;
-    if (logoutBtn) logoutBtn.hidden = true;
-    if (message) showLoginError(message);
-    else showLoginError('');
-    showAdminError('');
-    if (pinInput) { pinInput.value = ''; pinInput.focus(); }
+    $('dashboard').hidden = true;
+    $('login-view').hidden = false;
+    showLoginError(message || '');
+    showGlobalError('');
+    var userInput = $('login-username');
+    if (userInput) userInput.focus();
   }
 
-  if (loginForm) {
-    loginForm.addEventListener('submit', async function (e) {
+  function showDashboard() {
+    $('login-view').hidden = true;
+    $('dashboard').hidden = false;
+    applyRoleUi();
+    setModule('inicio');
+    $('contenido-panel').focus();
+  }
+
+  function handleError(err, fallback) {
+    if (!err) return;
+    if (err.status === 401) {
+      showLogin('Tu sesión terminó. Ingresa de nuevo.');
+      return;
+    }
+    showGlobalError(err.message || fallback || 'No se pudo completar la acción.');
+  }
+
+  async function loadAll() {
+    $('dash-loading').hidden = false;
+    showGlobalError('');
+    try {
+      config = await request(CONFIG_URL);
+      state = normalizeState(await request(QUEUE_URL));
+      users = isBusiness()
+        ? ((await request(USERS_URL, { headers: authHeaders() })).users || [])
+        : [];
+      ensureSelection();
+      renderAll();
+      startPolling();
+    } finally {
+      $('dash-loading').hidden = true;
+    }
+  }
+
+  function startPolling() {
+    stopPolling();
+    pollTimer = window.setInterval(async function () {
+      if (document.hidden) return;
+      try {
+        state = normalizeState(await request(QUEUE_URL));
+        renderDynamic();
+      } catch (e) {
+        if (e && e.status === 401) showLogin('Tu sesión terminó. Ingresa de nuevo.');
+      }
+    }, POLL_MS);
+  }
+
+  function stopPolling() {
+    if (pollTimer) { window.clearInterval(pollTimer); pollTimer = null; }
+  }
+
+  async function saveConfig(next) {
+    var saved = await request(CONFIG_URL, {
+      method: 'POST',
+      body: { token: session.token, config: next }
+    });
+    config = saved && Array.isArray(saved.barbers) ? saved : next;
+    renderAll();
+    return config;
+  }
+
+  async function handleQueueAction(action, btn) {
+    if (busy || !selectedBarberId) return;
+    if (action === 'reset' && !window.confirm('¿Reiniciar la fila de ' + (getBarber(selectedBarberId) || {}).name + '?')) return;
+    busy = true;
+    setBusy(btn, true);
+    $('op-error').textContent = '';
+    try {
+      state = normalizeState(await request(QUEUE_URL, {
+        method: 'POST',
+        body: { action: action, barberId: selectedBarberId, token: session.token }
+      }));
+      renderDynamic();
+      if (action === 'next') announce('Llamando al turno #' + getBarberState(selectedBarberId).currentNumber + '.');
+      else if (action === 'done') announce('Turno terminado y registrado en ventas.');
+      else announce('Fila reiniciada.');
+      toast(action === 'done' ? 'Venta registrada.' : 'Acción completada.');
+    } catch (e) {
+      if (e && e.status === 401) showLogin('Tu sesión terminó. Ingresa de nuevo.');
+      else $('op-error').textContent = e.message || 'No se pudo completar la acción.';
+    } finally {
+      busy = false;
+      setBusy(btn, false);
+      renderOperations();
+    }
+  }
+
+  function editBarber(id) {
+    var b = configBarbers().filter(function (item) { return item.id === id; })[0];
+    if (!b) return;
+    editingBarberId = id;
+    $('barber-id').value = id;
+    $('barber-name').value = b.name || '';
+    $('barber-role').value = b.role || '';
+    $('barber-photo').value = b.photo || '';
+    $('barber-active').checked = b.active !== false;
+    $('barber-cancel').hidden = false;
+    $('barber-save').querySelector('.btn-label').textContent = 'Actualizar barbero';
+    $('barber-name').focus();
+  }
+
+  function resetBarberForm() {
+    editingBarberId = '';
+    $('barber-form').reset();
+    $('barber-id').value = '';
+    $('barber-active').checked = true;
+    $('barber-cancel').hidden = true;
+    $('barber-save').querySelector('.btn-label').textContent = 'Guardar barbero';
+    $('barber-error').textContent = '';
+  }
+
+  function editService(id) {
+    var s = (config.services || []).filter(function (item) { return item.id === id; })[0];
+    if (!s) return;
+    editingServiceId = id;
+    $('service-id').value = id;
+    $('service-name').value = s.name || '';
+    $('service-desc').value = s.description || '';
+    $('service-price').value = toInt(s.price);
+    $('service-duration').value = toInt(s.duration);
+    $('service-cancel').hidden = false;
+    $('service-save').querySelector('.btn-label').textContent = 'Actualizar servicio';
+    $('service-name').focus();
+  }
+
+  function resetServiceForm() {
+    editingServiceId = '';
+    $('service-form').reset();
+    $('service-id').value = '';
+    $('service-cancel').hidden = true;
+    $('service-save').querySelector('.btn-label').textContent = 'Guardar servicio';
+    $('service-error').textContent = '';
+  }
+
+  function bindEvents() {
+    $('login-form').addEventListener('submit', async function (e) {
       e.preventDefault();
       showLoginError('');
-      var role = getSelectedRole();
-      var barberId = role === 'barbero' ? (loginBarberSelect ? loginBarberSelect.value : '') : '';
-      var pin = pinInput ? pinInput.value.trim() : '';
-      if (!pin) { showLoginError('Ingresa el PIN.'); if (pinInput) pinInput.focus(); return; }
-      if (role === 'barbero' && !barberId) { showLoginError('Selecciona tu barbero.'); return; }
-      setBusyBtn(document.getElementById('btn-login'), true);
+      var username = $('login-username').value.trim();
+      var password = $('login-password').value;
+      if (!username || !password) {
+        showLoginError('Ingresa tu usuario y contraseña.');
+        return;
+      }
+      setBusy($('login-submit'), true);
       try {
-        var res = await fetch(AUTH_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-          body: JSON.stringify({ role: role, barberId: barberId, pin: pin })
-        });
-        var data = await res.json().catch(function () { return {}; });
-        if (!res.ok) throw new Error(data.error || 'No se pudo iniciar sesión.');
-        setSession(data);
-        selectedBarberId = data.barberId || BARBERS[0].id;
-        unlock();
+        var data = await request(AUTH_URL, { method: 'POST', body: { username: username, password: password } });
+        saveSession(data);
+        $('login-password').value = '';
+        showDashboard();
+        await loadAll();
       } catch (err) {
-        showLoginError(err && err.message ? err.message : 'No se pudo iniciar sesión. Intenta de nuevo.');
+        showLoginError(err && err.status === 401 ? 'Usuario o contraseña incorrectos.' : (err.message || 'No se pudo iniciar sesión.'));
       } finally {
-        setBusyBtn(document.getElementById('btn-login'), false);
+        setBusy($('login-submit'), false);
+      }
+    });
+
+    $('toggle-password').addEventListener('click', function () {
+      var input = $('login-password');
+      var show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      this.setAttribute('aria-label', show ? 'Ocultar contraseña' : 'Mostrar contraseña');
+    });
+
+    $('logout-btn').addEventListener('click', function () { showLogin(''); });
+
+    $('refresh-btn').addEventListener('click', async function () {
+      setBusy($('refresh-btn'), true);
+      try { await loadAll(); toast('Datos actualizados.'); }
+      catch (e) { handleError(e, 'No se pudieron actualizar los datos.'); }
+      finally { setBusy($('refresh-btn'), false); }
+    });
+
+    var navs = document.querySelectorAll('.dash-nav-item');
+    for (var i = 0; i < navs.length; i++) {
+      navs[i].addEventListener('click', function () { setModule(this.getAttribute('data-module')); });
+    }
+
+    $('op-barber').addEventListener('change', function () {
+      selectedBarberId = this.value;
+      $('op-error').textContent = '';
+      renderOperations();
+    });
+    $('op-next').addEventListener('click', function () { handleQueueAction('next', this); });
+    $('op-done').addEventListener('click', function () { handleQueueAction('done', this); });
+    $('op-reset').addEventListener('click', function () { handleQueueAction('reset', this); });
+
+    $('barber-form').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      $('barber-error').textContent = '';
+      var name = $('barber-name').value.trim();
+      if (!name) { $('barber-error').textContent = 'Escribe el nombre del barbero.'; $('barber-name').focus(); return; }
+      var id = editingBarberId || slug(name) || ('b_' + Date.now().toString(36));
+      var next = configBarbers().slice();
+      var existing = next.filter(function (b) { return b.id === id; })[0];
+      var barber = {
+        id: id,
+        name: name,
+        role: $('barber-role').value.trim(),
+        photo: $('barber-photo').value.trim(),
+        active: $('barber-active').checked
+      };
+      if (existing) next[next.indexOf(existing)] = barber;
+      else next.push(barber);
+      setBusy($('barber-save'), true);
+      try {
+        await saveConfig({ businessName: config.businessName, phone: config.phone, address: config.address, logo: config.logo, currency: 'COP', barbers: next, services: config.services || [] });
+        resetBarberForm();
+        toast(existing ? 'Barbero actualizado.' : 'Barbero registrado.');
+      } catch (err) { handleError(err, 'No se pudo guardar el barbero.'); }
+      finally { setBusy($('barber-save'), false); }
+    });
+
+    $('barber-cancel').addEventListener('click', resetBarberForm);
+
+    $('barber-rows').addEventListener('click', async function (e) {
+      var btn = e.target.closest ? e.target.closest('button[data-action]') : null;
+      if (!btn) return;
+      var id = btn.dataset.id;
+      if (btn.dataset.action === 'edit-barber') { editBarber(id); return; }
+      if (btn.dataset.action === 'delete-barber') {
+        var b = configBarbers().filter(function (item) { return item.id === id; })[0];
+        if (!b || !window.confirm('¿Eliminar a ' + b.name + ' del catálogo?')) return;
+        var next = configBarbers().filter(function (item) { return item.id !== id; });
+        try {
+          await saveConfig({ businessName: config.businessName, phone: config.phone, address: config.address, logo: config.logo, currency: 'COP', barbers: next, services: config.services || [] });
+          ensureSelection();
+          renderAll();
+          toast('Barbero eliminado.');
+        } catch (err) { handleError(err, 'No se pudo eliminar el barbero.'); }
+      }
+    });
+
+    $('service-form').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      $('service-error').textContent = '';
+      var name = $('service-name').value.trim();
+      var price = toInt($('service-price').value);
+      var duration = toInt($('service-duration').value);
+      if (!name) { $('service-error').textContent = 'Escribe el nombre del servicio.'; $('service-name').focus(); return; }
+      if (duration < 5 || duration > 180) { $('service-error').textContent = 'La duración debe estar entre 5 y 180 minutos.'; $('service-duration').focus(); return; }
+      var id = editingServiceId || slug(name) || ('s_' + Date.now().toString(36));
+      var list = (config.services || []).slice();
+      var existing = list.filter(function (s) { return s.id === id; })[0];
+      var service = { id: id, name: name, description: $('service-desc').value.trim(), price: price, duration: duration };
+      if (existing) list[list.indexOf(existing)] = service;
+      else list.push(service);
+      setBusy($('service-save'), true);
+      try {
+        await saveConfig({ businessName: config.businessName, phone: config.phone, address: config.address, logo: config.logo, currency: 'COP', barbers: configBarbers(), services: list });
+        resetServiceForm();
+        toast(existing ? 'Servicio actualizado.' : 'Servicio registrado.');
+      } catch (err) { handleError(err, 'No se pudo guardar el servicio.'); }
+      finally { setBusy($('service-save'), false); }
+    });
+
+    $('service-cancel').addEventListener('click', resetServiceForm);
+
+    $('service-rows').addEventListener('click', async function (e) {
+      var btn = e.target.closest ? e.target.closest('button[data-action]') : null;
+      if (!btn) return;
+      var id = btn.dataset.id;
+      if (btn.dataset.action === 'edit-service') { editService(id); return; }
+      if (btn.dataset.action === 'delete-service') {
+        var s = (config.services || []).filter(function (item) { return item.id === id; })[0];
+        if (!s || !window.confirm('¿Eliminar el servicio ' + s.name + '?')) return;
+        var next = (config.services || []).filter(function (item) { return item.id !== id; });
+        try {
+          await saveConfig({ businessName: config.businessName, phone: config.phone, address: config.address, logo: config.logo, currency: 'COP', barbers: configBarbers(), services: next });
+          toast('Servicio eliminado.');
+        } catch (err) { handleError(err, 'No se pudo eliminar el servicio.'); }
+      }
+    });
+
+    $('config-form').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      $('config-error').textContent = '';
+      var name = $('config-name').value.trim();
+      if (!name) { $('config-error').textContent = 'Escribe el nombre visible del negocio.'; $('config-name').focus(); return; }
+      setBusy($('config-save'), true);
+      try {
+        await saveConfig({
+          businessName: name,
+          phone: $('config-phone').value.trim(),
+          address: $('config-address').value.trim(),
+          logo: $('config-logo').value.trim() || '/logo.png',
+          currency: 'COP',
+          barbers: configBarbers(),
+          services: config.services || []
+        });
+        toast('Configuración guardada.');
+      } catch (err) {
+        $('config-error').textContent = err.message || 'No se pudo guardar la configuración.';
+        handleError(err, 'No se pudo guardar la configuración.');
+      } finally { setBusy($('config-save'), false); }
+    });
+
+    $('user-form').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      $('user-error').textContent = '';
+      var username = $('user-username').value.trim().toLowerCase();
+      var password = $('user-password').value;
+      var barberId = $('user-barber').value;
+      if (!username || password.length < 6 || !barberId) {
+        $('user-error').textContent = 'Completa usuario, contraseña (mínimo 6 caracteres) y barbero.';
+        return;
+      }
+      setBusy($('user-save'), true);
+      try {
+        var data = await request(USERS_URL, {
+          method: 'POST',
+          body: { token: session.token, username: username, password: password, name: $('user-name').value.trim() || username, barberId: barberId }
+        });
+        users.push(data.user);
+        $('user-form').reset();
+        renderUserTable();
+        toast('Acceso creado con contraseña hasheada.');
+      } catch (err) {
+        $('user-error').textContent = err.message || 'No se pudo crear el acceso.';
+        handleError(err, 'No se pudo crear el acceso.');
+      } finally { setBusy($('user-save'), false); }
+    });
+
+    $('user-rows').addEventListener('click', async function (e) {
+      var btn = e.target.closest ? e.target.closest('button[data-action="delete-user"]') : null;
+      if (!btn) return;
+      if (!window.confirm('¿Eliminar este acceso de barbero?')) return;
+      try {
+        await request(USERS_URL + '?id=' + encodeURIComponent(btn.dataset.id), {
+          method: 'DELETE',
+          headers: authHeaders()
+        });
+        users = users.filter(function (u) { return u.id !== btn.dataset.id; });
+        renderUserTable();
+        toast('Acceso eliminado.');
+      } catch (err) { handleError(err, 'No se pudo eliminar el acceso.'); }
+    });
+
+    $('report-range').addEventListener('change', renderReports);
+    $('report-barber').addEventListener('change', renderReports);
+    $('report-export').addEventListener('click', function () {
+      var rows = Array.prototype.slice.call($('report-rows').querySelectorAll('tr'));
+      if (!rows.length) return;
+      var lines = [['Fecha', 'Barbero', 'Cliente', 'Servicio', 'Valor'].join(',')];
+      rows.forEach(function (tr) {
+        var cells = Array.prototype.slice.call(tr.querySelectorAll('td'));
+        if (cells.length < 5) return;
+        lines.push(cells.map(function (td) { return '"' + td.textContent.replace(/"/g, '""') + '"'; }).join(','));
+      });
+      var blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'reporte-turniqo.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    });
+
+    document.addEventListener('visibilitychange', function () {
+      if (!session) return;
+      if (document.hidden) stopPolling();
+      else {
+        request(QUEUE_URL).then(function (data) {
+          state = normalizeState(data);
+          renderDynamic();
+        }).catch(function () {});
+        startPolling();
       }
     });
   }
-  roleInputs.forEach(function (input) { input.addEventListener('change', function () { showLoginError(''); renderLoginBarberField(); }); });
-  if (pinInput) pinInput.addEventListener('input', function () { showLoginError(''); });
-  if (logoutBtn) logoutBtn.addEventListener('click', function () { logout(''); });
-
-  async function handleAction(action, btn, confirmMsg) {
-    if (busy) return;
-    if (!selectedBarberId) { showAdminError('Selecciona un barbero.'); return; }
-    if (confirmMsg && !window.confirm(confirmMsg)) return;
-    busy = true; setBusyBtn(btn, true); showAdminError('');
-    try {
-      await postAction(action);
-      render();
-      var bs = getBarberState(selectedBarberId);
-      var b = getBarber(selectedBarberId);
-      if (action === 'next' && bs.currentNumber > 0) announce('Llamando al turno #' + bs.currentNumber + ' de ' + (b ? b.name : 'barbero') + '.');
-      else if (action === 'done') announce('Turno marcado como terminado.');
-      else if (action === 'reset') announce('Fila reiniciada.');
-    } catch (err) {
-      var msg = err && err.message ? err.message : 'No se pudo completar la acción.';
-      showAdminError(msg);
-    } finally { busy = false; setBusyBtn(btn, false); }
-  }
-
-  if (nextBtn) nextBtn.addEventListener('click', function () { handleAction('next', nextBtn); });
-  if (doneBtn) doneBtn.addEventListener('click', function () { handleAction('done', doneBtn); });
-  if (resetBtn) {
-    resetBtn.addEventListener('click', function () {
-      var b = getBarber(selectedBarberId);
-      handleAction('reset', resetBtn, '¿Seguro que quieres reiniciar la fila de ' + (b ? b.name : 'este barbero') + '?');
-    });
-  }
-  if (resetAllBtn) {
-    resetAllBtn.addEventListener('click', async function () {
-      if (busy) return;
-      var active = getSession();
-      if (!active || active.role !== 'negocio') return;
-      if (!window.confirm('¿Seguro que quieres reiniciar TODAS las filas?')) return;
-      busy = true; setBusyBtn(resetAllBtn, true); showAdminError('');
-      try {
-        var res = await fetch(API_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-          body: JSON.stringify({ action: 'reset', barberId: 'all', token: active.token })
-        });
-        var data = await res.json().catch(function () { return {}; });
-        if (!res.ok) throw new Error(data.error || 'No se pudieron reiniciar las filas.');
-        state = normalizeState(data.state || data);
-        saveLocal(state);
-        render();
-        announce('Todas las filas se reiniciaron.');
-      } catch (err) {
-        if (err && err.status === 401) logout('Tu sesión terminó. Ingresa de nuevo.');
-        else showAdminError(err && err.message ? err.message : 'No se pudieron reiniciar las filas.');
-      } finally { busy = false; setBusyBtn(resetAllBtn, false); }
-    });
-  }
-
-  if (refreshBtn) {
-    refreshBtn.addEventListener('click', async function () {
-      refreshBtn.classList.remove('is-spinning'); void refreshBtn.offsetWidth; refreshBtn.classList.add('is-spinning');
-      await fetchState(); render();
-    });
-  }
-
-  function startPolling() { stopPolling(); pollTimer = window.setInterval(async function () { if (document.hidden) return; try { await fetchState(); render(); } catch (e) {} }, POLL_MS); }
-  function stopPolling() { if (pollTimer) { window.clearInterval(pollTimer); pollTimer = null; } }
-  document.addEventListener('visibilitychange', function () {
-    if (!getSession()) return;
-    if (document.hidden) stopPolling();
-    else { fetchState().then(render).catch(function () {}); startPolling(); }
-  });
 
   function init() {
-    sessionStorage.removeItem(LEGACY_AUTH_KEY);
-    renderBarberSelect();
-    renderLoginBarberField();
-    var saved = getSession();
-    if (saved && (saved.role === 'negocio' || (saved.role === 'barbero' && getBarber(saved.barberId)))) {
-      selectedBarberId = saved.barberId || BARBERS[0].id;
-      unlock();
-    } else {
-      clearSession();
-      if (loginCard) loginCard.hidden = false;
-      if (panel) panel.hidden = true;
-      if (logoutBtn) logoutBtn.hidden = true;
-      if (pinInput) pinInput.focus();
-    }
+    bindEvents();
+    var saved = readSession();
+    if (!saved) { showLogin(''); return; }
+    session = saved;
+    showDashboard();
+    loadAll().catch(function (e) { handleError(e, 'No se pudo cargar el panel.'); });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

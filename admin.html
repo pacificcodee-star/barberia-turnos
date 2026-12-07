@@ -19,195 +19,439 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&amp;family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
-<body>
+<body class="dash-body">
   <a class="skip-link" href="#contenido">Saltar al contenido</a>
 
-  <header class="site-header">
-    <div class="wrap header-inner">
-      <div class="brand" aria-label="Turniqo">
-        <img class="brand-logo" src="logo.png" alt="" aria-hidden="true">
-        <div class="brand-name">
-          <span class="brand-title">Acceso al panel</span>
-        </div>
+  <div id="login-view" class="dash-login">
+    <aside class="dash-login-art" aria-hidden="true">
+      <img class="dash-login-art-logo" src="logo.png" alt="">
+      <div class="dash-login-art-copy">
+        <p class="dash-login-art-kicker">Panel de gestión</p>
+        <h2>Todo el negocio,<br>en un solo lugar.</h2>
+        <p>Turnos, barberos, servicios, ganancias y reportes sincronizados en tiempo real.</p>
       </div>
-      <button type="button" class="btn btn-ghost btn-small" id="btn-logout" hidden>
-        <span class="btn-label">Cerrar sesión</span>
-      </button>
-      <a class="header-back" href="index.html">
-        <svg viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true"><path d="M10 3 5 8l5 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-        <span>Ver pantalla de clientes</span>
-      </a>
-    </div>
-  </header>
-
-  <main id="contenido" class="wrap main" tabindex="-1">
-    <section class="hero" aria-label="Panel de control">
-      <p class="eyebrow">Control de turnos</p>
-      <h1 class="hero-title" id="admin-hero-title">Panel del <span class="hero-accent">negocio.</span></h1>
-      <p class="hero-lead" id="admin-hero-lead">Gestiona las filas de todos los barberos desde un solo lugar.</p>
-    </section>
-
-    <section class="card card-pin" id="login-card" aria-labelledby="login-titulo">
-      <div class="section-head" style="margin-bottom: 20px;">
-        <div>
-          <p class="section-kicker">Acceso</p>
-          <h2 class="section-title" id="login-titulo" style="font-size:1.5rem;">Ingresa a tu panel</h2>
-          <p class="section-sub">Cada acceso tiene su propio dashboard.</p>
-        </div>
+      <div class="dash-login-art-stats">
+        <div><strong>24/7</strong><span>Actualización en vivo</span></div>
+        <div><strong>15 min</strong><span>Aviso antes del turno</span></div>
       </div>
-      <form id="form-login" class="pin-form" novalidate>
-        <fieldset class="role-fieldset">
-          <legend class="field-label">Tipo de acceso</legend>
-          <div class="role-options">
-            <label class="role-option">
-              <input type="radio" name="login-role" value="negocio" checked>
-              <span class="role-option-body">
-                <strong>Negocio</strong>
-                <small>Ver y gestionar todos los barberos</small>
-              </span>
-            </label>
-            <label class="role-option">
-              <input type="radio" name="login-role" value="barbero">
-              <span class="role-option-body">
-                <strong>Barbero</strong>
-                <small>Gestionar solo mi fila</small>
-              </span>
-            </label>
-          </div>
-        </fieldset>
-        <div class="field" id="login-barber-field" hidden>
-          <label class="field-label" for="login-barbero">Tu perfil de barbero</label>
-          <select class="input" id="login-barbero" name="login-barbero"></select>
-        </div>
-        <div class="field">
-          <label class="field-label" for="login-pin">PIN</label>
-          <input class="input input-pin" id="login-pin" name="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12" aria-describedby="login-error" placeholder="••••">
-          <p class="field-error" id="login-error" role="status" aria-live="polite"></p>
-        </div>
-        <button type="submit" class="btn btn-primary" id="btn-login" style="width:auto;">
-          <span class="btn-label">Entrar</span>
-        </button>
-      </form>
-      <p class="panel-note">PIN por defecto: <strong>1234</strong>. Puedes separar los accesos con <code>BUSINESS_PIN</code> y <code>BARBER_PIN</code> en Cloudflare.</p>
-    </section>
+    </aside>
 
-    <div id="panel-admin" class="admin-panel" hidden>
-      <section class="section" id="paso-barberos" aria-labelledby="elige-barbero-titulo">
-        <div class="section-head">
-          <div>
-            <p class="section-kicker">Paso 1</p>
-            <h2 class="section-title" id="elige-barbero-titulo">Selecciona el barbero</h2>
-            <p class="section-sub">El panel mostrará la fila del barbero seleccionado.</p>
-          </div>
-        </div>
-        <div class="barber-grid" id="barber-grid" aria-label="Barberos"></div>
-      </section>
+    <main class="dash-login-main" id="contenido" tabindex="-1">
+      <header class="dash-login-brand">
+        <img src="logo.png" alt="Turniqo">
+      </header>
+      <section class="dash-login-card" aria-labelledby="login-titulo">
+        <p class="section-kicker">Acceso privado</p>
+        <h1 id="login-titulo">Bienvenido de nuevo</h1>
+        <p class="dash-login-lead">Ingresa con tu usuario y contraseña. El sistema abrirá el panel que te corresponde.</p>
 
-      <section class="section" aria-labelledby="panel-titulo">
-        <div class="section-head">
-          <div>
-            <p class="section-kicker">Paso 2</p>
-            <h2 class="section-title" id="panel-titulo">Gestiona la fila</h2>
-            <p class="section-sub" id="panel-sub">Selecciona un barbero para comenzar.</p>
+        <form id="login-form" class="dash-form" novalidate>
+          <div class="field">
+            <label class="field-label" for="login-username">Usuario</label>
+            <input class="input" id="login-username" name="username" type="text" autocomplete="username" spellcheck="false" maxlength="40" placeholder="Tu usuario" required aria-describedby="login-error">
           </div>
-          <button type="button" class="btn btn-ghost btn-small btn-refresh" id="btn-refrescar" aria-label="Actualizar">
-            <svg class="icon-refresh" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-              <path d="M4 7a6 6 0 0 1 10.2-2.4M16 3v4h-4" stroke-linecap="round"/>
-              <path d="M16 13a6 6 0 0 1-10.2 2.4M4 17v-4h4" stroke-linecap="round"/>
-            </svg>
-            <span class="btn-refresh-text">Actualizar</span>
+          <div class="field">
+            <label class="field-label" for="login-password">Contraseña</label>
+            <div class="dash-password">
+              <input class="input" id="login-password" name="password" type="password" autocomplete="current-password" maxlength="120" placeholder="Tu contraseña" required aria-describedby="login-error">
+              <button type="button" class="dash-password-toggle" id="toggle-password" aria-label="Mostrar contraseña">
+                <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><path d="M2.5 10s3-5.5 7.5-5.5S17.5 10 17.5 10 14.5 15.5 10 15.5 2.5 10 2.5 10Z" stroke="currentColor" stroke-width="1.4"/><circle cx="10" cy="10" r="2.2" stroke="currentColor" stroke-width="1.4"/></svg>
+              </button>
+            </div>
+          </div>
+          <p class="field-error" id="login-error" role="alert" aria-live="polite"></p>
+          <button type="submit" class="btn btn-primary dash-login-submit" id="login-submit">
+            <span class="btn-label">Entrar al panel</span>
+            <span class="btn-spinner" aria-hidden="true"></span>
           </button>
+        </form>
+        <p class="dash-login-foot">Acceso exclusivo para el equipo del negocio.</p>
+      </section>
+    </main>
+  </div>
+
+  <div id="dashboard" class="dash-shell" hidden>
+    <aside class="dash-sidebar">
+      <div class="dash-sidebar-brand">
+        <img src="logo.png" alt="Turniqo">
+      </div>
+
+      <nav class="dash-nav" aria-label="Módulos del panel">
+        <button type="button" class="dash-nav-item is-active" data-module="inicio" aria-current="page">
+          <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><path d="M3 8.5 10 3l7 5.5V16a1 1 0 0 1-1 1h-4v-5H8v5H4a1 1 0 0 1-1-1V8.5Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Inicio</span>
+        </button>
+        <button type="button" class="dash-nav-item" data-module="barberos" data-role="business">
+          <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><circle cx="10" cy="7" r="3" stroke="currentColor" stroke-width="1.5"/><path d="M4 17c0-3 2.7-5 6-5s6 2 6 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <span>Barberos</span>
+        </button>
+        <button type="button" class="dash-nav-item" data-module="servicios" data-role="business">
+          <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><path d="M3 6.5h14M3 10h14M3 13.5h9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="15" cy="13.5" r="2.5" stroke="currentColor" stroke-width="1.5"/></svg>
+          <span>Servicios</span>
+        </button>
+        <button type="button" class="dash-nav-item" data-module="configuracion" data-role="business">
+          <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="2.5" stroke="currentColor" stroke-width="1.5"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          <span>Configuración</span>
+        </button>
+        <button type="button" class="dash-nav-item" data-module="reportes">
+          <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><path d="M4 16V9M8 16V4M12 16v-6M16 16V7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          <span>Reportes</span>
+        </button>
+      </nav>
+
+      <div class="dash-sidebar-foot">
+        <div class="dash-user-chip">
+          <span class="dash-user-avatar" id="dash-user-initial">T</span>
+          <span class="dash-user-text">
+            <strong id="dash-user-name">Usuario</strong>
+            <small id="dash-user-role">Panel</small>
+          </span>
+        </div>
+        <button type="button" class="btn btn-ghost btn-small dash-logout" id="logout-btn">Cerrar sesión</button>
+      </div>
+    </aside>
+
+    <main class="dash-main" id="contenido-panel" tabindex="-1">
+      <header class="dash-topbar">
+        <div>
+          <p class="section-kicker" id="dash-kicker">Resumen</p>
+          <h1 class="dash-topbar-title" id="dash-title">Inicio</h1>
+          <p class="dash-topbar-sub" id="dash-subtitle">Ganancias, filas y desempeño del negocio.</p>
+        </div>
+        <div class="dash-topbar-actions">
+          <span class="dash-live"><span class="dot dot-live" aria-hidden="true"></span> En vivo</span>
+          <button type="button" class="btn btn-ghost btn-small" id="refresh-btn">Actualizar</button>
+        </div>
+      </header>
+
+      <p class="dash-global-error" id="dash-global-error" role="alert" hidden></p>
+      <div class="dash-loading" id="dash-loading" hidden role="status">Cargando datos del panel...</div>
+
+      <section class="dash-module" id="module-inicio" data-module-panel="inicio">
+        <div class="dash-kpi-grid">
+          <article class="dash-card dash-kpi">
+            <p class="dash-kpi-label">Ganancias de hoy</p>
+            <p class="dash-kpi-value" id="kpi-today">$0</p>
+            <p class="dash-kpi-note" id="kpi-today-note">0 turnos terminados</p>
+          </article>
+          <article class="dash-card dash-kpi">
+            <p class="dash-kpi-label">Ganancias del mes</p>
+            <p class="dash-kpi-value" id="kpi-month">$0</p>
+            <p class="dash-kpi-note" id="kpi-month-note">0 turnos terminados</p>
+          </article>
+          <article class="dash-card dash-kpi">
+            <p class="dash-kpi-label">Turnos atendidos</p>
+            <p class="dash-kpi-value" id="kpi-served">0</p>
+            <p class="dash-kpi-note">Registrados en las filas</p>
+          </article>
+          <article class="dash-card dash-kpi">
+            <p class="dash-kpi-label">Ticket promedio</p>
+            <p class="dash-kpi-value" id="kpi-ticket">$0</p>
+            <p class="dash-kpi-note">Promedio de hoy</p>
+          </article>
         </div>
 
-        <div class="admin-layout">
-          <div class="card">
-            <div class="selected-barber-top" style="margin-bottom: 0;">
-              <div class="selected-photo-wrap">
-                <img id="adm-photo" class="selected-photo" src="" alt="" width="112" height="112">
-                <span class="selected-availability-dot" id="adm-dot" aria-hidden="true"></span>
-              </div>
-              <div class="selected-barber-info">
-                <p class="selected-label">Barbero activo</p>
-                <p class="selected-name" id="adm-name">—</p>
-                <p class="selected-role" id="adm-role">Selecciona un barbero</p>
-                <p class="selected-status"><span class="status-badge" id="adm-badge">Sin selección</span></p>
-              </div>
-            </div>
-
-            <div class="selected-now" style="margin-top: 24px;" aria-live="polite">
-              <p class="selected-now-label">Atendiendo ahora</p>
-              <p class="selected-now-value"><span class="hash">#</span><span id="adm-now-number">—</span></p>
-              <p class="selected-now-name" id="adm-now-name">Nadie en silla</p>
-              <p class="queue-service" id="adm-now-service" style="margin-top:6px;"></p>
-            </div>
-
-            <div class="admin-actions">
-              <button type="button" class="btn btn-primary" id="btn-siguiente" style="width:auto;">
-                <span class="btn-label">Llamar siguiente</span>
-                <span class="btn-spinner" aria-hidden="true"></span>
-              </button>
-              <button type="button" class="btn btn-secondary" id="btn-terminar">
-                <span class="btn-label">Terminar actual</span>
-                <span class="btn-spinner" aria-hidden="true"></span>
-              </button>
-            </div>
-            <p class="form-error" id="admin-error" role="alert" aria-live="polite" style="margin-top:12px;"></p>
-
-            <div class="admin-stats">
-              <div class="admin-stat">
-                <p class="admin-stat-value" id="adm-waiting">0</p>
-                <p class="admin-stat-label">En espera</p>
-              </div>
-              <div class="admin-stat">
-                <p class="admin-stat-value" id="adm-served">0</p>
-                <p class="admin-stat-label">Atendidos</p>
-              </div>
-              <div class="admin-stat">
-                <p class="admin-stat-value" id="adm-last">0</p>
-                <p class="admin-stat-label">Último turno</p>
-              </div>
-            </div>
-
-            <div class="danger-zone">
-              <p class="danger-zone-label">Zona de control</p>
-              <button type="button" class="btn btn-danger-ghost btn-small" id="btn-reiniciar">Reiniciar fila de este barbero</button>
-              <button type="button" class="btn btn-danger-ghost btn-small" id="btn-reiniciar-todo" hidden>Reiniciar todas las filas</button>
-              <p class="danger-zone-note">Borra la fila y el turno actual. El acceso de negocio puede reiniciar todas las filas.</p>
-            </div>
-          </div>
-
-          <div class="card card-queue">
-            <div class="section-head" style="margin-bottom: 16px;">
+        <div class="dash-grid dash-grid-main">
+          <article class="dash-card dash-chart-card">
+            <div class="dash-card-head">
               <div>
-                <p class="section-kicker">Fila</p>
-                <h3 class="section-title" style="font-size:1.35rem;">Próximos clientes</h3>
-                <p class="section-sub" id="cola-sub">La fila del barbero seleccionado.</p>
+                <h2 class="dash-card-title" id="chart-title">Ganancias de la semana</h2>
+                <p class="dash-card-desc" id="chart-desc">Ingresos por día durante los últimos 7 días.</p>
+              </div>
+              <span class="dash-card-badge" id="chart-total">$0</span>
+            </div>
+            <div id="earnings-chart" class="dash-chart" role="img" aria-labelledby="chart-title chart-desc"></div>
+            <details class="dash-chart-data" id="chart-data">
+              <summary>Ver datos de la gráfica</summary>
+            </details>
+          </article>
+
+          <article class="dash-card" id="operations-card">
+            <div class="dash-card-head">
+              <div>
+                <h2 class="dash-card-title">Atención en vivo</h2>
+                <p class="dash-card-desc" id="op-subtitle">Gestiona la fila seleccionada.</p>
               </div>
             </div>
-            <div class="queue-live visually-hidden" id="cola-anuncio" role="status" aria-live="polite" aria-atomic="true"></div>
-            <ul class="queue-list" id="lista-espera" aria-label="Personas en espera"></ul>
-            <div class="queue-empty" id="cola-vacia">
-              <div class="queue-empty-icon" aria-hidden="true">
-                <svg viewBox="0 0 48 48" width="48" height="48" fill="none">
-                  <circle cx="24" cy="24" r="18" stroke="currentColor" stroke-width="1.5" stroke-dasharray="3 3"/>
-                  <path d="M17 24h14M24 17v14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-                </svg>
+
+            <div class="field" id="op-barber-field">
+              <label class="field-label" for="op-barber">Barbero</label>
+              <select class="input" id="op-barber"></select>
+            </div>
+
+            <div class="dash-current">
+              <img id="op-photo" class="dash-current-photo" src="" alt="" width="64" height="64">
+              <div class="dash-current-info">
+                <p class="dash-current-label">Atendiendo ahora</p>
+                <p class="dash-current-name" id="op-name">—</p>
+                <p class="dash-current-service" id="op-service">Nadie en silla</p>
+                <span class="dash-status" id="op-status">Disponible</span>
               </div>
+              <p class="dash-current-number" id="op-number">#—</p>
+            </div>
+
+            <div class="dash-actions">
+              <button type="button" class="btn btn-primary" id="op-next">Llamar siguiente</button>
+              <button type="button" class="btn btn-secondary" id="op-done">Terminar actual</button>
+              <button type="button" class="btn btn-danger-ghost btn-small" id="op-reset">Reiniciar fila</button>
+            </div>
+            <p class="field-error" id="op-error" role="alert" aria-live="polite"></p>
+
+            <div class="dash-queue-head">
+              <h3>Próximos clientes</h3>
+              <span class="dash-count-pill" id="op-waiting-count">0</span>
+            </div>
+            <ul class="queue-list" id="op-queue" aria-label="Clientes en espera"></ul>
+            <div class="queue-empty" id="op-empty">
               <p class="queue-empty-title">No hay nadie en espera</p>
               <p class="queue-empty-text">Cuando un cliente saque turno, aparecerá aquí.</p>
             </div>
-          </div>
+            <p class="visually-hidden" id="op-announce" role="status" aria-live="polite"></p>
+          </article>
         </div>
       </section>
-    </div>
-  </main>
 
-  <footer class="site-footer">
-    <div class="wrap footer-inner">
-      <p class="footer-brand"><img class="footer-logo" src="logo.png" alt="Turniqo"></p>
-      <p class="footer-note">Panel interno. No compartas este enlace con clientes.</p>
-    </div>
-  </footer>
+      <section class="dash-module" id="module-barberos" data-module-panel="barberos" data-role="business" hidden>
+        <div class="dash-grid dash-grid-two">
+          <article class="dash-card">
+            <div class="dash-card-head">
+              <div>
+                <h2 class="dash-card-title">Registrar barbero</h2>
+                <p class="dash-card-desc">Sus datos aparecerán en la página principal.</p>
+              </div>
+            </div>
+            <form id="barber-form" class="dash-form" novalidate>
+              <input type="hidden" id="barber-id" value="">
+              <div class="dash-form-grid">
+                <div class="field">
+                  <label class="field-label" for="barber-name">Nombre</label>
+                  <input class="input" id="barber-name" maxlength="40" placeholder="Ej. Carlos" required>
+                </div>
+                <div class="field">
+                  <label class="field-label" for="barber-role">Especialidad</label>
+                  <input class="input" id="barber-role" maxlength="60" placeholder="Ej. Cortes clásicos y fade">
+                </div>
+                <div class="field dash-field-full">
+                  <label class="field-label" for="barber-photo">Foto (URL o imagen)</label>
+                  <input class="input" id="barber-photo" maxlength="120000" placeholder="https://... o data:image/...">
+                </div>
+              </div>
+              <label class="dash-check"><input type="checkbox" id="barber-active" checked> <span>Disponible para recibir turnos</span></label>
+              <div class="dash-actions">
+                <button type="submit" class="btn btn-primary" id="barber-save">Guardar barbero</button>
+                <button type="button" class="btn btn-ghost btn-small" id="barber-cancel" hidden>Cancelar edición</button>
+              </div>
+              <p class="field-error" id="barber-error" role="alert" aria-live="polite"></p>
+            </form>
+          </article>
+
+          <article class="dash-card">
+            <div class="dash-card-head">
+              <div>
+                <h2 class="dash-card-title">Equipo registrado</h2>
+                <p class="dash-card-desc" id="barbers-count">0 barberos</p>
+              </div>
+            </div>
+            <div class="dash-table-wrap">
+              <table class="dash-table">
+                <thead><tr><th scope="col">Barbero</th><th scope="col">Estado</th><th scope="col"><span class="visually-hidden">Acciones</span></th></tr></thead>
+                <tbody id="barber-rows"></tbody>
+              </table>
+            </div>
+          </article>
+        </div>
+
+        <div class="dash-grid dash-grid-two">
+          <article class="dash-card">
+            <div class="dash-card-head">
+              <div>
+                <h2 class="dash-card-title">Accesos de barbero</h2>
+                <p class="dash-card-desc">La contraseña se guarda hasheada.</p>
+              </div>
+            </div>
+            <form id="user-form" class="dash-form" novalidate>
+              <div class="dash-form-grid">
+                <div class="field">
+                  <label class="field-label" for="user-name">Nombre</label>
+                  <input class="input" id="user-name" maxlength="60" placeholder="Ej. Carlos" required>
+                </div>
+                <div class="field">
+                  <label class="field-label" for="user-username">Usuario</label>
+                  <input class="input" id="user-username" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Ej. carlos" required>
+                </div>
+                <div class="field">
+                  <label class="field-label" for="user-password">Contraseña</label>
+                  <input class="input" id="user-password" type="password" minlength="6" autocomplete="new-password" placeholder="Mínimo 6 caracteres" required>
+                </div>
+                <div class="field">
+                  <label class="field-label" for="user-barber">Barbero asignado</label>
+                  <select class="input" id="user-barber"></select>
+                </div>
+              </div>
+              <button type="submit" class="btn btn-primary" id="user-save">Crear acceso</button>
+              <p class="field-error" id="user-error" role="alert" aria-live="polite"></p>
+            </form>
+          </article>
+
+          <article class="dash-card">
+            <div class="dash-card-head">
+              <div>
+                <h2 class="dash-card-title">Usuarios del panel</h2>
+                <p class="dash-card-desc">Cada usuario entra solo a su panel.</p>
+              </div>
+            </div>
+            <div class="dash-table-wrap">
+              <table class="dash-table">
+                <thead><tr><th scope="col">Usuario</th><th scope="col">Rol</th><th scope="col"><span class="visually-hidden">Acciones</span></th></tr></thead>
+                <tbody id="user-rows"></tbody>
+              </table>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="dash-module" id="module-servicios" data-module-panel="servicios" data-role="business" hidden>
+        <div class="dash-grid dash-grid-two">
+          <article class="dash-card">
+            <div class="dash-card-head">
+              <div>
+                <h2 class="dash-card-title" id="service-form-title">Registrar servicio</h2>
+                <p class="dash-card-desc">Precio y duración se usan al sacar el turno.</p>
+              </div>
+            </div>
+            <form id="service-form" class="dash-form" novalidate>
+              <input type="hidden" id="service-id" value="">
+              <div class="dash-form-grid">
+                <div class="field">
+                  <label class="field-label" for="service-name">Nombre</label>
+                  <input class="input" id="service-name" maxlength="40" placeholder="Ej. Corte" required>
+                </div>
+                <div class="field">
+                  <label class="field-label" for="service-price">Precio (COP)</label>
+                  <input class="input" id="service-price" type="number" min="0" step="100" placeholder="25000" required>
+                </div>
+                <div class="field">
+                  <label class="field-label" for="service-duration">Duración (minutos)</label>
+                  <input class="input" id="service-duration" type="number" min="5" max="180" step="5" placeholder="20" required>
+                </div>
+                <div class="field dash-field-full">
+                  <label class="field-label" for="service-desc">Descripción</label>
+                  <input class="input" id="service-desc" maxlength="80" placeholder="Ej. Corte clásico o moderno">
+                </div>
+              </div>
+              <div class="dash-actions">
+                <button type="submit" class="btn btn-primary" id="service-save">Guardar servicio</button>
+                <button type="button" class="btn btn-ghost btn-small" id="service-cancel" hidden>Cancelar edición</button>
+              </div>
+              <p class="field-error" id="service-error" role="alert" aria-live="polite"></p>
+            </form>
+          </article>
+
+          <article class="dash-card">
+            <div class="dash-card-head">
+              <div>
+                <h2 class="dash-card-title">Servicios activos</h2>
+                <p class="dash-card-desc" id="services-count">0 servicios</p>
+              </div>
+            </div>
+            <div class="dash-table-wrap">
+              <table class="dash-table">
+                <thead><tr><th scope="col">Servicio</th><th scope="col">Precio</th><th scope="col">Duración</th><th scope="col"><span class="visually-hidden">Acciones</span></th></tr></thead>
+                <tbody id="service-rows"></tbody>
+              </table>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="dash-module" id="module-configuracion" data-module-panel="configuracion" data-role="business" hidden>
+        <div class="dash-grid dash-grid-two">
+          <article class="dash-card">
+            <div class="dash-card-head">
+              <div>
+                <h2 class="dash-card-title">Datos del negocio</h2>
+                <p class="dash-card-desc">Estos datos se muestran en la experiencia de Turniqo.</p>
+              </div>
+            </div>
+            <form id="config-form" class="dash-form" novalidate>
+              <div class="dash-form-grid">
+                <div class="field">
+                  <label class="field-label" for="config-name">Nombre visible</label>
+                  <input class="input" id="config-name" maxlength="60" required>
+                </div>
+                <div class="field">
+                  <label class="field-label" for="config-phone">Teléfono / WhatsApp</label>
+                  <input class="input" id="config-phone" maxlength="40" placeholder="+57 300 000 0000">
+                </div>
+                <div class="field dash-field-full">
+                  <label class="field-label" for="config-address">Dirección</label>
+                  <input class="input" id="config-address" maxlength="120" placeholder="Ciudad, dirección">
+                </div>
+                <div class="field dash-field-full">
+                  <label class="field-label" for="config-logo">Logo (URL)</label>
+                  <input class="input" id="config-logo" maxlength="120000" placeholder="/logo.png">
+                </div>
+                <div class="field">
+                  <label class="field-label" for="config-currency">Moneda</label>
+                  <input class="input" id="config-currency" value="COP" disabled>
+                </div>
+              </div>
+              <button type="submit" class="btn btn-primary" id="config-save">Guardar configuración</button>
+              <p class="field-error" id="config-error" role="alert" aria-live="polite"></p>
+            </form>
+          </article>
+
+          <article class="dash-card">
+            <div class="dash-card-head">
+              <div>
+                <h2 class="dash-card-title">Notificaciones</h2>
+                <p class="dash-card-desc">Los clientes reciben un aviso automático.</p>
+              </div>
+            </div>
+            <div class="dash-info-list">
+              <div class="dash-info-row"><span>Aviso previo</span><strong>15 minutos antes del turno</strong></div>
+              <div class="dash-info-row"><span>Actualización de filas</span><strong>En vivo cada 5 segundos</strong></div>
+              <div class="dash-info-row"><span>Numeración</span><strong>Independiente por barbero</strong></div>
+            </div>
+            <p class="dash-note">Para recibir notificaciones en iPhone, la PWA debe estar instalada en la pantalla de inicio.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="dash-module" id="module-reportes" data-module-panel="reportes" hidden>
+        <article class="dash-card">
+          <div class="dash-card-head dash-card-head-wrap">
+            <div>
+              <h2 class="dash-card-title">Reporte de ventas</h2>
+              <p class="dash-card-desc" id="report-desc">Detalle de los turnos terminados.</p>
+            </div>
+            <div class="dash-filters">
+              <label class="field-label" for="report-range">Periodo</label>
+              <select class="input" id="report-range">
+                <option value="7">Últimos 7 días</option>
+                <option value="30">Últimos 30 días</option>
+                <option value="all">Todo</option>
+              </select>
+              <label class="field-label" for="report-barber">Barbero</label>
+              <select class="input" id="report-barber"><option value="all">Todos</option></select>
+              <button type="button" class="btn btn-ghost btn-small" id="report-export">Exportar CSV</button>
+            </div>
+          </div>
+          <div class="dash-report-summary">
+            <div><span>Total</span><strong id="report-total">$0</strong></div>
+            <div><span>Turnos</span><strong id="report-count">0</strong></div>
+            <div><span>Promedio</span><strong id="report-average">$0</strong></div>
+          </div>
+          <div class="dash-table-wrap">
+            <table class="dash-table">
+              <thead><tr><th scope="col">Fecha</th><th scope="col">Barbero</th><th scope="col">Cliente</th><th scope="col">Servicio</th><th scope="col">Valor</th></tr></thead>
+              <tbody id="report-rows"></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+    </main>
+  </div>
 
   <noscript><p class="noscript-banner">Necesitas activar JavaScript para usar el panel.</p></noscript>
   <script src="admin.js" defer></script>

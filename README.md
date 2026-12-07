@@ -1,111 +1,129 @@
-# Turniqo (orden de llegada)
+# Turniqo
 
-Página web simple para que los clientes de Turniqo saquen su turno por **orden de llegada** y vean en tiempo real quién está siendo atendido.
+PWA para pedir turnos por orden de llegada, con panel administrativo real, filas independientes por barbero, notificaciones 15 minutos antes y reportes de ventas.
 
-- **Pantalla de clientes:** `index.html` (sacar turno, ver turno actual y fila).
-- **Acceso al panel:** `/acceso` (login de negocio o barbero; llamar siguiente, terminar, reiniciar).
+- **Sitio público:** `https://barberia-turnos.pages.dev`
+- **Panel:** `https://barberia-turnos.pages.dev/acceso`
+- **Repositorio:** `https://github.com/pacificcodee-star/barberia-turnos`
 
-## Funciones
+## Acceso
 
-- Registro rápido con nombre y servicio (opcional).
-- Número de turno automático por orden de llegada.
-- Vista en vivo de "Atendiendo ahora" y la fila de espera.
-- El cliente ve su posición ("hay X personas delante de ti").
-- Login por rol: **negocio** ve todos los barberos; **barbero** queda limitado a su fila.
-- Funciona en celular y escritorio (diseño responsive, claro y accesible).
-- Backend compartido con **Cloudflare Pages Functions + KV** (para que todos vean la misma fila).
+El panel usa **usuario y contraseña**, sin selector de rol. El servidor decide el rol y el `barberId` de la sesión.
+
+- Usuario principal del negocio: `root`.
+- La contraseña del usuario principal quedó configurada como hash PBKDF2-SHA-256; no se guarda en texto plano.
+- Los accesos de barbero se crean desde **Barberos → Accesos de barbero** y también se guardan hasheados.
+- Las sesiones se firman con HMAC-SHA-256 y vencen a las 12 horas.
+
+Para rotar la contraseña de `root`, regenera `salt` + `hash` con PBKDF2-SHA-256 (120000 iteraciones, 32 bytes) en `functions/auth-store.js` y vuelve a desplegar. No subas contraseñas en texto plano al repositorio.
+
+## Qué incluye
+
+### Página pública
+
+- Elección de barbero y servicio desde la configuración guardada en KV.
+- Duraciones visibles en el paso 2 y usadas al calcular la fila.
+- Turno con número, código QR y enlace de consulta.
+- Consulta del estado del turno y cancelación/reasignación con el código.
+- Numeración independiente por barbero.
+- Actualización en vivo de la fila.
+- Aviso push automático 15 minutos antes del turno (en iOS requiere instalar la PWA en pantalla de inicio).
+
+### Panel `/acceso`
+
+- **Inicio:** ganancias de hoy/mes, turnos atendidos, ticket promedio, gráfica lineal de 7 días con puntas redondeadas y atención en vivo.
+- **Barberos:** alta, edición, foto, estado, eliminación y creación de accesos de barbero.
+- **Servicios:** alta, edición, precio, duración y eliminación.
+- **Configuración:** nombre visible, teléfono, dirección y logo.
+- **Reportes:** ventas por periodo y barbero, totales, promedio y exportación CSV.
+
+El acceso de negocio ve todos los módulos. El acceso de barbero ve **Inicio** y **Reportes**, limitados a su propio `barberId`.
+
+Los cambios de barberos, servicios y configuración se guardan en KV y aparecen en la página pública en menos de 30 segundos.
 
 ## Estructura
 
 ```text
 barberia-turnos/
-├── index.html          # Página para clientes
-├── admin.html          # Panel al que sirve /acceso
-├── styles.css          # Estilos
-├── app.js              # Lógica de clientes
-├── admin.js            # Login y lógica del panel
-├── _redirects          # /acceso -> admin.html y cierre de /admin.html
-├── functions/
-│   ├── auth-token.js   # Firma de sesión del panel
-│   └── api/
-│       ├── auth.js     # Login por rol
-│       ├── queue.js    # API de filas
-│       └── notify.js   # Suscripciones push
-├── wrangler.toml       # Configuración local/deploy
-└── README.md
+├── index.html              # Página pública
+├── turno.html              # Comprobante / consulta de turno
+├── admin.html              # Login y panel (/acceso)
+├── app.js                  # Lógica de la página pública
+├── turno.js                # Lógica del comprobante
+├── admin.js                # Sesión, módulos, CRUD, KPIs y reportes
+├── styles.css              # Tokens, componentes, panel y gráfica
+├── manifest.webmanifest    # PWA "Turniqo"
+├── sw.js                   # Service worker con auto-actualización
+├── pwa.js                  # Registro de service worker e instalación
+├── _redirects              # /acceso -> admin.html; /admin.html -> /acceso
+├── notify-worker.js        # Worker cron de notificaciones
+├── wrangler.toml           # Pages + binding KV local
+├── wrangler-notify.toml    # Worker de notificaciones
+└── functions/
+    ├── auth-token.js       # Firma/verificación HMAC de sesiones
+    ├── auth-store.js       # Usuarios, PBKDF2 y hash de root
+    ├── config-store.js     # Normalización de configuración
+    ├── session.js          # Helper de token
+    └── api/
+        ├── auth.js         # Login por usuario/contraseña
+        ├── config.js       # Configuración pública / escritura de negocio
+        ├── users.js        # Altas y bajas de usuarios barbero
+        ├── queue.js        # Turnos, duraciones, ventas y sesión
+        └── notify.js       # Suscripciones push
 ```
 
-## 1) Probar en tu computadora
+## Datos en KV
 
-Como es una página estática, puedes abrir `index.html` en Brave.  
-Para probar con la API local (recomendado), usa Wrangler:
+Binding: `TURNOS_KV` (namespace `barberia-turnos-kv`).
+
+| Clave | Contenido |
+| --- | --- |
+| `queue_state_v2` | Filas por barbero y ventas (`state.sales`). |
+| `admin_config_v1` | Barberos, servicios y datos del negocio. |
+| `admin_users_v1` | Usuarios con `salt`, `hash` e iteraciones. |
+| `notify_sub_<codigo>` | Suscripción push de cada turno. |
+
+## APIs
+
+| Ruta | Uso |
+| --- | --- |
+| `POST /api/auth` | `username` + `password`; devuelve token, expiración y perfil público. |
+| `GET /api/config` | Configuración pública. |
+| `POST /api/config` | Guarda configuración; solo rol `negocio`. |
+| `GET /api/users` | Lista usuarios; solo rol `negocio`. |
+| `POST /api/users` | Crea usuario barbero con contraseña hasheada; solo rol `negocio`. |
+| `DELETE /api/users?id=...` | Elimina usuario barbero; solo rol `negocio`. |
+| `GET /api/queue` | Estado compartido de las filas. |
+| `POST /api/queue` | `join`, `cancel`, `reassign`, `next`, `done` y `reset`. |
+| `POST /api/notify` | Alta/baja de suscripciones push. |
+
+El token se envía como `Authorization: Bearer <token>` (o en `token` para las rutas que lo aceptan). Las acciones `next`, `done` y `reset` validan sesión; un barbero solo puede actuar sobre su `barberId`.
+
+## Desarrollo local
 
 ```bash
 npm install -g wrangler
-wrangler pages dev .
+wrangler pages dev . --port 8787
 ```
 
-> Sin la API, la página usa `localStorage` como modo de prueba local (la fila no se comparte entre dispositivos).
+Abre `http://localhost:8787`. Sin KV, cliente usa `localStorage` como modo de prueba y las filas no se comparten entre dispositivos.
 
-## 2) Subir el código a GitHub (desde Brave)
+## Despliegue
 
-1. Entra a https://github.com/new (con la cuenta `pacificcodee-star`).
-2. Crea un repositorio nuevo (por ejemplo: `barberia-turnos`). Déjalo vacío (sin README).
-3. En tu computadora, dentro de la carpeta del proyecto, ejecuta:
+Los push a `main` se publican en Cloudflare Pages. Para desplegar manualmente:
 
-```bash
-git init
-git add .
-git commit -m "Turnos de Turniqo por orden de llegada"
-git branch -M main
-git remote add origin https://github.com/pacificcodee-star/barberia-turnos.git
-git push -u origin main
+```powershell
+$env:CLOUDFLARE_ACCOUNT_ID="06accb0fc47c38d6d8214f6c2c8b939c"
+$env:CLOUDFLARE_API_TOKEN="<token>"
+wrangler pages deploy . --project-name=barberia-turnos --branch=main --commit-dirty=true
 ```
 
-Si prefieres hacerlo todo en Brave sin terminal, también puedes crear el repo y subir los archivos con **"uploading an existing file"**.
+Configura `AUTH_SECRET` (recomendado) o `ADMIN_PIN` como variable/secreto del proyecto para firmar sesiones. Si cambias ese valor, las sesiones activas quedan invalidadas.
 
-## 3) Publicar en Cloudflare Pages (desde Brave)
+## Notificaciones
 
-1. Entra a https://dash.cloudflare.com/ y ve a **Workers & Pages**.
-2. Clic en **Create** > **Pages** > **Connect to Git**.
-3. Autoriza GitHub y selecciona el repo `barberia-turnos`.
-4. Configuración de build:
-   - **Framework preset:** None
-   - **Build command:** *(vacío)*
-   - **Build output directory:** `.`
-5. Clic en **Save and Deploy**.
+El worker `barberia-turnos-notify` se ejecuta cada minuto y envía push cuando faltan 15 minutos para el turno o cuando llega. Usa la duración guardada en cada turno y la clave privada VAPID configurada como secreto del worker.
 
-Esto publicará la página, pero la fila compartida necesita un KV (paso siguiente).
+## Personalización
 
-## 4) Configurar la fila compartida (KV)
-
-Para que todos los clientes vean la misma fila:
-
-1. En Cloudflare Dashboard, ve a **Storage & Databases** > **KV** > **Create**.
-2. Nombra el namespace (ej. `barberia-turnos-kv`).
-3. Ve a tu proyecto en **Workers & Pages** > tu proyecto > **Settings** > **Bindings**.
-4. En **KV namespace bindings**, agrega:
-   - **Variable name:** `TURNOS_KV`
-   - **KV namespace:** el que creaste
-5. Guarda y vuelve a desplegar (Deployments > retry) o haz un nuevo push.
-
-Opcional (recomendado): define los PIN del panel como variables de entorno:
-- **Settings** > **Variables and Secrets** > agrega `ADMIN_PIN` (base), o `BUSINESS_PIN` y `BARBER_PIN` para tener credenciales distintas por rol.
-
-## 5) Cambiar el PIN del panel
-
-- En producción (Cloudflare): define `ADMIN_PIN`, o define `BUSINESS_PIN` y `BARBER_PIN` por separado.
-- Opcional: define `AUTH_SECRET` para firmar las sesiones con una clave propia.
-
-> El PIN por defecto es `1234`. Cámbialo antes de compartir el enlace.
-
-## 6) Personalizar
-
-- Cambiar el nombre: busca "Turniqo" en `index.html`, `turno.html` y `/acceso` y reemplázalo.
-- Colores/tipografía: ajusta los tokens al inicio de `styles.css`.
-- Servicios del formulario: edita los botones `data-service`/`data-duration` en `index.html` y los mapas `SERVICE_MINUTES` en `app.js`, `admin.js`, `turno.js`, `functions/api/queue.js` y `notify-worker.js`.
-
-## Nota importante
-
-La página pública es `index.html` (compártela con tus clientes).  
-El panel `/acceso` es para el negocio y los barberos; no lo publiques como enlace principal.
+Barberos, servicios, precios, duraciones y datos del negocio se editan desde el panel; no hace falta modificar código. Colores, tipografía y espaciado están en los tokens de `styles.css`.
