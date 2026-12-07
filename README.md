@@ -33,7 +33,7 @@ Para rotar la contraseña de `root`, regenera `salt` + `hash` con PBKDF2-SHA-256
 ### Panel `/acceso`
 
 - **Dashboard:** tarjetas de ventas de hoy, servicios realizados, clientes en espera y ventas del mes; gráfica de 7 días con puntas redondeadas; estado de las filas; turnos de hoy; últimas ventas y servicios más vendidos. El barbero conserva su atención en vivo.
-- **Barberos:** tabla de equipo con foto, especialidad, servicios realizados, pendiente en fila, estado y acciones; alta y edición en ventana emergente, eliminación y acceso al panel integrado (usuario y contraseña).
+- **Barberos:** tabla de equipo con foto, especialidad, servicios realizados, pendiente en fila, estado y acciones; alta y edición en ventana emergente, activar/inactivar conservando el acceso y gestión del acceso al panel (usuario y contraseña).
 - **Servicios:** alta, edición, precio, duración y eliminación.
 - **Configuración:** nombre visible, teléfono, dirección, logo y horario personalizado por día (apertura, cierre o cerrado).
 - **Reportes:** ventas por periodo y barbero, totales, promedio y exportación CSV.

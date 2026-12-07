@@ -1199,6 +1199,7 @@ body.has-modal { overflow: hidden; }
 .barber-money.is-pending { color: var(--color-danger); }
 .barber-row-actions { flex-wrap: nowrap; }
 .dash-icon-btn.is-gold { color: var(--color-gold); border-color: color-mix(in srgb, var(--color-gold) 45%, var(--color-border)); }
+.dash-icon-btn.is-warn { color: var(--color-amber); border-color: color-mix(in srgb, var(--color-amber) 40%, var(--color-border)); }
 .dash-icon-btn.is-danger { color: var(--color-danger); border-color: color-mix(in srgb, var(--color-danger) 35%, var(--color-border)); }
 
 /* Photo field */

@@ -709,6 +709,7 @@
   var ICON_TRASH = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="M19 6l-1 14H6L5 6"></path><path d="M10 11v6M14 11v6"></path></svg>';
   var ICON_KEY = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="4"></circle><path d="m11 11 9 9"></path><path d="m17 17 2-2"></path><path d="m14 14 2-2"></path></svg>';
   var ICON_USER = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"></circle><path d="M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6"></path></svg>';
+  var ICON_POWER = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v9"></path><path d="M7.5 6.5a7 7 0 1 0 9 0"></path></svg>';
 
   function textCell(text, className) {
     var td = document.createElement('td');
@@ -814,7 +815,13 @@
       actions.className = 'dash-row-actions barber-row-actions';
       actions.appendChild(iconButton('manage-access', b.id, 'Gestionar acceso de ' + b.name, ICON_USER, 'is-gold'));
       actions.appendChild(iconButton('edit-barber', b.id, 'Editar a ' + b.name, ICON_EDIT));
-      actions.appendChild(iconButton('delete-barber', b.id, 'Eliminar a ' + b.name, ICON_TRASH, 'is-danger'));
+      actions.appendChild(iconButton(
+        b.active === false ? 'activate-barber' : 'deactivate-barber',
+        b.id,
+        (b.active === false ? 'Activar a ' : 'Inactivar a ') + b.name,
+        ICON_POWER,
+        b.active === false ? '' : 'is-warn'
+      ));
       tr.appendChild(actions);
 
       body.appendChild(tr);
@@ -1095,6 +1102,12 @@
     };
     var info = titles[name] || titles.inicio;
     currentModule = name;
+    if (name !== 'barberos') closeBarberForm();
+    ['barber-error', 'service-error', 'config-error'].forEach(function (id) {
+      var el = $(id);
+      if (el) el.textContent = '';
+    });
+    showGlobalError('');
     $('dash-title').textContent = info[0];
     $('dash-kicker').textContent = info[1];
     $('dash-subtitle').textContent = info[2];
@@ -1562,22 +1575,19 @@
       var id = btn.dataset.id;
       if (btn.dataset.action === 'manage-access') { openBarberForm(id, true); return; }
       if (btn.dataset.action === 'edit-barber') { openBarberForm(id); return; }
-      if (btn.dataset.action === 'delete-barber') {
-        var b = configBarbers().filter(function (item) { return item.id === id; })[0];
-        if (!b || !window.confirm('¿Eliminar a ' + b.name + ' del catálogo?')) return;
-        var access = userForBarber(id);
-        var next = configBarbers().filter(function (item) { return item.id !== id; });
+      if (btn.dataset.action === 'deactivate-barber' || btn.dataset.action === 'activate-barber') {
+        var target = configBarbers().filter(function (item) { return item.id === id; })[0];
+        if (!target) return;
+        var activate = btn.dataset.action === 'activate-barber';
+        if (!activate && !window.confirm('¿Inactivar a ' + target.name + '? Su acceso al panel se conserva.')) return;
+        var next = configBarbers().map(function (item) {
+          return item.id === id ? Object.assign({}, item, { active: activate }) : item;
+        });
         try {
           await saveConfig(configPayload({ barbers: next }));
-          if (access) {
-            await request(USERS_URL + '?id=' + encodeURIComponent(access.id), { method: 'DELETE', headers: authHeaders() });
-            users = users.filter(function (u) { return u.id !== access.id; });
-          }
           ensureSelection();
-          closeBarberForm();
-          renderAll();
-          toast(access ? 'Barbero y acceso eliminados.' : 'Barbero eliminado.');
-        } catch (err) { handleError(err, 'No se pudo eliminar el barbero.'); }
+          toast(activate ? 'Barbero activado.' : 'Barbero inactivado. Su acceso se conserva.');
+        } catch (err) { handleError(err, 'No se pudo cambiar el estado del barbero.'); }
       }
     });
 
