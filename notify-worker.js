@@ -27,7 +27,18 @@ export default {
       try { await run(env); } catch (error) { console.error('Avisos de turnos', error); }
     })());
   },
-  async fetch() { return new Response('barberia-turnos-notify ok'); }
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    if (request.method === 'POST' && url.pathname === '/wake') {
+      const auth = request.headers.get('Authorization') || '';
+      if (!env.NOTIFY_SECRET || auth !== 'Bearer ' + env.NOTIFY_SECRET) {
+        return new Response('forbidden', { status: 403 });
+      }
+      ctx.waitUntil(runStaffEvents(env));
+      return new Response('ok');
+    }
+    return new Response('barberia-turnos-notify ok');
+  }
 };
 
 function b64uToBytes(b64u) {
@@ -153,7 +164,7 @@ function findTurn(state, code) {
   return null;
 }
 
-export { encryptPayload, vapidToken, findTurn, estimatedMinutesLeft, runStaffEvents };
+export { encryptPayload, vapidToken, findTurn, estimatedMinutesLeft, runStaffEvents, runMilestones };
 
 async function run(env) {
   if (!env.TURNOS_KV) return;
@@ -189,27 +200,57 @@ async function run(env) {
     if (result === 'gone') { await env.TURNOS_KV.delete(key.name); continue; }
     if (result !== 'sent') continue;
 
-    if (found.type === 'waiting') {
-      const turn = found.barber.waiting[found.index] || {};
-      const client = String((turn.name || '') + ' ' + (turn.lastName || '')).trim() || 'Cliente';
-      await addStaffNotice(env, {
-        type: 'soon', actor: 'cliente', barberId: found.barberId, code: sub.code,
-        number: turn.number, client, service: turn.service || '', minutesLeft
-      });
-      await pushStaff(env, {
-        title: 'Turno próximo',
-        body: '#' + turn.number + ' ' + client + ' · faltan ' + minutesLeft + ' min',
-        tag: 'staff-soon-' + sub.code,
-        url: '/acceso'
-      }, found.barberId);
-    }
-
     if (found.type === 'current') sub.notifiedNow = true;
     else sub.notifiedSoon = true;
     sub.lastNotifiedAt = new Date().toISOString();
     await env.TURNOS_KV.put(key.name, JSON.stringify(sub));
   }
 
+  await runMilestones(env, state);
+}
+
+/** Avisa al equipo cuando un turno en espera está a 15 minutos o menos. */
+async function runMilestones(env, state) {
+  const upcoming = [];
+  for (const [barberId, barber] of Object.entries(state.barbers || {})) {
+    (Array.isArray(barber.waiting) ? barber.waiting : []).forEach((item, index) => {
+      const minutesLeft = estimatedMinutesLeft(barber, index);
+      if (minutesLeft <= MINUTES_PER_TURN) upcoming.push({ barberId, item, minutesLeft });
+    });
+  }
+  if (!upcoming.length) return;
+
+  const MILESTONE_KEY = 'staff_milestone_seen_v1';
+  let seen = {};
+  try { seen = JSON.parse((await env.TURNOS_KV.get(MILESTONE_KEY)) || '{}') || {}; } catch { seen = {}; }
+  const cutoff = Date.now() - 2 * 86400000;
+  Object.keys(seen).forEach((key) => { if (Number(seen[key]) < cutoff) delete seen[key]; });
+
+  let barberNames = {};
+  try {
+    const cfg = JSON.parse((await env.TURNOS_KV.get(CONFIG_KEY)) || '{}');
+    (cfg.barbers || []).forEach((barber) => { barberNames[barber.id] = barber.name; });
+  } catch { barberNames = {}; }
+
+  let changed = false;
+  for (const entry of upcoming) {
+    const code = String(entry.item.code || '');
+    if (!code || seen['soon:' + code]) continue;
+    seen['soon:' + code] = Date.now();
+    changed = true;
+    const client = String((entry.item.name || '') + ' ' + (entry.item.lastName || '')).trim() || 'Cliente';
+    await addStaffNotice(env, {
+      type: 'soon', actor: 'cliente', barberId: entry.barberId, code,
+      number: entry.item.number, client, service: entry.item.service || '', minutesLeft: entry.minutesLeft
+    });
+    await pushStaff(env, {
+      title: 'Turno próximo',
+      body: '#' + entry.item.number + ' ' + client + ' · faltan ' + entry.minutesLeft + ' min' + (barberNames[entry.barberId] ? ' · ' + barberNames[entry.barberId] : ''),
+      tag: 'staff-soon-' + code,
+      url: '/acceso'
+    }, entry.barberId);
+  }
+  if (changed) await env.TURNOS_KV.put(MILESTONE_KEY, JSON.stringify(seen));
 }
 
 async function pushStaff(env, payload, barberId) {

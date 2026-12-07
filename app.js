@@ -84,7 +84,7 @@
 
   // --- helpers ---
   function defaultBarberState() {
-    return { lastNumber: 0, currentNumber: 0, currentName: '', currentLastName: '', currentPhone: '', currentService: '', currentDuration: 0, currentCode: '', servedCount: 0, waiting: [] };
+    return { lastNumber: 0, currentNumber: 0, currentName: '', currentLastName: '', currentPhone: '', currentService: '', currentDuration: 0, currentCode: '', currentStatus: '', servedCount: 0, waiting: [] };
   }
   function serviceDuration(service) {
     for (var i = 0; i < CONFIG.services.length; i++) {
@@ -134,6 +134,7 @@
     base.currentService = typeof b.currentService === 'string' ? b.currentService : '';
     base.currentDuration = toInt(b.currentDuration) || serviceDuration(base.currentService);
     base.currentCode = typeof b.currentCode === 'string' ? cleanCode(b.currentCode) : '';
+    base.currentStatus = typeof b.currentStatus === 'string' ? b.currentStatus : '';
     base.servedCount = toInt(b.servedCount);
     base.waiting = Array.isArray(b.waiting) ? b.waiting.map(function (item) {
       return {
@@ -378,6 +379,7 @@
       b.currentPhone = '';
       b.currentService = '';
       b.currentCode = '';
+      b.currentStatus = '';
       return item;
     }
     s.barbers[barberId] = b;
@@ -545,7 +547,7 @@
       if (!available) btn.classList.add('is-unavailable');
       var meta = document.createElement('div');
       meta.className = 'barber-meta';
-      meta.innerHTML = '<span class="barber-availability ' + (!available ? 'is-closed' : (isBusy ? 'is-busy' : '')) + '"><span class="avail-dot" aria-hidden="true"></span><span>' + (!available ? 'No disponible' : (isBusy ? 'Ocupado' : 'Disponible')) + '</span></span>' +
+      meta.innerHTML = '<span class="barber-availability ' + (!available ? 'is-closed' : (isBusy ? 'is-busy' : '')) + '"><span class="avail-dot" aria-hidden="true"></span><span>' + (!available ? 'No disponible' : (isBusy ? (bs.currentStatus === 'llamado' ? 'Llamado' : 'Atendiendo') : 'Disponible')) + '</span></span>' +
         '<span class="barber-meta-item"><span class="barber-meta-value">' + waiting + '</span><span class="barber-meta-label">en espera</span></span>';
 
       btn.appendChild(head); btn.appendChild(meta);

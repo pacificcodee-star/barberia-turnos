@@ -26,11 +26,17 @@
   var turnsBarber = 'all';
   var turnsStatus = 'all';
   var turnsSearch = '';
+  var lastStaffNotices = [];
   var pollTimer = null;
   var busy = false;
   var knownWaiting = null;
 
   function $(id) { return document.getElementById(id); }
+
+  function setText(id, value) {
+    var el = $(id);
+    if (el) el.textContent = value;
+  }
 
   function toInt(v) {
     var n = Number(v);
@@ -199,7 +205,7 @@
   function defaultBarberState() {
     return {
       lastNumber: 0, currentNumber: 0, currentName: '', currentLastName: '', currentPhone: '',
-      currentService: '', currentDuration: 0, currentStartedAt: '', currentCode: '',
+      currentService: '', currentDuration: 0, currentStartedAt: '', currentCode: '', currentStatus: '',
       servedCount: 0, waiting: []
     };
   }
@@ -224,6 +230,7 @@
     base.currentDuration = serviceDuration(base.currentService, b.currentDuration);
     base.currentStartedAt = typeof b.currentStartedAt === 'string' ? b.currentStartedAt : '';
     base.currentCode = typeof b.currentCode === 'string' ? b.currentCode : '';
+    base.currentStatus = typeof b.currentStatus === 'string' ? b.currentStatus : '';
     base.servedCount = toInt(b.servedCount);
     base.waiting = Array.isArray(b.waiting) ? b.waiting.map(function (item) {
       return {
@@ -407,13 +414,13 @@
     var waiting = 0;
     ids.forEach(function (id) { waiting += getBarberState(id).waiting.length; });
 
-    $('kpi-today').textContent = money(sumSales(today));
-    $('kpi-month').textContent = money(sumSales(month));
-    $('kpi-served').textContent = String(today.length);
+    setText('kpi-today', money(sumSales(today)));
+    setText('kpi-month', money(sumSales(month)));
+    setText('kpi-served', String(today.length));
     var waitingEl = $('kpi-waiting');
     if (waitingEl) waitingEl.textContent = String(waiting);
-    $('kpi-today-note').textContent = today.length + (today.length === 1 ? ' venta registrada' : ' ventas registradas');
-    $('kpi-month-note').textContent = 'Ticket promedio ' + (today.length ? money(sumSales(today) / today.length) : '$0');
+    setText('kpi-today-note', today.length + (today.length === 1 ? ' venta registrada' : ' ventas registradas'));
+    setText('kpi-month-note', 'Ticket promedio ' + (today.length ? money(sumSales(today) / today.length) : '$0'));
   }
 
   function renderQueueStatus() {
@@ -426,9 +433,9 @@
     listEl.innerHTML = '';
     if (!barbers.length) {
       listEl.innerHTML = '<div class="dash-empty-state"><p class="dash-empty-title">Sin barberos</p><p>Registra el equipo en el módulo Barberos.</p></div>';
-      $('queue-status-total').textContent = '0';
-      $('queue-status-desc').textContent = 'Sin barberos registrados.';
-      $('queue-status-note').textContent = '';
+      setText('queue-status-total', '0');
+      setText('queue-status-desc', 'Sin barberos registrados.');
+      setText('queue-status-note', '');
       return;
     }
     barbers.forEach(function (b) {
@@ -454,9 +461,9 @@
       row.appendChild(badge);
       listEl.appendChild(row);
     });
-    $('queue-status-total').textContent = String(totalWaiting);
-    $('queue-status-desc').textContent = closed ? 'Negocio cerrado en este horario.' : attending + ' atendiendo · ' + totalWaiting + ' en espera';
-    $('queue-status-note').textContent = closed ? 'Las filas se reactivan al abrir.' : 'Actualizado en vivo cada 5 segundos.';
+    setText('queue-status-total', String(totalWaiting));
+    setText('queue-status-desc', closed ? 'Negocio cerrado en este horario.' : attending + ' atendiendo · ' + totalWaiting + ' en espera');
+    setText('queue-status-note', closed ? 'Las filas se reactivan al abrir.' : 'Actualizado en vivo cada 5 segundos.');
   }
 
   function renderLastSales() {
@@ -549,7 +556,7 @@
     items.sort(function (a, b) { return a.number - b.number; });
     if (!isBusiness()) { card.hidden = true; return; }
     card.hidden = false;
-    $('today-turns-count').textContent = String(items.length);
+    setText('today-turns-count', String(items.length));
     list.innerHTML = '';
     if (!items.length) {
       list.innerHTML = '<li class="dash-empty-state"><p class="dash-empty-title">No hay turnos pendientes</p><p>Cuando un cliente saque turno aparecerá aquí.</p></li>';
@@ -649,7 +656,7 @@
         dots + labels +
       '</svg>';
 
-    $('chart-total').textContent = money(sumSales(data.map(function (d) { return { price: d.value }; })));
+    setText('chart-total', money(sumSales(data.map(function (d) { return { price: d.value }; }))));
 
     var details = $('chart-data');
     if (details) {
@@ -674,21 +681,24 @@
       if (b && b.photo) { photo.src = b.photo; photo.alt = 'Foto de ' + b.name; photo.hidden = false; }
       else { photo.removeAttribute('src'); photo.alt = ''; photo.hidden = true; }
     }
-    $('op-name').textContent = b ? b.name : 'Sin barbero';
+    setText('op-name', b ? b.name : 'Sin barbero');
     $('op-service').textContent = bs.currentNumber > 0 && bs.currentService
       ? bs.currentService + ' · ' + bs.currentDuration + ' min'
       : 'Nadie en silla';
-    $('op-number').textContent = bs.currentNumber > 0 ? '#' + bs.currentNumber : '#—';
+    setText('op-number', bs.currentNumber > 0 ? '#' + bs.currentNumber : '#—');
 
     var status = $('op-status');
     var closed = !isBusinessOpenNow();
-    status.textContent = closed ? 'Cerrado' : (bs.currentNumber > 0 ? 'Ocupado' : 'Disponible');
+    var called = bs.currentNumber > 0 && bs.currentStatus === 'llamado';
+    setText('op-status', closed ? 'Cerrado' : (bs.currentNumber > 0 ? (called ? 'Llamado' : 'Atendiendo') : 'Disponible'));
     status.className = 'dash-status' + (closed ? ' is-off' : (bs.currentNumber > 0 ? ' is-busy' : ''));
 
-    $('op-next').disabled = bs.waiting.length === 0 || busy;
-    $('op-done').disabled = bs.currentNumber === 0 || busy;
+    $('op-next').disabled = bs.waiting.length === 0 || busy || bs.currentNumber > 0;
+    $('op-attend').hidden = !called;
+    $('op-attend').disabled = busy;
+    $('op-done').disabled = bs.currentNumber === 0 || called || busy;
     $('op-reset').disabled = busy || !selectedBarberId;
-    $('op-waiting-count').textContent = String(bs.waiting.length);
+    setText('op-waiting-count', String(bs.waiting.length));
 
     var list = $('op-queue');
     list.innerHTML = '';
@@ -863,7 +873,7 @@
     if (!body) return;
     body.innerHTML = '';
     var list = Array.isArray(config.services) ? config.services : [];
-    $('services-count').textContent = list.length + (list.length === 1 ? ' servicio' : ' servicios');
+    setText('services-count', list.length + (list.length === 1 ? ' servicio' : ' servicios'));
     if (!list.length) {
       body.innerHTML = '<tr><td colspan="4" class="dash-empty-row">Aún no hay servicios registrados.</td></tr>';
       return;
@@ -1012,8 +1022,9 @@
     turnBarbers().forEach(function (b) {
       var bs = getBarberState(b.id);
       if (bs.currentNumber > 0) {
+        var called = bs.currentStatus === 'llamado';
         rows.push({
-          kind: 'current', status: 'current', statusLabel: 'Atendiendo',
+          kind: 'current', status: called ? 'called' : 'current', statusLabel: called ? 'Llamado' : 'Atendiendo',
           barberId: b.id, barberName: b.name, number: bs.currentNumber,
           name: String(bs.currentName + ' ' + (bs.currentLastName || '')).trim() || 'Cliente',
           phone: bs.currentPhone || '', service: bs.currentService || 'Servicio por definir',
@@ -1042,7 +1053,22 @@
         price: toInt(s.price)
       });
     });
-    var weight = { current: 0, waiting: 1, sale: 2 };
+    var todayKey = dateKey(today);
+    var seenCancelled = {};
+    lastStaffNotices.filter(function (notice) {
+      return notice.type === 'cancel' && dateKey(notice.at) === todayKey;
+    }).forEach(function (notice) {
+      var key = notice.code || (notice.barberId + '-' + notice.number);
+      if (seenCancelled[key]) return;
+      seenCancelled[key] = true;
+      rows.push({
+        kind: 'cancelled', status: 'cancelled', statusLabel: 'Cancelado',
+        barberId: notice.barberId, barberName: notice.barberName || '',
+        number: notice.number, name: notice.client || 'Cliente', phone: '',
+        service: notice.service || 'Servicio por definir', code: notice.code || '', at: notice.at || ''
+      });
+    });
+    var weight = { current: 0, waiting: 1, cancelled: 2, sale: 3 };
     rows.sort(function (a, b) {
       if (weight[a.kind] !== weight[b.kind]) return weight[a.kind] - weight[b.kind];
       if (a.kind === 'waiting') return a.number - b.number;
@@ -1053,9 +1079,11 @@
 
   function renderTurnos() {
     var all = turnRows();
-    $('turns-count-waiting').textContent = String(all.filter(function (r) { return r.status === 'waiting'; }).length);
-    $('turns-count-current').textContent = String(all.filter(function (r) { return r.status === 'current'; }).length);
-    $('turns-count-done').textContent = String(all.filter(function (r) { return r.status === 'done'; }).length);
+    setText('turns-count-waiting', String(all.filter(function (r) { return r.status === 'waiting'; }).length));
+    setText('turns-count-called', String(all.filter(function (r) { return r.status === 'called'; }).length));
+    setText('turns-count-current', String(all.filter(function (r) { return r.status === 'current'; }).length));
+    setText('turns-count-done', String(all.filter(function (r) { return r.status === 'done'; }).length));
+    setText('turns-count-cancelled', String(all.filter(function (r) { return r.status === 'cancelled'; }).length));
 
     var barbers = turnBarbers();
     var barberSelect = $('turns-barber');
@@ -1077,7 +1105,7 @@
       if (query && (row.name + ' ' + row.phone).toLowerCase().indexOf(query) < 0) return false;
       return true;
     });
-    $('turns-total').textContent = String(list.length);
+    setText('turns-total', String(list.length));
 
     var body = $('turns-rows');
     body.innerHTML = '';
@@ -1114,7 +1142,8 @@
         if (row.first && !row.hasCurrent) actions.appendChild(turnActionButton('call', row, 'Llamar', 'btn-ghost'));
         actions.appendChild(turnActionButton('cancel', row, 'Cancelar', 'btn-danger-ghost'));
       } else if (row.kind === 'current') {
-        actions.appendChild(turnActionButton('finish', row, 'Terminar', 'btn-ghost'));
+        if (row.status === 'called') actions.appendChild(turnActionButton('attend', row, 'Atender', 'btn-ghost'));
+        else actions.appendChild(turnActionButton('finish', row, 'Terminar', 'btn-ghost'));
         actions.appendChild(turnActionButton('cancel', row, 'Cancelar', 'btn-danger-ghost'));
       }
       tr.appendChild(actions);
@@ -1137,7 +1166,7 @@
     if (busy) return;
     busy = true;
     setBusy(btn, true);
-    $('turns-error').textContent = '';
+    setText('turns-error', '');
     try {
       var payload = { action: action, barberId: barberId, token: session.token };
       if (code) payload.code = code;
@@ -1145,9 +1174,9 @@
       state = normalizeState(data.state || data);
       renderAll();
       loadStaffNotices();
-      toast(action === 'done' ? 'Turno terminado y venta registrada.' : (action === 'next' ? 'Turno llamado.' : 'Turno cancelado.'));
+      toast(action === 'done' ? 'Turno terminado y venta registrada.' : (action === 'next' ? 'Turno llamado.' : (action === 'attend' ? 'Turno en atención.' : 'Turno cancelado.')));
     } catch (err) {
-      $('turns-error').textContent = err.message || 'No se pudo completar la acción.';
+      setText('turns-error', err.message || 'No se pudo completar la acción.');
       if (err && err.status === 401) showLogin('Tu sesión terminó. Ingresa de nuevo.');
     } finally {
       busy = false;
@@ -1167,9 +1196,9 @@
       return !Number.isNaN(at.getTime()) && at >= cutoff;
     }).slice().sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); });
 
-    $('report-total').textContent = money(sumSales(filtered));
-    $('report-count').textContent = String(filtered.length);
-    $('report-average').textContent = filtered.length ? money(sumSales(filtered) / filtered.length) : '$0';
+    setText('report-total', money(sumSales(filtered)));
+    setText('report-count', String(filtered.length));
+    setText('report-average', filtered.length ? money(sumSales(filtered) / filtered.length) : '$0');
     $('report-desc').textContent = isBusiness()
       ? 'Detalle de los turnos terminados en el periodo seleccionado.'
       : 'Detalle de tus turnos terminados en el periodo seleccionado.';
@@ -1297,11 +1326,11 @@
     // devolver la visibilidad a la sección activa para no apilar módulos.
     applyModuleVisibility(currentModule);
 
-    $('dash-user-name').textContent = currentUser().name || currentUser().username || 'Usuario';
-    $('dash-user-role').textContent = business ? 'Negocio' : 'Barbero';
-    $('dash-user-initial').textContent = (currentUser().name || currentUser().username || 'T').charAt(0).toUpperCase();
+    setText('dash-user-name', currentUser().name || currentUser().username || 'Usuario');
+    setText('dash-user-role', business ? 'Negocio' : 'Barbero');
+    setText('dash-user-initial', (currentUser().name || currentUser().username || 'T').charAt(0).toUpperCase());
 
-    $('dash-kicker').textContent = business ? 'Panel del negocio' : 'Mi panel';
+    setText('dash-kicker', business ? 'Panel del negocio' : 'Mi panel');
     $('dash-subtitle').textContent = business
       ? 'Ganancias, filas y desempeño de todos los barberos.'
       : 'Tus ganancias, tu fila y tus reportes.';
@@ -1345,9 +1374,9 @@
       if (el) el.textContent = '';
     });
     showGlobalError('');
-    $('dash-title').textContent = info[0];
-    $('dash-kicker').textContent = info[1];
-    $('dash-subtitle').textContent = info[2];
+    setText('dash-title', info[0]);
+    setText('dash-kicker', info[1]);
+    setText('dash-subtitle', info[2]);
     var newBarber = $('barber-new-btn');
     if (newBarber) newBarber.hidden = name !== 'barberos' || !isBusiness();
     var moduleIcon = $('dash-module-icon');
@@ -1399,9 +1428,11 @@
         copy.barberName = owner ? owner.name : '';
         return copy;
       });
+      lastStaffNotices = notices;
       if (window.staffPush && window.staffPush.setNotices) {
         window.staffPush.setNotices(notices, data.unread || 0);
       }
+      if (currentModule === 'turnos') renderTurnos();
     } catch (e) { /* los avisos no bloquean el panel */ }
   }
 
@@ -1472,7 +1503,7 @@
     if (action === 'reset' && !window.confirm('¿Reiniciar la fila de ' + (getBarber(selectedBarberId) || {}).name + '?')) return;
     busy = true;
     setBusy(btn, true);
-    $('op-error').textContent = '';
+    setText('op-error', '');
     try {
       state = normalizeState(await request(QUEUE_URL, {
         method: 'POST',
@@ -1481,12 +1512,13 @@
       renderDynamic();
       loadStaffNotices();
       if (action === 'next') announce('Llamando al turno #' + getBarberState(selectedBarberId).currentNumber + '.');
+      else if (action === 'attend') announce('Cliente en atención.');
       else if (action === 'done') announce('Turno terminado y registrado en ventas.');
       else announce('Fila reiniciada.');
-      toast(action === 'done' ? 'Venta registrada.' : 'Acción completada.');
+      toast(action === 'done' ? 'Venta registrada.' : (action === 'attend' ? 'Turno en atención.' : 'Acción completada.'));
     } catch (e) {
       if (e && e.status === 401) showLogin('Tu sesión terminó. Ingresa de nuevo.');
-      else $('op-error').textContent = e.message || 'No se pudo completar la acción.';
+      else setText('op-error', e.message || 'No se pudo completar la acción.');
     } finally {
       busy = false;
       setBusy(btn, false);
@@ -1546,9 +1578,9 @@
     if (!file) return;
     try {
       setBarberPhoto(await resizeImage(file));
-      $('barber-error').textContent = '';
+      setText('barber-error', '');
     } catch (err) {
-      $('barber-error').textContent = err.message || 'No se pudo cargar la imagen.';
+      setText('barber-error', err.message || 'No se pudo cargar la imagen.');
     }
   }
 
@@ -1649,8 +1681,8 @@
     $('barber-access-remove').hidden = !access;
     $('barber-access-remove').dataset.id = access ? access.id : '';
     $('barber-cancel').hidden = false;
-    $('barber-form-title').textContent = 'Editar barbero';
-    $('barber-form-desc').textContent = 'Actualiza sus datos, su foto y su acceso.';
+    setText('barber-form-title', 'Editar barbero');
+    setText('barber-form-desc', 'Actualiza sus datos, su foto y su acceso.');
     $('barber-save').querySelector('.btn-label').textContent = 'Guardar cambios';
   }
 
@@ -1663,14 +1695,14 @@
     $('barber-username').value = '';
     $('barber-password').value = '';
     $('barber-password').placeholder = 'Mínimo 6 caracteres';
-    $('barber-access-note').textContent = 'Crea el usuario con el que este barbero entrará a su fila.';
+    setText('barber-access-note', 'Crea el usuario con el que este barbero entrará a su fila.');
     $('barber-access-remove').hidden = true;
     $('barber-access-remove').dataset.id = '';
     $('barber-cancel').hidden = true;
-    $('barber-form-title').textContent = 'Nuevo barbero';
-    $('barber-form-desc').textContent = 'Sus datos aparecerán en la página principal.';
+    setText('barber-form-title', 'Nuevo barbero');
+    setText('barber-form-desc', 'Sus datos aparecerán en la página principal.');
     $('barber-save').querySelector('.btn-label').textContent = 'Guardar barbero';
-    $('barber-error').textContent = '';
+    setText('barber-error', '');
   }
 
   function editService(id) {
@@ -1693,7 +1725,7 @@
     $('service-id').value = '';
     $('service-cancel').hidden = true;
     $('service-save').querySelector('.btn-label').textContent = 'Guardar servicio';
-    $('service-error').textContent = '';
+    setText('service-error', '');
   }
 
   function formatSpecialDate(value) {
@@ -1759,7 +1791,7 @@
     $('special-date-percent').value = '20';
     $('special-date-cancel').hidden = true;
     $('special-date-save').querySelector('.btn-label').textContent = 'Agregar fecha';
-    $('special-date-error').textContent = '';
+    setText('special-date-error', '');
   }
 
   function isSidebarCollapsed() {
@@ -1833,19 +1865,19 @@
       }
       if (!barberId) { $('turns-error').textContent = 'No hay turnos en espera.'; return; }
       if (getBarberState(barberId).currentNumber > 0) {
-        $('turns-error').textContent = 'Termina el turno actual antes de llamar al siguiente.';
+        setText('turns-error', 'Termina el turno actual antes de llamar al siguiente.');
         return;
       }
       handleTurnAction('next', barberId, '', this);
     });
     $('turn-create-form').addEventListener('submit', async function (e) {
       e.preventDefault();
-      $('turns-error').textContent = '';
+      setText('turns-error', '');
       var barberId = $('turn-create-barber').value;
       var name = $('turn-create-name').value.trim();
       var service = $('turn-create-service').value;
       if (!barberId || !name || !service) {
-        $('turns-error').textContent = 'Completa barbero, cliente y servicio.';
+        setText('turns-error', 'Completa barbero, cliente y servicio.');
         return;
       }
       var btn = $('turn-create-save');
@@ -1865,7 +1897,7 @@
         renderAll();
         toast('Turno agregado.');
       } catch (err) {
-        $('turns-error').textContent = err.message || 'No se pudo agregar el turno.';
+        setText('turns-error', err.message || 'No se pudo agregar el turno.');
       } finally { setBusy(btn, false); }
     });
     $('turns-rows').addEventListener('click', function (e) {
@@ -1873,7 +1905,7 @@
       if (!btn) return;
       var action = btn.dataset.turnAction;
       if (action === 'cancel' && !window.confirm('¿Cancelar este turno?')) return;
-      var queueAction = action === 'call' ? 'next' : (action === 'finish' ? 'done' : 'cancel');
+      var queueAction = action === 'call' ? 'next' : (action === 'finish' ? 'done' : (action === 'attend' ? 'attend' : 'cancel'));
       handleTurnAction(queueAction, btn.dataset.barber, btn.dataset.code, btn);
     });
 
@@ -1899,16 +1931,17 @@
 
     $('op-barber').addEventListener('change', function () {
       selectedBarberId = this.value;
-      $('op-error').textContent = '';
+      setText('op-error', '');
       renderOperations();
     });
     $('op-next').addEventListener('click', function () { handleQueueAction('next', this); });
+    $('op-attend').addEventListener('click', function () { handleQueueAction('attend', this); });
     $('op-done').addEventListener('click', function () { handleQueueAction('done', this); });
     $('op-reset').addEventListener('click', function () { handleQueueAction('reset', this); });
 
     $('barber-form').addEventListener('submit', async function (e) {
       e.preventDefault();
-      $('barber-error').textContent = '';
+      setText('barber-error', '');
       var name = $('barber-name').value.trim();
       if (!name) { $('barber-error').textContent = 'Escribe el nombre del barbero.'; $('barber-name').focus(); return; }
       var id = editingBarberId || slug(name) || ('b_' + Date.now().toString(36));
@@ -1918,7 +1951,7 @@
       if (accessUser || accessPass) {
         if (!accessUser) { $('barber-error').textContent = 'Escribe el usuario del acceso.'; $('barber-username').focus(); return; }
         if ((!existingAccess || accessPass) && accessPass.length < 6) {
-          $('barber-error').textContent = 'La contraseña debe tener al menos 6 caracteres.';
+          setText('barber-error', 'La contraseña debe tener al menos 6 caracteres.');
           $('barber-password').focus();
           return;
         }
@@ -1989,7 +2022,7 @@
         $('barber-password').value = '';
         $('barber-access-remove').hidden = true;
         $('barber-access-remove').dataset.id = '';
-        $('barber-access-note').textContent = 'Este barbero no tiene acceso. Completa usuario y contraseña para crearlo.';
+        setText('barber-access-note', 'Este barbero no tiene acceso. Completa usuario y contraseña para crearlo.');
         renderBarberTable();
         toast('Acceso eliminado.');
       } catch (err) { handleError(err, 'No se pudo eliminar el acceso.'); }
@@ -2036,7 +2069,7 @@
 
     $('service-form').addEventListener('submit', async function (e) {
       e.preventDefault();
-      $('service-error').textContent = '';
+      setText('service-error', '');
       var name = $('service-name').value.trim();
       var price = toInt($('service-price').value);
       var duration = toInt($('service-duration').value);
@@ -2062,24 +2095,24 @@
     $('special-date-cancel').addEventListener('click', resetSpecialDateForm);
     $('special-date-form').addEventListener('submit', async function (e) {
       e.preventDefault();
-      $('special-date-error').textContent = '';
+      setText('special-date-error', '');
       var date = $('special-date-date').value;
       var percent = Number($('special-date-percent').value);
       var label = $('special-date-label').value.trim();
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-        $('special-date-error').textContent = 'Elige una fecha válida.';
+        setText('special-date-error', 'Elige una fecha válida.');
         $('special-date-date').focus();
         return;
       }
       if (!Number.isFinite(percent) || percent <= 0 || percent > 200) {
-        $('special-date-error').textContent = 'El aumento debe ser mayor que 0 y máximo 200%.';
+        setText('special-date-error', 'El aumento debe ser mayor que 0 y máximo 200%.');
         $('special-date-percent').focus();
         return;
       }
       var id = editingSpecialDateId || date;
       var duplicate = specialDates().filter(function (rule) { return rule.date === date && rule.id !== id; })[0];
       if (duplicate) {
-        $('special-date-error').textContent = 'Ya hay un precio especial para esa fecha.';
+        setText('special-date-error', 'Ya hay un precio especial para esa fecha.');
         return;
       }
       var next = specialDates().filter(function (rule) { return rule.id !== id; });
@@ -2090,7 +2123,7 @@
         resetSpecialDateForm();
         toast('Precio especial guardado.');
       } catch (err) {
-        $('special-date-error').textContent = err.message || 'No se pudo guardar el precio especial.';
+        setText('special-date-error', err.message || 'No se pudo guardar el precio especial.');
       } finally { setBusy($('special-date-save'), false); }
     });
     $('special-date-rows').addEventListener('click', async function (e) {
@@ -2115,9 +2148,9 @@
       if (!file) return;
       try {
         setConfigLogo(await resizeLogo(file));
-        $('config-error').textContent = '';
+        setText('config-error', '');
       } catch (err) {
-        $('config-error').textContent = err.message || 'No se pudo cargar el logo.';
+        setText('config-error', err.message || 'No se pudo cargar el logo.');
       }
     });
     $('config-logo-clear').addEventListener('click', function () { setConfigLogo('/logo.png'); });
@@ -2146,7 +2179,7 @@
 
     $('config-form').addEventListener('submit', async function (e) {
       e.preventDefault();
-      $('config-error').textContent = '';
+      setText('config-error', '');
       var name = $('config-name').value.trim();
       if (!name) { $('config-error').textContent = 'Escribe el nombre visible del negocio.'; $('config-name').focus(); return; }
       var schedule = readScheduleForm();
@@ -2154,7 +2187,7 @@
         return !d.closed && (!d.open || !d.close || d.open === d.close);
       })[0];
       if (invalid) {
-        $('config-error').textContent = 'Cada día abierto necesita hora de apertura y cierre distintas.';
+        setText('config-error', 'Cada día abierto necesita hora de apertura y cierre distintas.');
         var row = document.querySelector('#schedule-days .schedule-row[data-day="' + invalid.day + '"]');
         var target = row && row.querySelector('input[data-open]');
         if (target) target.focus();
@@ -2171,7 +2204,7 @@
         }));
         toast('Configuración guardada.');
       } catch (err) {
-        $('config-error').textContent = err.message || 'No se pudo guardar la configuración.';
+        setText('config-error', err.message || 'No se pudo guardar la configuración.');
         handleError(err, 'No se pudo guardar la configuración.');
       } finally { setBusy($('config-save'), false); }
     });

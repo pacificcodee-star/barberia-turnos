@@ -250,6 +250,7 @@
 
             <div class="dash-actions">
               <button type="button" class="btn btn-primary" id="op-next">Llamar siguiente</button>
+              <button type="button" class="btn btn-secondary" id="op-attend" hidden>Atender</button>
               <button type="button" class="btn btn-secondary" id="op-done">Terminar actual</button>
               <button type="button" class="btn btn-danger-ghost btn-small" id="op-reset">Reiniciar fila</button>
             </div>
@@ -432,9 +433,11 @@
               <label class="field-label" for="turns-status">Estado</label>
               <select class="input" id="turns-status">
                 <option value="all">Todos</option>
-                <option value="waiting">En espera</option>
+                <option value="waiting">Pendientes</option>
+                <option value="called">Llamados</option>
                 <option value="current">Atendiendo</option>
                 <option value="done">Atendidos</option>
+                <option value="cancelled">Cancelados</option>
               </select>
               <label class="field-label" for="turns-search">Buscar</label>
               <input class="input" id="turns-search" type="search" placeholder="Cliente o teléfono">
@@ -444,9 +447,11 @@
         </article>
 
         <div class="status-strip">
-          <div class="status-chip"><span>En espera</span><span class="badge-soft gold" id="turns-count-waiting">0</span></div>
+          <div class="status-chip"><span>Pendientes</span><span class="badge-soft gold" id="turns-count-waiting">0</span></div>
+          <div class="status-chip"><span>Llamados</span><span class="badge-soft amber" id="turns-count-called">0</span></div>
           <div class="status-chip"><span>Atendiendo</span><span class="badge-soft blue" id="turns-count-current">0</span></div>
-          <div class="status-chip"><span>Atendidos hoy</span><span class="badge-soft green" id="turns-count-done">0</span></div>
+          <div class="status-chip"><span>Atendidos</span><span class="badge-soft green" id="turns-count-done">0</span></div>
+          <div class="status-chip"><span>Cancelados</span><span class="badge-soft red" id="turns-count-cancelled">0</span></div>
         </div>
 
         <article class="dash-card dash-card-split">

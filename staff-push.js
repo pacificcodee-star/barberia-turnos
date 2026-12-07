@@ -190,6 +190,7 @@
     if (notice.type === 'cancel') return { title: notice.actor === 'equipo' ? 'Turno cancelado por el equipo' : 'Turno cancelado por el cliente', body: '#' + notice.number + ' ' + who + barber, tone: 'red' };
     if (notice.type === 'renew') return { title: 'Turno renovado', body: '#' + notice.number + ' → #' + notice.newNumber + ' ' + who + barber, tone: 'amber' };
     if (notice.type === 'call') return { title: 'Turno llamado', body: '#' + notice.number + ' ' + who + barber, tone: 'blue' };
+    if (notice.type === 'attend') return { title: 'Cliente en atención', body: '#' + notice.number + ' ' + who + (notice.service ? ' · ' + notice.service : '') + barber, tone: 'blue' };
     if (notice.type === 'done') return { title: 'Turno atendido', body: '#' + notice.number + ' ' + who + (notice.price ? ' · ' + moneyLabel(notice.price) : '') + barber, tone: 'green' };
     if (notice.type === 'soon') return { title: 'Turno próximo', body: '#' + notice.number + ' ' + who + ' · faltan ' + notice.minutesLeft + ' min' + barber, tone: 'amber' };
     return { title: 'Aviso', body: who, tone: 'blue' };

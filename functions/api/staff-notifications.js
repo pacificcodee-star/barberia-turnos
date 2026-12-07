@@ -36,7 +36,12 @@ export async function onRequestGet(context) {
   const seen = await readSeenState(env);
   const readAt = seen[scopeFor(session)] || '';
   const unread = notices.filter((notice) => !readAt || String(notice.at) > readAt).length;
-  return json({ notifications: notices.slice(0, 30), unread, readAt });
+  return json({
+    notifications: notices.slice(0, 30),
+    unread,
+    readAt,
+    realtime: !!(env.NOTIFY_WAKE_URL && env.NOTIFY_SECRET)
+  });
 }
 
 export async function onRequestPost(context) {
