@@ -367,19 +367,135 @@
     var sales = scopedSales();
     var today = sales.filter(function (s) { return isSameDay(s.at, now); });
     var month = sales.filter(function (s) { return isSameMonth(s.at, now); });
-    var served = 0;
-    if (isBusiness()) {
-      Object.keys(state.barbers || {}).forEach(function (id) { served += toInt(state.barbers[id].servedCount); });
-    } else {
-      served = toInt((state.barbers[currentUser().barberId] || {}).servedCount);
-    }
+    var ids = isBusiness()
+      ? configBarbers().map(function (b) { return b.id; })
+      : [currentUser().barberId].filter(Boolean);
+    var waiting = 0;
+    ids.forEach(function (id) { waiting += getBarberState(id).waiting.length; });
 
     $('kpi-today').textContent = money(sumSales(today));
     $('kpi-month').textContent = money(sumSales(month));
-    $('kpi-served').textContent = String(served);
-    $('kpi-ticket').textContent = today.length ? money(sumSales(today) / today.length) : '$0';
-    $('kpi-today-note').textContent = today.length + ' turnos terminados';
-    $('kpi-month-note').textContent = month.length + ' turnos terminados';
+    $('kpi-served').textContent = String(today.length);
+    var waitingEl = $('kpi-waiting');
+    if (waitingEl) waitingEl.textContent = String(waiting);
+    $('kpi-today-note').textContent = today.length + (today.length === 1 ? ' venta registrada' : ' ventas registradas');
+    $('kpi-month-note').textContent = 'Ticket promedio ' + (today.length ? money(sumSales(today) / today.length) : '$0');
+  }
+
+  function renderQueueStatus() {
+    var listEl = $('queue-status-list');
+    if (!listEl) return;
+    var barbers = configBarbers();
+    var totalWaiting = 0;
+    var attending = 0;
+    var closed = !isBusinessOpenNow();
+    listEl.innerHTML = '';
+    if (!barbers.length) {
+      listEl.innerHTML = '<div class="dash-empty-state"><p class="dash-empty-title">Sin barberos</p><p>Registra el equipo en el módulo Barberos.</p></div>';
+      $('queue-status-total').textContent = '0';
+      $('queue-status-desc').textContent = 'Sin barberos registrados.';
+      $('queue-status-note').textContent = '';
+      return;
+    }
+    barbers.forEach(function (b) {
+      var bs = getBarberState(b.id);
+      totalWaiting += bs.waiting.length;
+      if (bs.currentNumber > 0) attending++;
+      var row = document.createElement('div');
+      row.className = 'queue-status-row';
+      var main = document.createElement('div');
+      main.className = 'queue-status-main';
+      var name = document.createElement('strong');
+      name.textContent = b.name;
+      var meta = document.createElement('span');
+      meta.className = 'queue-status-meta';
+      meta.textContent = closed
+        ? 'Cerrado en este horario'
+        : (bs.currentNumber > 0 ? 'Atendiendo #' + bs.currentNumber : 'Disponible') + ' · ' + bs.waiting.length + ' en espera';
+      main.appendChild(name);
+      main.appendChild(meta);
+      var badge = document.createElement('span');
+      badge.className = 'dash-status' + (closed ? ' is-off' : (bs.currentNumber > 0 ? ' is-busy' : ''));
+      badge.textContent = closed ? 'Cerrado' : (bs.currentNumber > 0 ? 'Ocupado' : 'Disponible');
+      row.appendChild(main);
+      row.appendChild(badge);
+      listEl.appendChild(row);
+    });
+    $('queue-status-total').textContent = String(totalWaiting);
+    $('queue-status-desc').textContent = closed ? 'Negocio cerrado en este horario.' : attending + ' atendiendo · ' + totalWaiting + ' en espera';
+    $('queue-status-note').textContent = closed ? 'Las filas se reactivan al abrir.' : 'Actualizado en vivo cada 5 segundos.';
+  }
+
+  function renderLastSales() {
+    var body = $('last-sales-rows');
+    if (!body) return;
+    body.innerHTML = '';
+    var sales = scopedSales().slice()
+      .sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); })
+      .slice(0, 5);
+    if (!sales.length) {
+      body.innerHTML = '<tr><td colspan="4" class="dash-empty-row">Aún no hay ventas registradas.</td></tr>';
+      return;
+    }
+    var timeFmt = new Intl.DateTimeFormat('es-CO', { hour: '2-digit', minute: '2-digit' });
+    sales.forEach(function (s) {
+      var tr = document.createElement('tr');
+      var at = new Date(s.at);
+      [
+        Number.isNaN(at.getTime()) ? '—' : timeFmt.format(at),
+        (getBarber(s.barberId) || {}).name || s.barberName || 'Barbero',
+        s.service || 'Sin servicio',
+        money(s.price)
+      ].forEach(function (text, index) {
+        var td = document.createElement('td');
+        td.textContent = text;
+        if (index === 3) td.className = 'dash-money';
+        tr.appendChild(td);
+      });
+      body.appendChild(tr);
+    });
+  }
+
+  function renderTopServices() {
+    var list = $('top-services');
+    if (!list) return;
+    list.innerHTML = '';
+    var now = new Date();
+    var map = {};
+    scopedSales().filter(function (s) { return isSameDay(s.at, now); }).forEach(function (s) {
+      var key = s.service || 'Sin servicio';
+      if (!map[key]) map[key] = { name: key, count: 0, total: 0 };
+      map[key].count++;
+      map[key].total += toInt(s.price);
+    });
+    var ranked = Object.keys(map).map(function (key) { return map[key]; })
+      .sort(function (a, b) { return b.count - a.count || b.total - a.total; })
+      .slice(0, 5);
+    if (!ranked.length) {
+      list.innerHTML = '<li class="dash-empty-state"><p class="dash-empty-title">Sin ventas hoy</p><p>Los servicios vendidos aparecerán aquí.</p></li>';
+      return;
+    }
+    ranked.forEach(function (item, index) {
+      var li = document.createElement('li');
+      li.className = 'dash-rank-item';
+      var pos = document.createElement('span');
+      pos.className = 'dash-rank-pos';
+      pos.textContent = String(index + 1);
+      var name = document.createElement('span');
+      name.className = 'dash-rank-name';
+      name.textContent = item.name;
+      var count = document.createElement('span');
+      count.className = 'dash-rank-count';
+      count.textContent = item.count + '×';
+      var total = document.createElement('span');
+      total.className = 'dash-rank-total';
+      total.textContent = money(item.total);
+      li.appendChild(pos);
+      li.appendChild(name);
+      li.appendChild(count);
+      li.appendChild(total);
+      list.appendChild(li);
+    });
   }
 
   function lastDays(days) {
@@ -820,7 +936,10 @@
     if (name === 'reportes') { renderReports(); return; }
     renderKpis();
     renderChart();
-    if (!isBusiness()) renderOperations();
+    if (isBusiness()) renderQueueStatus();
+    else renderOperations();
+    renderLastSales();
+    renderTopServices();
   }
 
   function renderDynamic() {
@@ -829,7 +948,10 @@
     if (currentModule === 'inicio') {
       renderKpis();
       renderChart();
-      if (!isBusiness()) renderOperations();
+      if (isBusiness()) renderQueueStatus();
+      else renderOperations();
+      renderLastSales();
+      renderTopServices();
     } else if (currentModule === 'reportes') {
       renderReports();
     }
@@ -1391,6 +1513,10 @@
 
   function init() {
     bindEvents();
+    var dateEl = $('dash-date');
+    if (dateEl) {
+      dateEl.textContent = new Intl.DateTimeFormat('es-CO', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }).format(new Date());
+    }
     var saved = readSession();
     if (!saved) { showLogin(''); return; }
     session = saved;

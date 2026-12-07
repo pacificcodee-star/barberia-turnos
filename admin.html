@@ -117,6 +117,7 @@
           <p class="section-kicker" id="dash-kicker">Resumen</p>
           <h1 class="dash-topbar-title" id="dash-title">Dashboard</h1>
           <p class="dash-topbar-sub" id="dash-subtitle">Ganancias y desempeño del negocio.</p>
+          <p class="dash-date" id="dash-date"></p>
         </div>
         <div class="dash-topbar-actions">
           <span class="dash-live"><span class="dot dot-live" aria-hidden="true"></span> En vivo</span>
@@ -130,24 +131,24 @@
       <section class="dash-module" id="module-inicio" data-module-panel="inicio">
         <div class="dash-kpi-grid">
           <article class="dash-card dash-kpi">
-            <p class="dash-kpi-label">Ganancias de hoy</p>
+            <p class="dash-kpi-label">Ventas de hoy</p>
             <p class="dash-kpi-value" id="kpi-today">$0</p>
-            <p class="dash-kpi-note" id="kpi-today-note">0 turnos terminados</p>
+            <p class="dash-kpi-note" id="kpi-today-note">0 ventas registradas</p>
           </article>
           <article class="dash-card dash-kpi">
-            <p class="dash-kpi-label">Ganancias del mes</p>
-            <p class="dash-kpi-value" id="kpi-month">$0</p>
-            <p class="dash-kpi-note" id="kpi-month-note">0 turnos terminados</p>
-          </article>
-          <article class="dash-card dash-kpi">
-            <p class="dash-kpi-label">Turnos atendidos</p>
+            <p class="dash-kpi-label">Servicios realizados</p>
             <p class="dash-kpi-value" id="kpi-served">0</p>
-            <p class="dash-kpi-note">Registrados en las filas</p>
+            <p class="dash-kpi-note">Turnos terminados hoy</p>
           </article>
           <article class="dash-card dash-kpi">
-            <p class="dash-kpi-label">Ticket promedio</p>
-            <p class="dash-kpi-value" id="kpi-ticket">$0</p>
-            <p class="dash-kpi-note">Promedio de hoy</p>
+            <p class="dash-kpi-label">En espera ahora</p>
+            <p class="dash-kpi-value" id="kpi-waiting">0</p>
+            <p class="dash-kpi-note">Clientes en la fila</p>
+          </article>
+          <article class="dash-card dash-kpi">
+            <p class="dash-kpi-label">Ventas del mes</p>
+            <p class="dash-kpi-value" id="kpi-month">$0</p>
+            <p class="dash-kpi-note" id="kpi-month-note">Ticket promedio $0</p>
           </article>
         </div>
 
@@ -155,8 +156,8 @@
           <article class="dash-card dash-chart-card">
             <div class="dash-card-head">
               <div>
-                <h2 class="dash-card-title" id="chart-title">Ganancias de la semana</h2>
-                <p class="dash-card-desc" id="chart-desc">Ingresos por día durante los últimos 7 días.</p>
+                <h2 class="dash-card-title" id="chart-title">Ventas de los últimos 7 días</h2>
+                <p class="dash-card-desc" id="chart-desc">Ingresos registrados por día.</p>
               </div>
               <span class="dash-card-badge" id="chart-total">$0</span>
             </div>
@@ -164,6 +165,18 @@
             <details class="dash-chart-data" id="chart-data">
               <summary>Ver datos de la gráfica</summary>
             </details>
+          </article>
+
+          <article class="dash-card" id="queue-status-card" data-role="business" hidden>
+            <div class="dash-card-head">
+              <div>
+                <h2 class="dash-card-title">Estado de las filas</h2>
+                <p class="dash-card-desc" id="queue-status-desc">Sin barberos registrados.</p>
+              </div>
+              <span class="dash-card-badge" id="queue-status-total">0</span>
+            </div>
+            <div class="dash-info-list" id="queue-status-list"></div>
+            <p class="dash-note" id="queue-status-note"></p>
           </article>
 
           <article class="dash-card" id="operations-card" data-role="barber" hidden>
@@ -207,6 +220,32 @@
               <p class="queue-empty-text">Cuando un cliente saque turno, aparecerá aquí.</p>
             </div>
             <p class="visually-hidden" id="op-announce" role="status" aria-live="polite"></p>
+          </article>
+        </div>
+
+        <div class="dash-grid dash-grid-two">
+          <article class="dash-card">
+            <div class="dash-card-head">
+              <div>
+                <h2 class="dash-card-title">Últimas ventas</h2>
+                <p class="dash-card-desc">Movimientos recientes de la caja.</p>
+              </div>
+            </div>
+            <div class="dash-table-wrap">
+              <table class="dash-table">
+                <thead><tr><th scope="col">Hora</th><th scope="col">Barbero</th><th scope="col">Servicio</th><th scope="col">Total</th></tr></thead>
+                <tbody id="last-sales-rows"></tbody>
+              </table>
+            </div>
+          </article>
+          <article class="dash-card">
+            <div class="dash-card-head">
+              <div>
+                <h2 class="dash-card-title">Servicios más vendidos hoy</h2>
+                <p class="dash-card-desc">Ranking por cantidad de turnos.</p>
+              </div>
+            </div>
+            <ul class="dash-rank" id="top-services"></ul>
           </article>
         </div>
       </section>
