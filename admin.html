@@ -113,13 +113,22 @@
 
     <main class="dash-main" id="contenido-panel" tabindex="-1">
       <header class="dash-topbar">
-        <div>
-          <p class="section-kicker" id="dash-kicker">Resumen</p>
-          <h1 class="dash-topbar-title" id="dash-title">Dashboard</h1>
-          <p class="dash-topbar-sub" id="dash-subtitle">Ganancias y desempeño del negocio.</p>
-          <p class="dash-date" id="dash-date"></p>
+        <div class="dash-topbar-heading">
+          <span class="dash-module-icon" id="dash-module-icon" aria-hidden="true" hidden>
+            <svg viewBox="0 0 20 20" width="20" height="20" fill="none"><circle cx="10" cy="7" r="3" stroke="currentColor" stroke-width="1.5"/><path d="M4 17c0-3 2.7-5 6-5s6 2 6 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          </span>
+          <div>
+            <p class="section-kicker" id="dash-kicker">Resumen</p>
+            <h1 class="dash-topbar-title" id="dash-title">Dashboard</h1>
+            <p class="dash-topbar-sub" id="dash-subtitle">Ganancias y desempeño del negocio.</p>
+            <p class="dash-date" id="dash-date"></p>
+          </div>
         </div>
         <div class="dash-topbar-actions">
+          <button type="button" class="btn btn-gold btn-small" id="barber-new-btn" hidden>
+            <svg viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <span>Nuevo barbero</span>
+          </button>
           <span class="dash-live"><span class="dot dot-live" aria-hidden="true"></span> En vivo</span>
           <button type="button" class="btn btn-ghost btn-small" id="refresh-btn">Actualizar</button>
         </div>
@@ -251,53 +260,55 @@
       </section>
 
       <section class="dash-module" id="module-barberos" data-module-panel="barberos" data-role="business" hidden>
-        <div class="dash-grid dash-grid-team">
-          <article class="dash-card">
-            <div class="dash-card-head dash-card-head-wrap">
-              <div>
-                <h2 class="dash-card-title">Equipo</h2>
-                <p class="dash-card-desc" id="barbers-count">0 barberos</p>
+        <article class="dash-card">
+          <div class="barber-toolbar">
+            <form class="barber-search" id="barber-search-form" role="search">
+              <div class="field">
+                <label class="field-label" for="barber-search">Buscar</label>
+                <input class="input" id="barber-search" type="search" placeholder="Nombre o especialidad" autocomplete="off">
               </div>
-              <div class="dash-search">
-                <label class="visually-hidden" for="barber-search">Buscar barbero</label>
-                <input class="input" id="barber-search" type="search" placeholder="Buscar barbero...">
+              <button type="submit" class="btn btn-search">
+                <svg viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true"><circle cx="9" cy="9" r="5.5" stroke="currentColor" stroke-width="1.7"/><path d="m13.5 13.5 3 3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+                <span>Buscar</span>
+              </button>
+            </form>
+            <p class="dash-card-desc" id="barbers-count">0 barberos</p>
+          </div>
+        </article>
+
+        <article class="dash-card" id="barber-form-card" hidden>
+          <div class="dash-card-head">
+            <div>
+              <h2 class="dash-card-title" id="barber-form-title">Nuevo barbero</h2>
+              <p class="dash-card-desc" id="barber-form-desc">Sus datos aparecerán en la página principal.</p>
+            </div>
+            <button type="button" class="btn btn-ghost btn-small" id="barber-form-close">Cerrar</button>
+          </div>
+          <form id="barber-form" class="dash-form" novalidate>
+            <input type="hidden" id="barber-id" value="">
+            <input type="hidden" id="barber-photo" value="">
+
+            <div class="dash-photo-field">
+              <label class="dash-photo-drop" id="barber-photo-drop" for="barber-file">
+                <input class="visually-hidden" type="file" id="barber-file" accept="image/*" aria-describedby="barber-photo-help">
+                <img class="dash-photo-preview" id="barber-photo-preview" alt="" width="96" height="96" hidden>
+                <span class="dash-photo-placeholder" id="barber-photo-placeholder" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="5" width="18" height="14" rx="2"></rect>
+                    <circle cx="9" cy="10" r="1.6"></circle>
+                    <path d="M4 17l4.5-4.5 3.5 3.5 2.5-2.5L20 18"></path>
+                  </svg>
+                  <span>Agregar foto</span>
+                </span>
+              </label>
+              <div class="dash-photo-controls">
+                <label class="btn btn-secondary btn-small" for="barber-file">Elegir imagen</label>
+                <button type="button" class="btn btn-ghost btn-small" id="barber-photo-clear" hidden>Quitar</button>
+                <p class="dash-photo-help" id="barber-photo-help">JPG, PNG o WebP. La imagen se ajusta automáticamente.</p>
               </div>
             </div>
-            <div class="team-stats" id="barber-stats"></div>
-            <div class="dash-team-list" id="barber-rows" aria-live="polite"></div>
-          </article>
 
-          <article class="dash-card">
-            <div class="dash-card-head">
-              <div>
-                <h2 class="dash-card-title" id="barber-form-title">Nuevo barbero</h2>
-                <p class="dash-card-desc" id="barber-form-desc">Sus datos aparecerán en la página principal.</p>
-              </div>
-            </div>
-            <form id="barber-form" class="dash-form" novalidate>
-              <input type="hidden" id="barber-id" value="">
-              <input type="hidden" id="barber-photo" value="">
-
-              <div class="dash-photo-field">
-                <label class="dash-photo-drop" id="barber-photo-drop" for="barber-file">
-                  <input class="visually-hidden" type="file" id="barber-file" accept="image/*" aria-describedby="barber-photo-help">
-                  <img class="dash-photo-preview" id="barber-photo-preview" alt="" width="96" height="96" hidden>
-                  <span class="dash-photo-placeholder" id="barber-photo-placeholder" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-                      <rect x="3" y="5" width="18" height="14" rx="2"></rect>
-                      <circle cx="9" cy="10" r="1.6"></circle>
-                      <path d="M4 17l4.5-4.5 3.5 3.5 2.5-2.5L20 18"></path>
-                    </svg>
-                    <span>Agregar foto</span>
-                  </span>
-                </label>
-                <div class="dash-photo-controls">
-                  <label class="btn btn-secondary btn-small" for="barber-file">Elegir imagen</label>
-                  <button type="button" class="btn btn-ghost btn-small" id="barber-photo-clear" hidden>Quitar</button>
-                  <p class="dash-photo-help" id="barber-photo-help">JPG, PNG o WebP. La imagen se ajusta automáticamente.</p>
-                </div>
-              </div>
-
+            <div class="dash-form-grid">
               <div class="field">
                 <label class="field-label" for="barber-name">Nombre</label>
                 <input class="input" id="barber-name" maxlength="40" placeholder="Ej. Carlos" required>
@@ -306,31 +317,58 @@
                 <label class="field-label" for="barber-role">Especialidad <span class="field-optional">Opcional</span></label>
                 <input class="input" id="barber-role" maxlength="60" placeholder="Ej. Cortes clásicos y fade">
               </div>
-              <label class="dash-check"><input type="checkbox" id="barber-active" checked> <span>Disponible para recibir turnos</span></label>
-
-              <fieldset class="dash-fieldset">
-                <legend class="field-label">Acceso al panel <span class="field-optional">Opcional</span></legend>
-                <p class="dash-note" id="barber-access-note">Crea el usuario con el que este barbero entrará a su fila.</p>
-                <div class="dash-form-grid">
-                  <div class="field">
-                    <label class="field-label" for="barber-username">Usuario</label>
-                    <input class="input" id="barber-username" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Ej. carlos">
-                  </div>
-                  <div class="field">
-                    <label class="field-label" for="barber-password">Contraseña</label>
-                    <input class="input" id="barber-password" type="password" minlength="6" autocomplete="new-password" placeholder="Mínimo 6 caracteres">
-                  </div>
-                </div>
-              </fieldset>
-
-              <div class="dash-actions">
-                <button type="submit" class="btn btn-primary" id="barber-save"><span class="btn-label">Guardar barbero</span></button>
-                <button type="button" class="btn btn-ghost btn-small" id="barber-cancel" hidden>Cancelar edición</button>
+              <div class="field">
+                <label class="field-label" for="barber-commission">Comisión por servicio (%)</label>
+                <input class="input" id="barber-commission" type="number" min="0" max="100" step="5" value="40" inputmode="numeric">
               </div>
-              <p class="field-error" id="barber-error" role="alert" aria-live="polite"></p>
-            </form>
-          </article>
-        </div>
+            </div>
+            <label class="dash-check"><input type="checkbox" id="barber-active" checked> <span>Disponible para recibir turnos</span></label>
+
+            <fieldset class="dash-fieldset">
+              <legend class="field-label">Acceso al panel <span class="field-optional">Opcional</span></legend>
+              <p class="dash-note" id="barber-access-note">Crea el usuario con el que este barbero entrará a su fila.</p>
+              <div class="dash-form-grid">
+                <div class="field">
+                  <label class="field-label" for="barber-username">Usuario</label>
+                  <input class="input" id="barber-username" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Ej. carlos">
+                </div>
+                <div class="field">
+                  <label class="field-label" for="barber-password">Contraseña</label>
+                  <input class="input" id="barber-password" type="password" minlength="6" autocomplete="new-password" placeholder="Mínimo 6 caracteres">
+                </div>
+              </div>
+              <div>
+                <button type="button" class="btn btn-danger-ghost btn-small" id="barber-access-remove" hidden>Quitar acceso</button>
+              </div>
+            </fieldset>
+
+            <div class="dash-actions">
+              <button type="submit" class="btn btn-primary" id="barber-save"><span class="btn-label">Guardar barbero</span></button>
+              <button type="button" class="btn btn-ghost btn-small" id="barber-cancel" hidden>Cancelar edición</button>
+            </div>
+            <p class="field-error" id="barber-error" role="alert" aria-live="polite"></p>
+          </form>
+        </article>
+
+        <article class="dash-card dash-table-card">
+          <div class="dash-table-wrap">
+            <table class="dash-table barber-table">
+              <caption class="visually-hidden">Barberos registrados</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Barbero</th>
+                  <th scope="col">Modalidad</th>
+                  <th scope="col">Comisión por servicio</th>
+                  <th scope="col">Servicios realizados</th>
+                  <th scope="col">Pendiente</th>
+                  <th scope="col">Estado</th>
+                  <th scope="col"><span class="visually-hidden">Acciones</span></th>
+                </tr>
+              </thead>
+              <tbody id="barber-rows" aria-live="polite"></tbody>
+            </table>
+          </div>
+        </article>
       </section>
 
       <section class="dash-module" id="module-servicios" data-module-panel="servicios" data-role="business" hidden>
@@ -474,6 +512,7 @@
             <div><span>Total</span><strong id="report-total">$0</strong></div>
             <div><span>Turnos</span><strong id="report-count">0</strong></div>
             <div><span>Promedio</span><strong id="report-average">$0</strong></div>
+            <div><span>Comisión estimada</span><strong id="report-commission">$0</strong></div>
           </div>
           <div class="dash-table-wrap">
             <table class="dash-table">

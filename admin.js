@@ -657,104 +657,126 @@
   var ICON_EDIT = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>';
   var ICON_TRASH = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="M19 6l-1 14H6L5 6"></path><path d="M10 11v6M14 11v6"></path></svg>';
   var ICON_KEY = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="4"></circle><path d="m11 11 9 9"></path><path d="m17 17 2-2"></path><path d="m14 14 2-2"></path></svg>';
+  var ICON_USER = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"></circle><path d="M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6"></path></svg>';
+
+  function commissionOf(b) {
+    return b && b.commission != null ? Math.min(toInt(b.commission), 100) : 40;
+  }
+
+  function textCell(text, className) {
+    var td = document.createElement('td');
+    td.textContent = text;
+    if (className) td.className = className;
+    return td;
+  }
 
   function renderBarberTable() {
-    var wrap = $('barber-rows');
-    if (!wrap) return;
-    wrap.innerHTML = '';
+    var body = $('barber-rows');
+    if (!body) return;
+    body.innerHTML = '';
     var all = configBarbers();
     var query = barberQuery.trim().toLowerCase();
     var list = query
       ? all.filter(function (b) {
+        var access = userForBarber(b.id);
         return String(b.name || '').toLowerCase().indexOf(query) >= 0 ||
-          String(b.role || '').toLowerCase().indexOf(query) >= 0;
+          String(b.role || '').toLowerCase().indexOf(query) >= 0 ||
+          (access && String(access.username || '').toLowerCase().indexOf(query) >= 0);
       })
       : all;
-    $('barbers-count').textContent = all.length + (all.length === 1 ? ' barbero' : ' barberos');
-    var activeCount = all.filter(function (b) { return b.active !== false; }).length;
-    var accessCount = all.filter(function (b) { return !!userForBarber(b.id); }).length;
-    var stats = $('barber-stats');
-    if (stats) {
-      stats.innerHTML = '';
-      [
-        { value: activeCount, label: 'activos' },
-        { value: all.length - activeCount, label: 'inactivos' },
-        { value: accessCount, label: 'con acceso' }
-      ].forEach(function (item) {
-        var chip = document.createElement('span');
-        chip.className = 'team-stat';
-        var value = document.createElement('strong');
-        value.textContent = String(item.value);
-        chip.appendChild(value);
-        chip.appendChild(document.createTextNode(' ' + item.label));
-        stats.appendChild(chip);
-      });
-    }
+    var countEl = $('barbers-count');
+    if (countEl) countEl.textContent = all.length + (all.length === 1 ? ' barbero' : ' barberos');
     if (!all.length) {
-      wrap.innerHTML = '<div class="dash-empty-state"><p class="dash-empty-title">Aún no hay barberos</p><p>Agrega el primero con el formulario.</p></div>';
+      body.innerHTML = '<tr><td colspan="7" class="dash-empty-row">Aún no hay barberos registrados. Usa “Nuevo barbero” para agregar el primero.</td></tr>';
       return;
     }
     if (!list.length) {
-      wrap.innerHTML = '<div class="dash-empty-state"><p class="dash-empty-title">Sin resultados</p><p>Ningún barbero coincide con “' + escapeHtml(barberQuery.trim()) + '”.</p></div>';
+      body.innerHTML = '<tr><td colspan="7" class="dash-empty-row">Ningún barbero coincide con “' + escapeHtml(barberQuery.trim()) + '”.</td></tr>';
       return;
     }
     list.forEach(function (b) {
-      var card = document.createElement('article');
-      card.className = 'team-card' + (b.active === false ? ' is-off' : '');
       var access = userForBarber(b.id);
+      var sales = (state.sales || []).filter(function (s) { return s && s.barberId === b.id; });
+      var totalSales = sumSales(sales);
+      var bs = getBarberState(b.id);
+      var pending = 0;
+      bs.waiting.forEach(function (item) {
+        var matched = (config.services || []).filter(function (s) { return s.name === item.service; })[0];
+        pending += matched ? toInt(matched.price) : 0;
+      });
 
-      var photo = document.createElement('div');
-      photo.className = 'team-photo';
-      photo.setAttribute('aria-hidden', 'true');
+      var tr = document.createElement('tr');
+      tr.dataset.barber = b.id;
+
+      var person = document.createElement('td');
+      var cell = document.createElement('div');
+      cell.className = 'barber-cell';
+      var avatar = document.createElement('span');
+      avatar.className = 'barber-avatar';
+      avatar.setAttribute('aria-hidden', 'true');
       if (b.photo) {
         var img = document.createElement('img');
         img.src = b.photo;
         img.alt = '';
-        img.width = 52;
-        img.height = 52;
+        img.width = 40;
+        img.height = 40;
         img.loading = 'lazy';
         img.addEventListener('error', function () {
           img.remove();
-          photo.textContent = initialOf(b.name);
+          avatar.textContent = initialOf(b.name);
         });
-        photo.appendChild(img);
+        avatar.appendChild(img);
       } else {
-        photo.textContent = initialOf(b.name);
+        avatar.textContent = initialOf(b.name);
       }
-
-      var info = document.createElement('div');
-      info.className = 'team-info';
-      var top = document.createElement('div');
-      top.className = 'team-info-top';
+      var info = document.createElement('span');
+      info.className = 'barber-cell-text';
       var strong = document.createElement('strong');
       strong.textContent = b.name;
+      var role = document.createElement('span');
+      role.className = 'barber-cell-role';
+      role.textContent = b.role || 'Sin especialidad';
+      var acc = document.createElement('span');
+      acc.className = 'barber-cell-access';
+      acc.textContent = access ? 'Acceso: ' + access.username : 'Sin acceso al panel';
+      info.appendChild(strong);
+      info.appendChild(role);
+      info.appendChild(acc);
+      cell.appendChild(avatar);
+      cell.appendChild(info);
+      person.appendChild(cell);
+
+      tr.appendChild(person);
+      tr.appendChild(textCell('Por orden de llegada', 'barber-mode'));
+
+      var commission = document.createElement('td');
+      commission.className = 'barber-commission';
+      commission.textContent = commissionOf(b) + '%';
+      tr.appendChild(commission);
+
+      var services = document.createElement('td');
+      services.innerHTML = '<strong class="barber-money">' + escapeHtml(money(totalSales)) + '</strong><small>' + sales.length + (sales.length === 1 ? ' servicio' : ' servicios') + '</small>';
+      tr.appendChild(services);
+
+      var pendingCell = document.createElement('td');
+      pendingCell.innerHTML = '<strong class="barber-money is-pending">' + escapeHtml(money(pending)) + '</strong><small>' + bs.waiting.length + ' en espera</small>';
+      tr.appendChild(pendingCell);
+
+      var statusCell = document.createElement('td');
       var badge = document.createElement('span');
       badge.className = 'dash-status' + (b.active === false ? ' is-off' : '');
       badge.textContent = b.active === false ? 'Inactivo' : 'Activo';
-      top.appendChild(strong);
-      top.appendChild(badge);
-      var role = document.createElement('span');
-      role.className = 'team-role';
-      role.textContent = b.role || 'Sin especialidad';
-      info.appendChild(top);
-      info.appendChild(role);
-      if (access) {
-        var accessLine = document.createElement('span');
-        accessLine.className = 'team-access';
-        accessLine.textContent = 'Acceso: ' + access.username;
-        info.appendChild(accessLine);
-      }
+      statusCell.appendChild(badge);
+      tr.appendChild(statusCell);
 
-      var actions = document.createElement('div');
-      actions.className = 'team-actions';
+      var actions = document.createElement('td');
+      actions.className = 'dash-row-actions barber-row-actions';
+      actions.appendChild(iconButton('manage-access', b.id, 'Gestionar acceso de ' + b.name, ICON_USER, 'is-gold'));
       actions.appendChild(iconButton('edit-barber', b.id, 'Editar a ' + b.name, ICON_EDIT));
-      if (access) actions.appendChild(iconButton('delete-access', access.id, 'Quitar acceso de ' + b.name, ICON_KEY));
       actions.appendChild(iconButton('delete-barber', b.id, 'Eliminar a ' + b.name, ICON_TRASH, 'is-danger'));
+      tr.appendChild(actions);
 
-      card.appendChild(photo);
-      card.appendChild(info);
-      card.appendChild(actions);
-      wrap.appendChild(card);
+      body.appendChild(tr);
     });
   }
 
@@ -901,6 +923,11 @@
     $('report-total').textContent = money(sumSales(filtered));
     $('report-count').textContent = String(filtered.length);
     $('report-average').textContent = filtered.length ? money(sumSales(filtered) / filtered.length) : '$0';
+    var commission = filtered.reduce(function (total, s) {
+      var owner = getBarber(s.barberId);
+      return total + toInt(s.price) * (owner ? commissionOf(owner) : 0) / 100;
+    }, 0);
+    if ($('report-commission')) $('report-commission').textContent = money(commission);
     $('report-desc').textContent = isBusiness()
       ? 'Detalle de los turnos terminados en el periodo seleccionado.'
       : 'Detalle de tus turnos terminados en el periodo seleccionado.';
@@ -1007,6 +1034,10 @@
     $('dash-title').textContent = info[0];
     $('dash-kicker').textContent = info[1];
     $('dash-subtitle').textContent = info[2];
+    var newBarber = $('barber-new-btn');
+    if (newBarber) newBarber.hidden = name !== 'barberos' || !isBusiness();
+    var moduleIcon = $('dash-module-icon');
+    if (moduleIcon) moduleIcon.hidden = name !== 'barberos';
     renderModule(name);
   }
 
@@ -1181,13 +1212,31 @@
     }
   }
 
+  function openBarberForm(id, focusAccess) {
+    $('barber-form-card').hidden = false;
+    if (id) editBarber(id);
+    else resetBarberForm();
+    $('barber-form-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    window.setTimeout(function () {
+      var target = focusAccess ? $('barber-username') : $('barber-name');
+      if (target) target.focus({ preventScroll: true });
+    }, 260);
+  }
+
+  function closeBarberForm() {
+    resetBarberForm();
+    $('barber-form-card').hidden = true;
+  }
+
   function editBarber(id) {
     var b = configBarbers().filter(function (item) { return item.id === id; })[0];
     if (!b) return;
+    $('barber-form-card').hidden = false;
     editingBarberId = id;
     $('barber-id').value = id;
     $('barber-name').value = b.name || '';
     $('barber-role').value = b.role || '';
+    $('barber-commission').value = commissionOf(b);
     setBarberPhoto(b.photo || '');
     $('barber-active').checked = b.active !== false;
     var access = userForBarber(id);
@@ -1197,11 +1246,12 @@
     $('barber-access-note').textContent = access
       ? 'Este barbero ya tiene acceso. Puedes cambiar el usuario o la contraseña.'
       : 'Crea el usuario con el que este barbero entrará a su fila.';
+    $('barber-access-remove').hidden = !access;
+    $('barber-access-remove').dataset.id = access ? access.id : '';
     $('barber-cancel').hidden = false;
     $('barber-form-title').textContent = 'Editar barbero';
-    $('barber-form-desc').textContent = 'Actualiza sus datos y su foto.';
+    $('barber-form-desc').textContent = 'Actualiza sus datos, su foto y su acceso.';
     $('barber-save').querySelector('.btn-label').textContent = 'Guardar cambios';
-    $('barber-name').focus();
   }
 
   function resetBarberForm() {
@@ -1210,10 +1260,13 @@
     $('barber-id').value = '';
     setBarberPhoto('');
     $('barber-active').checked = true;
+    $('barber-commission').value = '40';
     $('barber-username').value = '';
     $('barber-password').value = '';
     $('barber-password').placeholder = 'Mínimo 6 caracteres';
     $('barber-access-note').textContent = 'Crea el usuario con el que este barbero entrará a su fila.';
+    $('barber-access-remove').hidden = true;
+    $('barber-access-remove').dataset.id = '';
     $('barber-cancel').hidden = true;
     $('barber-form-title').textContent = 'Nuevo barbero';
     $('barber-form-desc').textContent = 'Sus datos aparecerán en la página principal.';
@@ -1315,6 +1368,12 @@
           return;
         }
       }
+      var commissionRaw = Number($('barber-commission').value);
+      if (!Number.isFinite(commissionRaw) || commissionRaw < 0 || commissionRaw > 100) {
+        $('barber-error').textContent = 'La comisión debe estar entre 0 y 100.';
+        $('barber-commission').focus();
+        return;
+      }
       var next = configBarbers().slice();
       var existing = next.filter(function (b) { return b.id === id; })[0];
       var barber = {
@@ -1322,6 +1381,7 @@
         name: name,
         role: $('barber-role').value.trim(),
         photo: $('barber-photo').value.trim(),
+        commission: Math.round(commissionRaw),
         active: $('barber-active').checked
       };
       if (existing) next[next.indexOf(existing)] = barber;
@@ -1345,16 +1405,39 @@
           }
           renderBarberTable();
         }
-        resetBarberForm();
+        closeBarberForm();
         toast(existing ? 'Barbero actualizado.' : 'Barbero registrado.');
       } catch (err) { handleError(err, 'No se pudo guardar el barbero.'); }
       finally { setBusy($('barber-save'), false); }
     });
 
-    $('barber-cancel').addEventListener('click', resetBarberForm);
+    $('barber-new-btn').addEventListener('click', function () { openBarberForm(''); });
+    $('barber-form-close').addEventListener('click', closeBarberForm);
+    $('barber-cancel').addEventListener('click', closeBarberForm);
     $('barber-search').addEventListener('input', function () {
       barberQuery = this.value || '';
       renderBarberTable();
+    });
+    $('barber-search-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      barberQuery = $('barber-search').value || '';
+      renderBarberTable();
+    });
+    $('barber-access-remove').addEventListener('click', async function () {
+      var id = this.dataset.id;
+      var access = users.filter(function (u) { return u.id === id; })[0];
+      if (!access || !window.confirm('¿Quitar el acceso al panel de ' + access.username + '?')) return;
+      try {
+        await request(USERS_URL + '?id=' + encodeURIComponent(id), { method: 'DELETE', headers: authHeaders() });
+        users = users.filter(function (u) { return u.id !== id; });
+        $('barber-username').value = '';
+        $('barber-password').value = '';
+        $('barber-access-remove').hidden = true;
+        $('barber-access-remove').dataset.id = '';
+        $('barber-access-note').textContent = 'Este barbero no tiene acceso. Completa usuario y contraseña para crearlo.';
+        renderBarberTable();
+        toast('Acceso eliminado.');
+      } catch (err) { handleError(err, 'No se pudo eliminar el acceso.'); }
     });
 
     $('barber-file').addEventListener('change', function () {
@@ -1378,27 +1461,23 @@
       var btn = e.target.closest ? e.target.closest('button[data-action]') : null;
       if (!btn) return;
       var id = btn.dataset.id;
-      if (btn.dataset.action === 'edit-barber') { editBarber(id); return; }
-      if (btn.dataset.action === 'delete-access') {
-        var access = users.filter(function (u) { return u.id === id; })[0];
-        if (!access || !window.confirm('¿Quitar el acceso al panel de ' + access.username + '?')) return;
-        try {
-          await request(USERS_URL + '?id=' + encodeURIComponent(id), { method: 'DELETE', headers: authHeaders() });
-          users = users.filter(function (u) { return u.id !== id; });
-          renderBarberTable();
-          toast('Acceso eliminado.');
-        } catch (err) { handleError(err, 'No se pudo eliminar el acceso.'); }
-        return;
-      }
+      if (btn.dataset.action === 'manage-access') { openBarberForm(id, true); return; }
+      if (btn.dataset.action === 'edit-barber') { openBarberForm(id); return; }
       if (btn.dataset.action === 'delete-barber') {
         var b = configBarbers().filter(function (item) { return item.id === id; })[0];
         if (!b || !window.confirm('¿Eliminar a ' + b.name + ' del catálogo?')) return;
+        var access = userForBarber(id);
         var next = configBarbers().filter(function (item) { return item.id !== id; });
         try {
           await saveConfig(configPayload({ barbers: next }));
+          if (access) {
+            await request(USERS_URL + '?id=' + encodeURIComponent(access.id), { method: 'DELETE', headers: authHeaders() });
+            users = users.filter(function (u) { return u.id !== access.id; });
+          }
           ensureSelection();
+          closeBarberForm();
           renderAll();
-          toast('Barbero eliminado.');
+          toast(access ? 'Barbero y acceso eliminados.' : 'Barbero eliminado.');
         } catch (err) { handleError(err, 'No se pudo eliminar el barbero.'); }
       }
     });
