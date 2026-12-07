@@ -7,6 +7,7 @@
 
 import { verifySession } from '../auth-token.js';
 import { readConfig } from '../config-store.js';
+import { addStaffNotice } from '../staff-notices.js';
 
 const STATE_KEY = 'queue_state_v2';
 const SERVICE_MINUTES = {
@@ -307,7 +308,8 @@ export async function onRequestPost(context) {
       joinedAt: new Date().toISOString()
     });
     await writeState(env, state);
-    if (!staff) await recordStaffEvent(env, { type: 'join', barberId, number: nextNumber, code, name: String(name + ' ' + lastName).trim(), service });
+    await addStaffNotice(env, { type: 'join', actor: staff ? 'equipo' : 'cliente', barberId, number: nextNumber, code, client: String(name + ' ' + lastName).trim(), service });
+    await recordStaffEvent(env, { type: 'join', barberId, number: nextNumber, code, name: String(name + ' ' + lastName).trim(), service, notifyStaff: !staff, notifyClient: false });
     return json(state, 200);
   }
 
@@ -323,7 +325,9 @@ export async function onRequestPost(context) {
 
     if (action === 'cancel') {
       await writeState(env, state);
-      if (!staff) await recordStaffEvent(env, { type: 'cancel', barberId, number: found.item.number, code: oldCode, name: String((found.item.name || '') + ' ' + (found.item.lastName || '')).trim(), service: found.item.service || '' });
+      const client = String((found.item.name || '') + ' ' + (found.item.lastName || '')).trim();
+      await addStaffNotice(env, { type: 'cancel', actor: staff ? 'equipo' : 'cliente', barberId, number: found.item.number, code: oldCode, client, service: found.item.service || '' });
+      await recordStaffEvent(env, { type: 'cancel', barberId, number: found.item.number, code: oldCode, name: client, service: found.item.service || '', notifyStaff: !staff, notifyClient: !!staff });
       return json(state, 200);
     }
 
@@ -355,7 +359,9 @@ export async function onRequestPost(context) {
         await env.TURNOS_KV.delete(oldSubKey);
       } catch { /* ignorar suscripción inválida */ }
     }
-    if (!staff) await recordStaffEvent(env, { type: 'renew', barberId, number: found.item.number, newNumber: nextNumber, code: newCode, name: String((found.item.name || '') + ' ' + (found.item.lastName || '')).trim(), service: found.item.service || '' });
+    const renewClient = String((found.item.name || '') + ' ' + (found.item.lastName || '')).trim();
+    await addStaffNotice(env, { type: 'renew', actor: staff ? 'equipo' : 'cliente', barberId, number: found.item.number, newNumber: nextNumber, code: newCode, client: renewClient, service: found.item.service || '' });
+    await recordStaffEvent(env, { type: 'renew', barberId, number: found.item.number, newNumber: nextNumber, code: newCode, name: renewClient, service: found.item.service || '', notifyStaff: !staff, notifyClient: false });
     return json({ state: state, number: nextNumber, code: newCode }, 200);
   }
 
@@ -381,8 +387,10 @@ export async function onRequestPost(context) {
       barber.currentStartedAt = '';
       barber.currentCode = '';
     }
+    let called = null;
     if (barber.waiting.length > 0) {
       const next = barber.waiting.shift();
+      called = next;
       barber.currentNumber = next.number;
       barber.currentName = next.name;
       barber.currentLastName = next.lastName || '';
@@ -393,12 +401,18 @@ export async function onRequestPost(context) {
       barber.currentCode = next.code || '';
     }
     await writeState(env, state);
+    if (called) {
+      const calledClient = String((called.name || '') + ' ' + (called.lastName || '')).trim();
+      await addStaffNotice(env, { type: 'call', actor: 'equipo', barberId, number: barber.currentNumber, code: barber.currentCode, client: calledClient, service: called.service || '' });
+      await recordStaffEvent(env, { type: 'call', barberId, number: barber.currentNumber, code: barber.currentCode, name: calledClient, service: called.service || '', notifyStaff: false, notifyClient: true });
+    }
     return json(state, 200);
   }
 
   if (action === 'done') {
     if (!barberId) return json({ error: 'Falta el barbero.' }, 400);
     const barber = ensureBarber(state, barberId);
+    let doneNotice = null;
     if (barber.currentNumber > 0) {
       const config = await readConfig(env);
       const priced = config.services.find((item) => item.name === barber.currentService);
@@ -419,6 +433,13 @@ export async function onRequestPost(context) {
         at: new Date().toISOString()
       });
       state.sales = state.sales.slice(0, 5000);
+      doneNotice = {
+        number: barber.currentNumber,
+        code: barber.currentCode,
+        client: String(barber.currentName + ' ' + barber.currentLastName).replace(/\s+/g, ' ').trim(),
+        service: barber.currentService,
+        price: finalPrice
+      };
       barber.servedCount += 1;
       barber.currentNumber = 0;
       barber.currentName = '';
@@ -430,6 +451,7 @@ export async function onRequestPost(context) {
       barber.currentCode = '';
     }
     await writeState(env, state);
+    if (doneNotice) await addStaffNotice(env, Object.assign({ type: 'done', actor: 'equipo', barberId }, doneNotice));
     return json(state, 200);
   }
 

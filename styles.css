@@ -1314,8 +1314,8 @@ body.has-modal { overflow: hidden; }
 .dash-module-icon[data-tone="blue"] { background: var(--color-info-soft); color: var(--color-info); }
 .dash-module-icon[data-tone="slate"] { background: var(--color-surface-2); color: var(--color-fg-muted); }
 .dash-bell { position: relative; }
-.dash-bell-dot { position: absolute; top: 8px; right: 8px; inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--color-danger); box-shadow: 0 0 0 2px var(--color-surface); }
-.dash-bell-dot[hidden] { display: none; }
+.dash-bell-badge { position: absolute; top: -4px; right: -4px; display: grid; place-items: center; min-inline-size: 18px; block-size: 18px; padding: 0 5px; border: 2px solid var(--color-surface); border-radius: var(--radius-full); background: var(--color-danger); color: var(--color-danger-fg); font-size: .62rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.dash-bell-badge[hidden] { display: none; }
 .staff-notify-body { display: flex; flex-direction: column; gap: calc(var(--spacing) * 3); }
 .staff-notify-status { padding: 12px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-2); color: var(--color-fg-muted); font-size: var(--text-sm); line-height: 1.5; }
 .staff-push-prompt { position: fixed; z-index: var(--z-toast, 40); right: calc(var(--spacing) * 5); bottom: calc(var(--spacing) * 5); display: flex; align-items: center; gap: calc(var(--spacing) * 3); flex-wrap: wrap; inline-size: min(560px, calc(100vw - 32px)); padding: 14px 16px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-lg); }
@@ -1530,6 +1530,9 @@ body.has-modal { overflow: hidden; }
 .nt-item + .nt-item { border-top: 1px solid var(--color-border); }
 .nt-ico { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; }
 .nt-ico-blue { background: var(--color-info-soft); color: var(--color-info); }
+.nt-ico-green { background: var(--color-success-soft); color: var(--color-success); }
+.nt-ico-red { background: var(--color-danger-soft); color: var(--color-danger); }
+.nt-ico-amber { background: var(--color-amber-soft); color: var(--color-amber); }
 .nt-ico-muted { background: var(--color-surface-2); color: var(--color-fg-muted); }
 .nt-text { min-width: 0; flex: 1; display: grid; gap: 2px; }
 .nt-text strong { font-size: .86rem; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }

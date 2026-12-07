@@ -159,7 +159,8 @@
     showLocal(title, body, url || '/acceso', tag || 'turniqo-staff');
   }
 
-  var turns = [];
+  var notices = [];
+  var unread = 0;
 
   function timeLabel(value) {
     var date = new Date(value || '');
@@ -167,42 +168,80 @@
     return new Intl.DateTimeFormat('es-CO', { hour: '2-digit', minute: '2-digit' }).format(date);
   }
 
-  function renderTurns() {
+  function dayLabel(value) {
+    var date = new Date(value || '');
+    if (Number.isNaN(date.getTime())) return '';
+    var today = new Date();
+    if (date.toDateString() === today.toDateString()) return 'Hoy';
+    var yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    if (date.toDateString() === yesterday.toDateString()) return 'Ayer';
+    return new Intl.DateTimeFormat('es-CO', { day: '2-digit', month: 'short' }).format(date);
+  }
+
+  function moneyLabel(value) {
+    return '$' + Math.round(Number(value) || 0).toLocaleString('es-CO');
+  }
+
+  function noticeCopy(notice) {
+    var who = notice.client || 'Cliente';
+    var barber = notice.barberName ? ' · ' + notice.barberName : '';
+    if (notice.type === 'join') return { title: 'Nuevo turno', body: '#' + notice.number + ' ' + who + ' · ' + (notice.service || 'Servicio') + barber, tone: 'blue' };
+    if (notice.type === 'cancel') return { title: notice.actor === 'equipo' ? 'Turno cancelado por el equipo' : 'Turno cancelado por el cliente', body: '#' + notice.number + ' ' + who + barber, tone: 'red' };
+    if (notice.type === 'renew') return { title: 'Turno renovado', body: '#' + notice.number + ' → #' + notice.newNumber + ' ' + who + barber, tone: 'amber' };
+    if (notice.type === 'call') return { title: 'Turno llamado', body: '#' + notice.number + ' ' + who + barber, tone: 'blue' };
+    if (notice.type === 'done') return { title: 'Turno atendido', body: '#' + notice.number + ' ' + who + (notice.price ? ' · ' + moneyLabel(notice.price) : '') + barber, tone: 'green' };
+    if (notice.type === 'soon') return { title: 'Turno próximo', body: '#' + notice.number + ' ' + who + ' · faltan ' + notice.minutesLeft + ' min' + barber, tone: 'amber' };
+    return { title: 'Aviso', body: who, tone: 'blue' };
+  }
+
+  var NOTICE_ICON = '<svg viewBox="0 0 20 20" width="18" height="18" fill="none"><path d="M10 3a4.5 4.5 0 0 0-4.5 4.5c0 3-1 4.2-1.5 5h12c-.5-.8-1.5-2-1.5-5A4.5 4.5 0 0 0 10 3Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8.3 15.5a1.8 1.8 0 0 0 3.4 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+
+  function renderNotices() {
     var list = document.getElementById('staff-notify-list');
     var summary = document.getElementById('staff-notify-summary');
+    var badge = document.getElementById('staff-bell-badge');
+    if (badge) {
+      badge.hidden = !unread;
+      badge.textContent = unread > 9 ? '9+' : String(unread);
+    }
+    if (summary) summary.textContent = unread ? unread + ' sin leer' : (notices.length ? notices.length + ' avisos' : 'Sin avisos.');
     if (!list) return;
     list.innerHTML = '';
-    if (summary) summary.textContent = turns.length
-      ? turns.length + (turns.length === 1 ? ' turno en espera' : ' turnos en espera')
-      : 'Sin turnos pendientes.';
-    if (!turns.length) {
+    if (!notices.length) {
       var empty = document.createElement('div');
       empty.className = 'nt-empty';
-      empty.innerHTML = '<span class="nt-ico nt-ico-muted" aria-hidden="true"><svg viewBox="0 0 20 20" width="20" height="20" fill="none"><path d="M10 3a4.5 4.5 0 0 0-4.5 4.5c0 3-1 4.2-1.5 5h12c-.5-.8-1.5-2-1.5-5A4.5 4.5 0 0 0 10 3Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8.3 15.5a1.8 1.8 0 0 0 3.4 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span><strong>Sin avisos nuevos</strong><p>Cuando un cliente saque turno aparecerá aquí.</p>';
+      empty.innerHTML = '<span class="nt-ico nt-ico-muted" aria-hidden="true">' + NOTICE_ICON + '</span><strong>Sin avisos nuevos</strong><p>Aquí verás los turnos nuevos, cancelados, renovados y atendidos.</p>';
       list.appendChild(empty);
       return;
     }
-    var day = document.createElement('div');
-    day.className = 'nt-day';
-    day.textContent = 'Hoy';
-    list.appendChild(day);
-    turns.slice(0, 8).forEach(function (turn) {
+    var lastDay = '';
+    notices.slice(0, 20).forEach(function (notice, index) {
+      var day = dayLabel(notice.at);
+      if (day && day !== lastDay) {
+        lastDay = day;
+        var head = document.createElement('div');
+        head.className = 'nt-day';
+        head.textContent = day;
+        list.appendChild(head);
+      }
+      var copy = noticeCopy(notice);
       var item = document.createElement('div');
-      item.className = 'nt-item is-unread';
+      item.className = 'nt-item' + (index < unread ? ' is-unread' : '');
       var ico = document.createElement('span');
-      ico.className = 'nt-ico nt-ico-blue';
+      ico.className = 'nt-ico nt-ico-' + copy.tone;
       ico.setAttribute('aria-hidden', 'true');
-      ico.innerHTML = '<svg viewBox="0 0 20 20" width="18" height="18" fill="none"><path d="M10 3a4.5 4.5 0 0 0-4.5 4.5c0 3-1 4.2-1.5 5h12c-.5-.8-1.5-2-1.5-5A4.5 4.5 0 0 0 10 3Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8.3 15.5a1.8 1.8 0 0 0 3.4 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+      ico.innerHTML = NOTICE_ICON;
       var text = document.createElement('div');
       text.className = 'nt-text';
       var strong = document.createElement('strong');
-      strong.textContent = 'Turno #' + turn.number + ' · ' + turn.name;
-      var meta = document.createElement('span');
-      meta.textContent = turn.service + (turn.barber ? ' · ' + turn.barber : '');
+      strong.textContent = copy.title;
+      var body = document.createElement('span');
+      body.textContent = copy.body;
       var time = document.createElement('time');
-      time.textContent = timeLabel(turn.joinedAt);
+      time.textContent = timeLabel(notice.at);
       text.appendChild(strong);
-      text.appendChild(meta);
+      text.appendChild(body);
       if (time.textContent) text.appendChild(time);
       item.appendChild(ico);
       item.appendChild(text);
@@ -210,9 +249,23 @@
     });
   }
 
-  function setTurns(items) {
-    turns = Array.isArray(items) ? items.slice() : [];
-    renderTurns();
+  function setNotices(items, unreadCount) {
+    notices = Array.isArray(items) ? items.slice(0, 30) : [];
+    unread = Math.max(0, Number(unreadCount) || 0);
+    renderNotices();
+  }
+
+  function markSeen() {
+    var savedToken = token();
+    if (!savedToken) return Promise.resolve();
+    return fetch('/api/staff-notifications', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'Authorization': 'Bearer ' + savedToken },
+      body: JSON.stringify({ token: savedToken, action: 'seen' })
+    }).then(function () {
+      unread = 0;
+      renderNotices();
+    }).catch(function () {});
   }
 
   window.staffPush = {
@@ -222,13 +275,13 @@
     sync: sync,
     test: function () { return showLocal('Prueba de aviso', 'Así te llegarán los turnos nuevos.', '/acceso', 'turniqo-staff-test'); },
     notifyLocal: notifyLocal,
-    setTurns: setTurns,
+    setNotices: setNotices,
     disable: disable
   };
 
   /* ------------------------- Interfaz ------------------------- */
   var bell = document.getElementById('staff-bell');
-  var dot = document.getElementById('staff-bell-dot');
+  var bellBadge = document.getElementById('staff-bell-badge');
   var dialog = document.getElementById('staff-notify-dialog');
   var closeBtn = document.getElementById('staff-notify-close');
   var statusEl = document.getElementById('staff-notify-status');
@@ -251,6 +304,7 @@
   function openDialog() {
     if (!dialog) return;
     if (!dialog.open) dialog.show();
+    markSeen();
   }
 
   function closeDialog() {
@@ -261,7 +315,7 @@
     var active = current.name === 'on' || current.name === 'local';
     if (statusEl) statusEl.textContent = current.message;
     if (promptStatus) promptStatus.textContent = current.message;
-    if (dot) dot.hidden = active;
+    if (bellBadge) bellBadge.hidden = !unread;
     if (enableBtn) enableBtn.hidden = active || current.name === 'denied' || current.name === 'unsupported';
     if (testBtn) testBtn.hidden = !active;
     if (disableBtn) disableBtn.hidden = !active;

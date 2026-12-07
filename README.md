@@ -88,7 +88,9 @@ Binding: `TURNOS_KV` (namespace `barberia-turnos-kv`).
 | `admin_users_v1` | Usuarios con `salt`, `hash` e iteraciones. |
 | `notify_sub_<codigo>` | Suscripción push de cada turno. |
 | `staff_push_<id>` | Suscripción push de un dispositivo del equipo. |
-| `staff_event_<id>` | Avisos pendientes para el equipo (nuevo, cancelado o renovado). |
+| `staff_event_<id>` | Avisos push pendientes para el equipo o el cliente. |
+| `staff_notice_<id>` | Historial de avisos de la campana del equipo. |
+| `staff_read_state_v1` | Última lectura de avisos por negocio o barbero. |
 
 ## APIs
 
@@ -106,6 +108,8 @@ Binding: `TURNOS_KV` (namespace `barberia-turnos-kv`).
 | `POST /api/notify` | Alta/baja de suscripciones push de clientes. |
 | `POST /api/staff-notify` | Alta de la suscripción push del equipo (requiere sesión). |
 | `DELETE /api/staff-notify` | Baja de la suscripción push del equipo. |
+| `GET /api/staff-notifications` | Historial y avisos sin leer de la campana del equipo. |
+| `POST /api/staff-notifications` | Marca los avisos como leídos o los limpia. |
 
 El token se envía como `Authorization: Bearer <token>` (o en `token` para las rutas que lo aceptan). Las acciones `next`, `done` y `reset` validan sesión; un barbero solo puede actuar sobre su `barberId`.
 
@@ -135,6 +139,8 @@ Configura `AUTH_SECRET` (recomendado) o `ADMIN_PIN` como variable/secreto del pr
 El worker `barberia-turnos-notify` se ejecuta cada minuto y envía push cuando faltan 15 minutos para el turno del cliente o cuando llega. También procesa los avisos del equipo cuando un cliente saca un turno, lo cancela o lo renueva, respetando el barbero asignado a cada dispositivo suscrito. Usa la duración guardada en cada turno y la clave privada VAPID configurada como secreto del worker.
 
 El panel se puede instalar como PWA desde `/acceso` (`panel.webmanifest`). Los avisos se activan desde la campana del panel o el aviso flotante y funcionan en el navegador y en la app instalada; en iPhone requieren instalar el panel en la pantalla de inicio.
+
+La campana del equipo guarda un historial en KV con los turnos nuevos, cancelados, renovados, llamados, atendidos y los avisos de 15 minutos. Muestra el contador de no leídos, se actualiza en vivo cada 5 segundos y envía push cuando el panel está cerrado. Al llamar a un turno o cancelarlo desde el panel también se avisa al cliente por push.
 
 ## Personalización
 

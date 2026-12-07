@@ -2,6 +2,8 @@
  * Worker programado: revisa la fila cada minuto y envía push
  * cuando faltan 15 minutos (o cuando ya llegó el turno).
  */
+import { addStaffNotice } from './functions/staff-notices.js';
+
 const STATE_KEY = 'queue_state_v2';
 const SUB_PREFIX = 'notify_sub_';
 const STAFF_PREFIX = 'staff_push_';
@@ -19,7 +21,12 @@ const SERVICE_MINUTES = {
 const encoder = new TextEncoder();
 
 export default {
-  async scheduled(event, env, ctx) { ctx.waitUntil(Promise.allSettled([run(env), runStaffEvents(env)])); },
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil((async () => {
+      try { await runStaffEvents(env); } catch (error) { console.error('Avisos del equipo', error); }
+      try { await run(env); } catch (error) { console.error('Avisos de turnos', error); }
+    })());
+  },
   async fetch() { return new Response('barberia-turnos-notify ok'); }
 };
 
@@ -134,14 +141,14 @@ function estimatedMinutesLeft(barber, waitingIndex) {
 
 function findTurn(state, code) {
   if (!state || !state.barbers) return null;
-  for (const barber of Object.values(state.barbers)) {
+  for (const [barberId, barber] of Object.entries(state.barbers)) {
     if (!barber) continue;
     if (String(barber.currentCode || '').toUpperCase() === code && barber.currentNumber > 0) {
-      return { type: 'current', barber };
+      return { type: 'current', barber, barberId };
     }
     const waiting = Array.isArray(barber.waiting) ? barber.waiting : [];
     const index = waiting.findIndex((item) => String(item && item.code || '').toUpperCase() === code);
-    if (index >= 0) return { type: 'waiting', index, barber };
+    if (index >= 0) return { type: 'waiting', index, barber, barberId };
   }
   return null;
 }
@@ -182,6 +189,21 @@ async function run(env) {
     if (result === 'gone') { await env.TURNOS_KV.delete(key.name); continue; }
     if (result !== 'sent') continue;
 
+    if (found.type === 'waiting') {
+      const turn = found.barber.waiting[found.index] || {};
+      const client = String((turn.name || '') + ' ' + (turn.lastName || '')).trim() || 'Cliente';
+      await addStaffNotice(env, {
+        type: 'soon', actor: 'cliente', barberId: found.barberId, code: sub.code,
+        number: turn.number, client, service: turn.service || '', minutesLeft
+      });
+      await pushStaff(env, {
+        title: 'Turno próximo',
+        body: '#' + turn.number + ' ' + client + ' · faltan ' + minutesLeft + ' min',
+        tag: 'staff-soon-' + sub.code,
+        url: '/acceso'
+      }, found.barberId);
+    }
+
     if (found.type === 'current') sub.notifiedNow = true;
     else sub.notifiedSoon = true;
     sub.lastNotifiedAt = new Date().toISOString();
@@ -190,11 +212,45 @@ async function run(env) {
 
 }
 
-/** Envía al equipo los avisos de turnos nuevos, cancelados y renovados. */
+async function pushStaff(env, payload, barberId) {
+  const staff = await env.TURNOS_KV.list({ prefix: STAFF_PREFIX });
+  for (const staffKey of staff.keys) {
+    const stored = await env.TURNOS_KV.get(staffKey.name);
+    if (!stored) continue;
+    let sub;
+    try { sub = JSON.parse(stored); } catch { continue; }
+    if (sub.role === 'barbero' && sub.barberId && barberId && sub.barberId !== barberId) continue;
+    const result = await sendPush(sub, payload, env);
+    if (result === 'gone') await env.TURNOS_KV.delete(staffKey.name);
+  }
+}
+
+async function pushClient(env, eventData) {
+  if (!eventData.code) return;
+  const key = 'notify_sub_' + String(eventData.code).toUpperCase();
+  const stored = await env.TURNOS_KV.get(key);
+  if (!stored) return;
+  let sub;
+  try { sub = JSON.parse(stored); } catch { return; }
+  let payload = null;
+  if (eventData.type === 'call') payload = { title: '¡Es tu turno!', body: 'Pasa con tu barbero.', tag: 'turno-' + eventData.code, url: '/turno?code=' + eventData.code };
+  if (eventData.type === 'cancel') payload = { title: 'Tu turno fue cancelado', body: 'El negocio canceló tu turno.', tag: 'turno-' + eventData.code, url: '/turno?code=' + eventData.code };
+  if (!payload) return;
+  const result = await sendPush(sub, payload, env);
+  if (result === 'gone') { await env.TURNOS_KV.delete(key); return; }
+  if (result !== 'sent') return;
+  if (eventData.type === 'call') {
+    sub.notifiedNow = true;
+    sub.lastNotifiedAt = new Date().toISOString();
+    await env.TURNOS_KV.put(key, JSON.stringify(sub));
+  }
+  if (eventData.type === 'cancel') await env.TURNOS_KV.delete(key);
+}
+
+/** Envía al equipo los avisos de turnos nuevos, cancelados, renovados o llamados. */
 async function runStaffEvents(env) {
   const events = await env.TURNOS_KV.list({ prefix: STAFF_EVENT_PREFIX });
   if (!events.keys.length) return;
-  const staff = await env.TURNOS_KV.list({ prefix: STAFF_PREFIX });
 
   let barberNames = {};
   try {
@@ -208,14 +264,8 @@ async function runStaffEvents(env) {
     let eventData;
     try { eventData = JSON.parse(stored); } catch { await env.TURNOS_KV.delete(key.name); continue; }
 
-    const barberName = barberNames[eventData.barberId] || '';
-    for (const staffKey of staff.keys) {
-      const staffStored = await env.TURNOS_KV.get(staffKey.name);
-      if (!staffStored) continue;
-      let sub;
-      try { sub = JSON.parse(staffStored); } catch { continue; }
-      if (sub.role === 'barbero' && sub.barberId && sub.barberId !== eventData.barberId) continue;
-
+    if (eventData.notifyStaff !== false) {
+      const barberName = barberNames[eventData.barberId] || '';
       let title = 'Nuevo turno en la fila';
       let body = '#' + eventData.number + ' ' + (eventData.name || 'Cliente') + ' · ' + (eventData.service || 'Servicio');
       if (eventData.type === 'cancel') title = 'Turno cancelado';
@@ -224,15 +274,14 @@ async function runStaffEvents(env) {
         body = '#' + eventData.number + ' → #' + eventData.newNumber + ' ' + (eventData.name || 'Cliente');
       }
       if (barberName) body += ' · ' + barberName;
-
-      const result = await sendPush(sub, {
+      await pushStaff(env, {
         title,
         body,
         tag: 'staff-' + (eventData.type || 'join') + '-' + (eventData.code || Date.now()),
         url: '/acceso'
-      }, env);
-      if (result === 'gone') await env.TURNOS_KV.delete(staffKey.name);
+      }, eventData.barberId);
     }
+    if (eventData.notifyClient) await pushClient(env, eventData);
     await env.TURNOS_KV.delete(key.name);
   }
 }

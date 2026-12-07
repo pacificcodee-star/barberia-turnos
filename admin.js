@@ -9,6 +9,7 @@
   var QUEUE_URL = '/api/queue';
   var CONFIG_URL = '/api/config';
   var USERS_URL = '/api/users';
+  var STAFF_NOTIFY_URL = '/api/staff-notifications';
   var SESSION_KEY = 'turniqo_admin_session_v1';
   var POLL_MS = 5000;
 
@@ -546,7 +547,6 @@
       });
     });
     items.sort(function (a, b) { return a.number - b.number; });
-    if (window.staffPush && window.staffPush.setTurns) window.staffPush.setTurns(items);
     if (!isBusiness()) { card.hidden = true; return; }
     card.hidden = false;
     $('today-turns-count').textContent = String(items.length);
@@ -1144,6 +1144,7 @@
       var data = await request(QUEUE_URL, { method: 'POST', body: payload });
       state = normalizeState(data.state || data);
       renderAll();
+      loadStaffNotices();
       toast(action === 'done' ? 'Turno terminado y venta registrada.' : (action === 'next' ? 'Turno llamado.' : 'Turno cancelado.'));
     } catch (err) {
       $('turns-error').textContent = err.message || 'No se pudo completar la acción.';
@@ -1388,6 +1389,22 @@
     showGlobalError(err.message || fallback || 'No se pudo completar la acción.');
   }
 
+  async function loadStaffNotices() {
+    if (!session) return;
+    try {
+      var data = await request(STAFF_NOTIFY_URL, { headers: authHeaders() });
+      var notices = (data.notifications || []).map(function (notice) {
+        var copy = Object.assign({}, notice);
+        var owner = getBarber(notice.barberId);
+        copy.barberName = owner ? owner.name : '';
+        return copy;
+      });
+      if (window.staffPush && window.staffPush.setNotices) {
+        window.staffPush.setNotices(notices, data.unread || 0);
+      }
+    } catch (e) { /* los avisos no bloquean el panel */ }
+  }
+
   async function loadAll() {
     $('dash-loading').hidden = false;
     showGlobalError('');
@@ -1399,6 +1416,7 @@
         : [];
       ensureSelection();
       renderAll();
+      await loadStaffNotices();
       startPolling();
     } finally {
       $('dash-loading').hidden = true;
@@ -1412,6 +1430,7 @@
       try {
         state = normalizeState(await request(QUEUE_URL));
         renderDynamic();
+        loadStaffNotices();
       } catch (e) {
         if (e && e.status === 401) showLogin('Tu sesión terminó. Ingresa de nuevo.');
       }
@@ -1460,6 +1479,7 @@
         body: { action: action, barberId: selectedBarberId, token: session.token }
       }));
       renderDynamic();
+      loadStaffNotices();
       if (action === 'next') announce('Llamando al turno #' + getBarberState(selectedBarberId).currentNumber + '.');
       else if (action === 'done') announce('Turno terminado y registrado en ventas.');
       else announce('Fila reiniciada.');
