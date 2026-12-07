@@ -1,6 +1,6 @@
 # Turniqo
 
-PWA para pedir turnos por orden de llegada, con panel administrativo real, filas independientes por barbero, notificaciones 15 minutos antes y reportes de ventas.
+PWA para pedir turnos por orden de llegada, con panel administrativo real, filas independientes por barbero, notificaciones 15 minutos antes, avisos del equipo y reportes de ventas.
 
 - **Sitio público:** `https://barberia-turnos.pages.dev`
 - **Panel:** `https://barberia-turnos.pages.dev/acceso`
@@ -32,7 +32,7 @@ Para rotar la contraseña de `root`, regenera `salt` + `hash` con PBKDF2-SHA-256
 
 ### Panel `/acceso`
 
-- **Dashboard:** ventas de hoy, servicios realizados, clientes en espera, ventas del mes, gráfica de 7 días con puntas redondeadas, estado de las filas, últimas ventas y servicios más vendidos. El barbero conserva su atención en vivo.
+- **Dashboard:** tarjetas de ventas de hoy, servicios realizados, clientes en espera y ventas del mes; gráfica de 7 días con puntas redondeadas; estado de las filas; turnos de hoy; últimas ventas y servicios más vendidos. El barbero conserva su atención en vivo.
 - **Barberos:** tabla de equipo con foto, especialidad, servicios realizados, pendiente en fila, estado y acciones; alta y edición en ventana emergente, eliminación y acceso al panel integrado (usuario y contraseña).
 - **Servicios:** alta, edición, precio, duración y eliminación.
 - **Configuración:** nombre visible, teléfono, dirección, logo y horario personalizado por día (apertura, cierre o cerrado).
@@ -53,7 +53,9 @@ barberia-turnos/
 ├── turno.js                # Lógica del comprobante
 ├── admin.js                # Sesión, módulos, CRUD, KPIs y reportes
 ├── styles.css              # Tokens, componentes, panel y gráfica
-├── manifest.webmanifest    # PWA "Turniqo"
+├── manifest.webmanifest    # PWA pública "Turniqo"
+├── panel.webmanifest       # PWA del panel (/acceso)
+├── staff-push.js           # Avisos del equipo en navegador y PWA
 ├── sw.js                   # Service worker con auto-actualización
 ├── pwa.js                  # Registro de service worker e instalación
 ├── _redirects              # /acceso -> admin.html; /admin.html -> /acceso
@@ -70,7 +72,8 @@ barberia-turnos/
         ├── config.js       # Configuración pública / escritura de negocio
         ├── users.js        # Altas y bajas de usuarios barbero
         ├── queue.js        # Turnos, duraciones, ventas y sesión
-        └── notify.js       # Suscripciones push
+        ├── notify.js       # Suscripciones push de clientes
+        └── staff-notify.js # Suscripciones push del equipo
 ```
 
 ## Datos en KV
@@ -83,6 +86,8 @@ Binding: `TURNOS_KV` (namespace `barberia-turnos-kv`).
 | `admin_config_v1` | Barberos, servicios y datos del negocio. |
 | `admin_users_v1` | Usuarios con `salt`, `hash` e iteraciones. |
 | `notify_sub_<codigo>` | Suscripción push de cada turno. |
+| `staff_push_<id>` | Suscripción push de un dispositivo del equipo. |
+| `staff_seen_v1` | Turnos ya avisados al equipo. |
 
 ## APIs
 
@@ -97,7 +102,9 @@ Binding: `TURNOS_KV` (namespace `barberia-turnos-kv`).
 | `DELETE /api/users?id=...` | Elimina usuario barbero; solo rol `negocio`. |
 | `GET /api/queue` | Estado compartido de las filas. |
 | `POST /api/queue` | `join`, `cancel`, `reassign`, `next`, `done` y `reset`. |
-| `POST /api/notify` | Alta/baja de suscripciones push. |
+| `POST /api/notify` | Alta/baja de suscripciones push de clientes. |
+| `POST /api/staff-notify` | Alta de la suscripción push del equipo (requiere sesión). |
+| `DELETE /api/staff-notify` | Baja de la suscripción push del equipo. |
 
 El token se envía como `Authorization: Bearer <token>` (o en `token` para las rutas que lo aceptan). Las acciones `next`, `done` y `reset` validan sesión; un barbero solo puede actuar sobre su `barberId`.
 
@@ -124,7 +131,9 @@ Configura `AUTH_SECRET` (recomendado) o `ADMIN_PIN` como variable/secreto del pr
 
 ## Notificaciones
 
-El worker `barberia-turnos-notify` se ejecuta cada minuto y envía push cuando faltan 15 minutos para el turno o cuando llega. Usa la duración guardada en cada turno y la clave privada VAPID configurada como secreto del worker.
+El worker `barberia-turnos-notify` se ejecuta cada minuto y envía push cuando faltan 15 minutos para el turno del cliente o cuando llega. También avisa al equipo cuando entra un turno nuevo a la fila, respetando el barbero asignado a cada dispositivo suscrito. Usa la duración guardada en cada turno y la clave privada VAPID configurada como secreto del worker.
+
+El panel se puede instalar como PWA desde `/acceso` (`panel.webmanifest`). Los avisos se activan desde la campana del panel o el aviso flotante y funcionan en el navegador y en la app instalada; en iPhone requieren instalar el panel en la pantalla de inicio.
 
 ## Personalización
 

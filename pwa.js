@@ -259,6 +259,15 @@
       .then(function () {
         setRetryMode(false);
         hideModal();
+        getRegistration().then(function (reg) {
+          return reg.showNotification('Notificaciones activadas', {
+            body: 'Te avisaremos cuando falten 15 minutos para tu turno.',
+            icon: '/icon-192.png',
+            badge: '/icon-192.png',
+            tag: 'notify-enabled',
+            silent: false
+          });
+        }).catch(function () {});
       })
       .catch(function (err) {
         if (currentSub) rollbackSubscription(currentSub);

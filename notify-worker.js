@@ -4,6 +4,9 @@
  */
 const STATE_KEY = 'queue_state_v2';
 const SUB_PREFIX = 'notify_sub_';
+const STAFF_PREFIX = 'staff_push_';
+const STAFF_SEEN_KEY = 'staff_seen_v1';
+const CONFIG_KEY = 'admin_config_v1';
 const VAPID_PUBLIC_KEY = 'BG5jmpLSqdVbdfCmN2DSF70DPG_WSQx3bHSFPIfM6qSwm67vLuee_gPx27-XFcw8XGG2H0ln2___kjPq21Yxmeg';
 const VAPID_SUBJECT = 'mailto:notificaciones@barberia-turnos.pages.dev';
 const MINUTES_PER_TURN = 15;
@@ -143,7 +146,7 @@ function findTurn(state, code) {
   return null;
 }
 
-export { encryptPayload, vapidToken, findTurn, estimatedMinutesLeft };
+export { encryptPayload, vapidToken, findTurn, estimatedMinutesLeft, runStaff };
 
 async function run(env) {
   if (!env.TURNOS_KV) return;
@@ -183,5 +186,67 @@ async function run(env) {
     else sub.notifiedSoon = true;
     sub.lastNotifiedAt = new Date().toISOString();
     await env.TURNOS_KV.put(key.name, JSON.stringify(sub));
+  }
+
+  await runStaff(env, state);
+}
+
+/** Avisa al equipo (negocio y barberos suscritos) cuando entra un turno nuevo. */
+async function runStaff(env, state) {
+  const list = await env.TURNOS_KV.list({ prefix: STAFF_PREFIX });
+  const current = [];
+  for (const [id, barber] of Object.entries(state.barbers || {})) {
+    for (const item of (barber && Array.isArray(barber.waiting) ? barber.waiting : [])) {
+      current.push({
+        code: String((item && item.code) || ''),
+        number: item && item.number,
+        name: String(((item && item.name) || '') + ' ' + ((item && item.lastName) || '')).trim(),
+        service: (item && item.service) || 'Servicio',
+        barberId: id
+      });
+    }
+  }
+  const codes = current.map((item) => item.code).filter(Boolean);
+  const seenRaw = await env.TURNOS_KV.get(STAFF_SEEN_KEY);
+  let seen = null;
+  try { seen = seenRaw ? JSON.parse(seenRaw) : null; } catch { seen = null; }
+  await env.TURNOS_KV.put(STAFF_SEEN_KEY, JSON.stringify(codes));
+  if (!Array.isArray(seen) || !list.keys.length) return;
+
+  const fresh = current.filter((item) => item.code && !seen.includes(item.code));
+  if (!fresh.length) return;
+
+  let barberNames = {};
+  try {
+    const cfg = JSON.parse((await env.TURNOS_KV.get(CONFIG_KEY)) || '{}');
+    (cfg.barbers || []).forEach((barber) => { barberNames[barber.id] = barber.name; });
+  } catch { barberNames = {}; }
+
+  for (const key of list.keys) {
+    const stored = await env.TURNOS_KV.get(key.name);
+    if (!stored) continue;
+    let sub;
+    try { sub = JSON.parse(stored); } catch { continue; }
+    const mine = sub.role === 'barbero' && sub.barberId
+      ? fresh.filter((item) => item.barberId === sub.barberId)
+      : fresh;
+    if (!mine.length) continue;
+
+    const first = mine[0];
+    const payload = mine.length === 1
+      ? {
+        title: 'Nuevo turno en la fila',
+        body: '#' + first.number + ' ' + (first.name || 'Cliente') + ' · ' + first.service + (barberNames[first.barberId] ? ' · ' + barberNames[first.barberId] : ''),
+        tag: 'staff-turn',
+        url: '/acceso'
+      }
+      : {
+        title: mine.length + ' turnos nuevos en la fila',
+        body: mine.slice(0, 3).map((item) => '#' + item.number + ' ' + (item.name || 'Cliente')).join(' · '),
+        tag: 'staff-turn',
+        url: '/acceso'
+      };
+    const result = await sendPush(sub, payload, env);
+    if (result === 'gone') await env.TURNOS_KV.delete(key.name);
   }
 }

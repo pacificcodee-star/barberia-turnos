@@ -8,8 +8,9 @@
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1f5a43" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="Turniqo" />
-  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="apple-mobile-web-app-title" content="Turniqo Panel" />
+  <meta name="vapid-public-key" content="BG5jmpLSqdVbdfCmN2DSF70DPG_WSQx3bHSFPIfM6qSwm67vLuee_gPx27-XFcw8XGG2H0ln2___kjPq21Yxmeg" />
+  <link rel="manifest" href="panel.webmanifest" />
   <link rel="apple-touch-icon" href="icon-192.png" />
   <meta name="robots" content="noindex">
   <title>Acceso | Turniqo</title>
@@ -125,6 +126,10 @@
           </div>
         </div>
         <div class="dash-topbar-actions">
+          <button type="button" class="btn btn-ghost btn-small dash-bell" id="staff-bell" aria-label="Avisos del equipo" title="Avisos del equipo">
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><path d="M10 3a4.5 4.5 0 0 0-4.5 4.5c0 3-1 4.2-1.5 5h12c-.5-.8-1.5-2-1.5-5A4.5 4.5 0 0 0 10 3Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8.3 15.5a1.8 1.8 0 0 0 3.4 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            <span class="dash-bell-dot" id="staff-bell-dot" hidden></span>
+          </button>
           <button type="button" class="btn btn-gold btn-small" id="barber-new-btn" hidden>
             <svg viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
             <span>Nuevo barbero</span>
@@ -139,53 +144,62 @@
 
       <section class="dash-module" id="module-inicio" data-module-panel="inicio">
         <div class="dash-kpi-grid">
-          <article class="dash-card dash-kpi">
-            <p class="dash-kpi-label">Ventas de hoy</p>
-            <p class="dash-kpi-value" id="kpi-today">$0</p>
-            <p class="dash-kpi-note" id="kpi-today-note">0 ventas registradas</p>
+          <article class="dash-card stat-card" data-tone="emerald">
+            <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" fill="none"><rect x="2.5" y="5" width="15" height="10" rx="2" stroke="currentColor" stroke-width="1.5"/><circle cx="10" cy="10" r="2.2" stroke="currentColor" stroke-width="1.5"/></svg></span>
+            <p class="stat-label">Ventas de hoy</p>
+            <p class="stat-value" id="kpi-today">$0</p>
+            <p class="stat-hint" id="kpi-today-note">0 ventas registradas</p>
           </article>
-          <article class="dash-card dash-kpi">
-            <p class="dash-kpi-label">Servicios realizados</p>
-            <p class="dash-kpi-value" id="kpi-served">0</p>
-            <p class="dash-kpi-note">Turnos terminados hoy</p>
+          <article class="dash-card stat-card" data-tone="blue">
+            <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" fill="none"><circle cx="6" cy="6" r="2.6" stroke="currentColor" stroke-width="1.5"/><circle cx="6" cy="14" r="2.6" stroke="currentColor" stroke-width="1.5"/><path d="m8.2 7.8 8 6.4M8.2 12.2l8-6.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>
+            <p class="stat-label">Servicios realizados</p>
+            <p class="stat-value" id="kpi-served">0</p>
+            <p class="stat-hint">Turnos terminados hoy</p>
           </article>
-          <article class="dash-card dash-kpi">
-            <p class="dash-kpi-label">En espera ahora</p>
-            <p class="dash-kpi-value" id="kpi-waiting">0</p>
-            <p class="dash-kpi-note">Clientes en la fila</p>
+          <article class="dash-card stat-card" data-tone="red">
+            <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" fill="none"><path d="M10 3a6 6 0 1 0 6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M10 6v4l2.5 1.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <p class="stat-label">En espera ahora</p>
+            <p class="stat-value" id="kpi-waiting">0</p>
+            <p class="stat-hint">Clientes en la fila</p>
           </article>
-          <article class="dash-card dash-kpi">
-            <p class="dash-kpi-label">Ventas del mes</p>
-            <p class="dash-kpi-value" id="kpi-month">$0</p>
-            <p class="dash-kpi-note" id="kpi-month-note">Ticket promedio $0</p>
+          <article class="dash-card stat-card" data-tone="violet">
+            <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" fill="none"><path d="M3 15.5 8 10l3.5 3 5.5-7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 6h4v4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            <p class="stat-label">Ventas del mes</p>
+            <p class="stat-value" id="kpi-month">$0</p>
+            <p class="stat-hint" id="kpi-month-note">Ticket promedio $0</p>
           </article>
         </div>
 
         <div class="dash-grid dash-grid-main">
-          <article class="dash-card dash-chart-card">
+          <article class="dash-card dash-card-split dash-chart-card">
             <div class="dash-card-head">
-              <div>
+              <div class="dash-card-heading">
+                <span class="head-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="16" height="16" fill="none"><path d="M3 16V9M8 16V4M13 16v-5M18 16V7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
                 <h2 class="dash-card-title" id="chart-title">Ventas de los últimos 7 días</h2>
-                <p class="dash-card-desc" id="chart-desc">Ingresos registrados por día.</p>
               </div>
-              <span class="dash-card-badge" id="chart-total">$0</span>
+              <span class="badge-soft gold" id="chart-total">$0</span>
             </div>
-            <div id="earnings-chart" class="dash-chart" role="img" aria-labelledby="chart-title chart-desc"></div>
-            <details class="dash-chart-data" id="chart-data">
-              <summary>Ver datos de la gráfica</summary>
-            </details>
+            <div class="dash-card-body">
+              <div id="earnings-chart" class="dash-chart chart-box" role="img" aria-labelledby="chart-title"></div>
+              <details class="dash-chart-data" id="chart-data">
+                <summary>Ver datos de la gráfica</summary>
+              </details>
+            </div>
           </article>
 
-          <article class="dash-card" id="queue-status-card" data-role="business" hidden>
+          <article class="dash-card dash-card-split" id="queue-status-card" data-role="business" hidden>
             <div class="dash-card-head">
-              <div>
+              <div class="dash-card-heading">
+                <span class="head-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="16" height="16" fill="none"><path d="M4 5h12M4 10h12M4 15h8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>
                 <h2 class="dash-card-title">Estado de las filas</h2>
-                <p class="dash-card-desc" id="queue-status-desc">Sin barberos registrados.</p>
               </div>
-              <span class="dash-card-badge" id="queue-status-total">0</span>
+              <span class="badge-soft green" id="queue-status-total">0</span>
             </div>
-            <div class="dash-info-list" id="queue-status-list"></div>
-            <p class="dash-note" id="queue-status-note"></p>
+            <div class="dash-card-body">
+              <p class="dash-card-desc" id="queue-status-desc">Sin barberos registrados.</p>
+              <div id="queue-status-list"></div>
+              <p class="dash-note" id="queue-status-note"></p>
+            </div>
           </article>
 
           <article class="dash-card" id="operations-card" data-role="barber" hidden>
@@ -233,11 +247,11 @@
         </div>
 
         <div class="dash-grid dash-grid-two">
-          <article class="dash-card">
+          <article class="dash-card dash-card-split">
             <div class="dash-card-head">
-              <div>
+              <div class="dash-card-heading">
+                <span class="head-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="16" height="16" fill="none"><path d="M4 3h12v14l-3-2-3 2-3-2-3 2V3Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M7 7h6M7 10h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>
                 <h2 class="dash-card-title">Últimas ventas</h2>
-                <p class="dash-card-desc">Movimientos recientes de la caja.</p>
               </div>
             </div>
             <div class="dash-table-wrap">
@@ -247,16 +261,31 @@
               </table>
             </div>
           </article>
-          <article class="dash-card">
+          <article class="dash-card dash-card-split" id="today-turns-card" data-role="business" hidden>
             <div class="dash-card-head">
-              <div>
-                <h2 class="dash-card-title">Servicios más vendidos hoy</h2>
-                <p class="dash-card-desc">Ranking por cantidad de turnos.</p>
+              <div class="dash-card-heading">
+                <span class="head-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="16" height="16" fill="none"><path d="M3 5h14M3 10h14M3 15h9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+                <h2 class="dash-card-title">Turnos de hoy</h2>
               </div>
+              <span class="badge-soft" id="today-turns-count">0</span>
             </div>
-            <ul class="dash-rank" id="top-services"></ul>
+            <div class="dash-card-body">
+              <ul class="agenda-list" id="today-turns"></ul>
+            </div>
           </article>
         </div>
+
+        <article class="dash-card dash-card-split" id="top-services-card" hidden>
+          <div class="dash-card-head">
+            <div class="dash-card-heading">
+              <span class="head-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="16" height="16" fill="none"><path d="M3 4h5l7 12h2M3 16h5l7-12h2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+              <h2 class="dash-card-title">Servicios más vendidos hoy</h2>
+            </div>
+          </div>
+          <div class="dash-card-body">
+            <div class="mini-grid" id="top-services"></div>
+          </div>
+        </article>
       </section>
 
       <section class="dash-module" id="module-barberos" data-module-panel="barberos" data-role="business" hidden>
@@ -518,7 +547,36 @@
     </main>
   </div>
 
+  <dialog class="dash-modal staff-notify-dialog" id="staff-notify-dialog" aria-labelledby="staff-notify-title">
+    <div class="dash-card-head dash-modal-head">
+      <div>
+        <h2 class="dash-card-title" id="staff-notify-title">Avisos del equipo</h2>
+        <p class="dash-card-desc">Recibe un aviso cuando entre un turno nuevo.</p>
+      </div>
+      <button type="button" class="btn btn-ghost btn-small" id="staff-notify-close">Cerrar</button>
+    </div>
+    <div class="staff-notify-body">
+      <div class="staff-notify-status" id="staff-notify-status" role="status" aria-live="polite">Comprobando…</div>
+      <div class="dash-actions">
+        <button type="button" class="btn btn-gold btn-small" id="staff-notify-enable">Activar avisos</button>
+        <button type="button" class="btn btn-secondary btn-small" id="staff-notify-test" hidden>Probar aviso</button>
+        <button type="button" class="btn btn-danger-ghost btn-small" id="staff-notify-disable" hidden>Desactivar</button>
+      </div>
+      <p class="dash-note">En iPhone, instala el panel en la pantalla de inicio para recibir avisos. En la PWA funcionan igual que en el navegador.</p>
+    </div>
+  </dialog>
+
+  <div class="staff-push-prompt" id="staff-push-prompt" role="dialog" aria-labelledby="staff-push-title" hidden>
+    <div>
+      <strong id="staff-push-title">Activa los avisos del equipo</strong>
+      <span id="staff-push-status" role="status" aria-live="polite">Recibe avisos cuando entre un turno nuevo.</span>
+    </div>
+    <button type="button" class="btn btn-gold btn-small" id="staff-push-enable">Activar avisos</button>
+    <button type="button" class="btn btn-ghost btn-small" id="staff-push-close">Ahora no</button>
+  </div>
+
   <noscript><p class="noscript-banner">Necesitas activar JavaScript para usar el panel.</p></noscript>
+  <script src="staff-push.js" defer></script>
   <script src="admin.js" defer></script>
   <script src="pwa.js" defer></script>
 </body>

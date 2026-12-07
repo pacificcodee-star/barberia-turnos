@@ -1,5 +1,5 @@
 /* Service worker: app shell + notificaciones push */
-const CACHE_NAME = 'barberia-turnos-v12';
+const CACHE_NAME = 'barberia-turnos-v13';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -10,6 +10,8 @@ const APP_SHELL = [
   '/turno.js',
   '/acceso',
   '/admin.js',
+  '/staff-push.js',
+  '/panel.webmanifest',
   '/manifest.webmanifest',
   '/icon-192.png',
   '/icon-512.png',
@@ -66,21 +68,35 @@ self.addEventListener('push', (event) => {
     badge: '/icon-192.png',
     tag: data.tag || 'turno',
     renotify: true,
-    vibrate: [180, 90, 180],
+    requireInteraction: true,
+    vibrate: [300, 120, 300],
+    lang: 'es',
+    silent: false,
+    timestamp: Date.now(),
     data: { url: data.url || '/turno' }
   };
-  event.waitUntil(self.registration.showNotification(title, options));
+  event.waitUntil(Promise.all([
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      .then((list) => list.forEach((client) => client.postMessage({ type: 'turniqo-push', payload: data }))),
+    self.registration.showNotification(title, options)
+  ]));
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const target = new URL((event.notification.data && event.notification.data.url) || '/turno', self.location.origin).href;
   event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
-      for (const client of list) {
-        if (client.url.includes('/turno') && 'focus' in client) return client.focus();
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (windows) => {
+      const open = windows.find((client) => client.url === target)
+        || windows.find((client) => client.url.startsWith(self.location.origin));
+      if (open) {
+        await open.focus();
+        if (open.url !== target && 'navigate' in open) {
+          try { await open.navigate(target); } catch (e) {}
+        }
+        return open;
       }
-      if (self.clients.openWindow) return self.clients.openWindow(target);
+      return self.clients.openWindow(target);
     })
   );
 });

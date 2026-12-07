@@ -23,6 +23,7 @@
   var barberQuery = '';
   var pollTimer = null;
   var busy = false;
+  var knownWaitingCodes = null;
 
   function $(id) { return document.getElementById(id); }
 
@@ -56,6 +57,14 @@
       .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
       .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
   }
+
+  var MODULE_ICONS = {
+    inicio: '<svg viewBox="0 0 20 20" width="20" height="20" fill="none"><rect x="3" y="3" width="6" height="6" rx="1.4" stroke="currentColor" stroke-width="1.5"/><rect x="11" y="3" width="6" height="6" rx="1.4" stroke="currentColor" stroke-width="1.5"/><rect x="3" y="11" width="6" height="6" rx="1.4" stroke="currentColor" stroke-width="1.5"/><rect x="11" y="11" width="6" height="6" rx="1.4" stroke="currentColor" stroke-width="1.5"/></svg>',
+    barberos: '<svg viewBox="0 0 20 20" width="20" height="20" fill="none"><circle cx="10" cy="7" r="3" stroke="currentColor" stroke-width="1.5"/><path d="M4 17c0-3 2.7-5 6-5s6 2 6 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+    servicios: '<svg viewBox="0 0 20 20" width="20" height="20" fill="none"><circle cx="6" cy="6" r="2.6" stroke="currentColor" stroke-width="1.5"/><circle cx="6" cy="14" r="2.6" stroke="currentColor" stroke-width="1.5"/><path d="m8.2 7.8 8 6.4M8.2 12.2l8-6.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+    configuracion: '<svg viewBox="0 0 20 20" width="20" height="20" fill="none"><circle cx="10" cy="10" r="2.5" stroke="currentColor" stroke-width="1.5"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+    reportes: '<svg viewBox="0 0 20 20" width="20" height="20" fill="none"><path d="M4 16V9M8 16V4M12 16v-6M16 16V7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>'
+  };
 
   var DAY_NAMES = [
     { day: 1, long: 'Lunes' },
@@ -402,20 +411,19 @@
       totalWaiting += bs.waiting.length;
       if (bs.currentNumber > 0) attending++;
       var row = document.createElement('div');
-      row.className = 'queue-status-row';
+      row.className = 'data-row';
       var main = document.createElement('div');
-      main.className = 'queue-status-main';
+      main.className = 'data-row-main';
       var name = document.createElement('strong');
       name.textContent = b.name;
-      var meta = document.createElement('span');
-      meta.className = 'queue-status-meta';
+      var meta = document.createElement('small');
       meta.textContent = closed
         ? 'Cerrado en este horario'
         : (bs.currentNumber > 0 ? 'Atendiendo #' + bs.currentNumber : 'Disponible') + ' · ' + bs.waiting.length + ' en espera';
       main.appendChild(name);
       main.appendChild(meta);
       var badge = document.createElement('span');
-      badge.className = 'dash-status' + (closed ? ' is-off' : (bs.currentNumber > 0 ? ' is-busy' : ''));
+      badge.className = 'badge-soft ' + (closed ? '' : (bs.currentNumber > 0 ? 'amber' : 'green'));
       badge.textContent = closed ? 'Cerrado' : (bs.currentNumber > 0 ? 'Ocupado' : 'Disponible');
       row.appendChild(main);
       row.appendChild(badge);
@@ -458,7 +466,8 @@
 
   function renderTopServices() {
     var list = $('top-services');
-    if (!list) return;
+    var card = $('top-services-card');
+    if (!list || !card) return;
     list.innerHTML = '';
     var now = new Date();
     var map = {};
@@ -470,30 +479,72 @@
     });
     var ranked = Object.keys(map).map(function (key) { return map[key]; })
       .sort(function (a, b) { return b.count - a.count || b.total - a.total; })
-      .slice(0, 5);
-    if (!ranked.length) {
-      list.innerHTML = '<li class="dash-empty-state"><p class="dash-empty-title">Sin ventas hoy</p><p>Los servicios vendidos aparecerán aquí.</p></li>';
-      return;
-    }
-    ranked.forEach(function (item, index) {
-      var li = document.createElement('li');
-      li.className = 'dash-rank-item';
-      var pos = document.createElement('span');
-      pos.className = 'dash-rank-pos';
-      pos.textContent = String(index + 1);
-      var name = document.createElement('span');
-      name.className = 'dash-rank-name';
-      name.textContent = item.name;
-      var count = document.createElement('span');
-      count.className = 'dash-rank-count';
+      .slice(0, 4);
+    card.hidden = !ranked.length;
+    ranked.forEach(function (item) {
+      var box = document.createElement('div');
+      box.className = 'mini-stat';
+      var label = document.createElement('span');
+      label.className = 'mini-stat-label';
+      label.textContent = item.name;
+      var row = document.createElement('div');
+      row.className = 'mini-stat-row';
+      var count = document.createElement('strong');
       count.textContent = item.count + '×';
       var total = document.createElement('span');
-      total.className = 'dash-rank-total';
       total.textContent = money(item.total);
-      li.appendChild(pos);
-      li.appendChild(name);
-      li.appendChild(count);
-      li.appendChild(total);
+      row.appendChild(count);
+      row.appendChild(total);
+      box.appendChild(label);
+      box.appendChild(row);
+      list.appendChild(box);
+    });
+  }
+
+  function renderTodayTurns() {
+    var card = $('today-turns-card');
+    var list = $('today-turns');
+    if (!card || !list) return;
+    if (!isBusiness()) { card.hidden = true; return; }
+    card.hidden = false;
+    var items = [];
+    configBarbers().forEach(function (b) {
+      getBarberState(b.id).waiting.forEach(function (item) {
+        items.push({
+          number: item.number,
+          name: String(item.name + ' ' + (item.lastName || '')).trim() || 'Cliente',
+          service: item.service || 'Servicio por definir',
+          barber: b.name
+        });
+      });
+    });
+    items.sort(function (a, b) { return a.number - b.number; });
+    $('today-turns-count').textContent = String(items.length);
+    list.innerHTML = '';
+    if (!items.length) {
+      list.innerHTML = '<li class="dash-empty-state"><p class="dash-empty-title">No hay turnos pendientes</p><p>Cuando un cliente saque turno aparecerá aquí.</p></li>';
+      return;
+    }
+    items.slice(0, 6).forEach(function (item, index) {
+      var li = document.createElement('li');
+      li.className = 'agenda-item';
+      var time = document.createElement('span');
+      time.className = 'agenda-time';
+      time.textContent = '#' + item.number;
+      var text = document.createElement('div');
+      text.className = 'agenda-text';
+      var name = document.createElement('strong');
+      name.textContent = item.name;
+      var meta = document.createElement('span');
+      meta.textContent = item.service + ' · ' + item.barber;
+      text.appendChild(name);
+      text.appendChild(meta);
+      var badge = document.createElement('span');
+      badge.className = 'badge-soft ' + (index === 0 ? 'gold' : 'blue');
+      badge.textContent = index === 0 ? 'Siguiente' : 'En espera';
+      li.appendChild(time);
+      li.appendChild(text);
+      li.appendChild(badge);
       list.appendChild(li);
     });
   }
@@ -948,10 +999,33 @@
     if (name === 'reportes') { renderReports(); return; }
     renderKpis();
     renderChart();
-    if (isBusiness()) renderQueueStatus();
+    if (isBusiness()) { renderQueueStatus(); renderTodayTurns(); }
     else renderOperations();
     renderLastSales();
     renderTopServices();
+  }
+
+  function notifyWaitingChanges() {
+    var current = [];
+    var ids = isBusiness()
+      ? configBarbers().map(function (b) { return b.id; })
+      : [currentUser().barberId].filter(Boolean);
+    ids.forEach(function (id) {
+      getBarberState(id).waiting.forEach(function (item) {
+        current.push({
+          code: item.code || (id + '-' + item.number),
+          number: item.number,
+          name: String(item.name + ' ' + (item.lastName || '')).trim() || 'Cliente',
+          service: item.service || 'Servicio por definir',
+          barberId: id
+        });
+      });
+    });
+    var codes = current.map(function (item) { return item.code; });
+    if (knownWaitingCodes === null) { knownWaitingCodes = codes; return; }
+    var fresh = current.filter(function (item) { return knownWaitingCodes.indexOf(item.code) < 0; });
+    knownWaitingCodes = codes;
+    if (fresh.length && window.staffPush) window.staffPush.notifyNewTurns(fresh);
   }
 
   function renderDynamic() {
@@ -960,13 +1034,14 @@
     if (currentModule === 'inicio') {
       renderKpis();
       renderChart();
-      if (isBusiness()) renderQueueStatus();
+      if (isBusiness()) { renderQueueStatus(); renderTodayTurns(); }
       else renderOperations();
       renderLastSales();
       renderTopServices();
     } else if (currentModule === 'reportes') {
       renderReports();
     }
+    notifyWaitingChanges();
   }
 
   function renderAll() {
@@ -1022,13 +1097,19 @@
     var newBarber = $('barber-new-btn');
     if (newBarber) newBarber.hidden = name !== 'barberos' || !isBusiness();
     var moduleIcon = $('dash-module-icon');
-    if (moduleIcon) moduleIcon.hidden = name !== 'barberos';
+    if (moduleIcon) {
+      moduleIcon.hidden = false;
+      moduleIcon.innerHTML = MODULE_ICONS[name] || MODULE_ICONS.inicio;
+      moduleIcon.setAttribute('data-tone', name === 'barberos' ? 'violet' : (name === 'servicios' ? 'amber' : (name === 'reportes' ? 'blue' : (name === 'configuracion' ? 'slate' : 'brand'))));
+    }
     renderModule(name);
   }
 
   function showLogin(message) {
+    window.dispatchEvent(new Event('turniqo:session-ended'));
     clearSession();
     stopPolling();
+    knownWaitingCodes = null;
     $('dashboard').hidden = true;
     $('login-view').hidden = false;
     showLoginError(message || '');
@@ -1302,6 +1383,8 @@
         var data = await request(AUTH_URL, { method: 'POST', body: { username: username, password: password } });
         saveSession(data);
         $('login-password').value = '';
+        knownWaitingCodes = null;
+        window.dispatchEvent(new Event('turniqo:session'));
         showDashboard();
         await loadAll();
       } catch (err) {
@@ -1589,6 +1672,7 @@
     var saved = readSession();
     if (!saved) { showLogin(''); return; }
     session = saved;
+    window.dispatchEvent(new Event('turniqo:session'));
     showDashboard();
     loadAll().catch(function (e) { handleError(e, 'No se pudo cargar el panel.'); });
   }
