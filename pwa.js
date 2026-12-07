@@ -59,15 +59,16 @@
 
   function blockedMessage() {
     var ua = navigator.userAgent || '';
+    var arrow = ' \u2192 ';
     var steps;
     if (/Safari/i.test(ua) && !/Chrome|Chromium|Edg|Firefox/i.test(ua)) {
-      steps = 'Safari: Ajustes para este sitio → Notificaciones → Permitir. En iPhone instala la app en la pantalla de inicio.';
+      steps = 'Safari: Ajustes para este sitio' + arrow + 'Notificaciones' + arrow + 'Permitir. En iPhone instala la app en la pantalla de inicio.';
     } else if (/Firefox/i.test(ua)) {
-      steps = 'Firefox: ícono del candado → Permisos → Notificaciones → Permitir.';
+      steps = 'Firefox: icono del candado' + arrow + 'Permisos' + arrow + 'Notificaciones' + arrow + 'Permitir.';
     } else {
-      steps = 'Chrome/Edge: ícono del candado → Notificaciones → Permitir.';
+      steps = 'Chrome/Edge: icono del candado' + arrow + 'Notificaciones' + arrow + 'Permitir.';
     }
-    return 'El navegador bloqueó las notificaciones para este sitio. ' + steps + ' Si el equipo está en “No molestar”, desactívalo. Luego pulsa “Ya lo activé”.';
+    return 'El navegador bloque\u00f3 las notificaciones para este sitio. ' + steps + ' Si el equipo est\u00e1 en "No molestar", desact\u00edvalo. Luego pulsa "Ya lo activ\u00e9".';
   }
 
   function setBusy(on) {
