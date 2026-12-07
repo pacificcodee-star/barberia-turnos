@@ -1,9 +1,9 @@
-# Turnos Urban Afro Styles Barbershop (orden de llegada)
+# Turniqo (orden de llegada)
 
-Página web simple para que los clientes de Urban Afro Styles Barbershop saquen su turno por **orden de llegada** y vean en tiempo real quién está siendo atendido.
+Página web simple para que los clientes de Turniqo saquen su turno por **orden de llegada** y vean en tiempo real quién está siendo atendido.
 
 - **Pantalla de clientes:** `index.html` (sacar turno, ver turno actual y fila).
-- **Panel del barbero:** `admin.html` (llamar siguiente, terminar, reiniciar).
+- **Acceso al panel:** `/acceso` (login de negocio o barbero; llamar siguiente, terminar, reiniciar).
 
 ## Funciones
 
@@ -11,7 +11,7 @@ Página web simple para que los clientes de Urban Afro Styles Barbershop saquen 
 - Número de turno automático por orden de llegada.
 - Vista en vivo de "Atendiendo ahora" y la fila de espera.
 - El cliente ve su posición ("hay X personas delante de ti").
-- Panel interno para el barbero con PIN.
+- Login por rol: **negocio** ve todos los barberos; **barbero** queda limitado a su fila.
 - Funciona en celular y escritorio (diseño responsive, claro y accesible).
 - Backend compartido con **Cloudflare Pages Functions + KV** (para que todos vean la misma fila).
 
@@ -20,13 +20,17 @@ Página web simple para que los clientes de Urban Afro Styles Barbershop saquen 
 ```text
 barberia-turnos/
 ├── index.html          # Página para clientes
-├── admin.html          # Panel del barbero
+├── admin.html          # Panel al que sirve /acceso
 ├── styles.css          # Estilos
 ├── app.js              # Lógica de clientes
-├── admin.js            # Lógica del panel
+├── admin.js            # Login y lógica del panel
+├── _redirects          # /acceso -> admin.html y cierre de /admin.html
 ├── functions/
+│   ├── auth-token.js   # Firma de sesión del panel
 │   └── api/
-│       └── queue.js    # API (Cloudflare Pages Function)
+│       ├── auth.js     # Login por rol
+│       ├── queue.js    # API de filas
+│       └── notify.js   # Suscripciones push
 ├── wrangler.toml       # Configuración local/deploy
 └── README.md
 ```
@@ -52,7 +56,7 @@ wrangler pages dev .
 ```bash
 git init
 git add .
-git commit -m "Turnos de Urban Afro Styles Barbershop por orden de llegada"
+git commit -m "Turnos de Turniqo por orden de llegada"
 git branch -M main
 git remote add origin https://github.com/pacificcodee-star/barberia-turnos.git
 git push -u origin main
@@ -85,23 +89,23 @@ Para que todos los clientes vean la misma fila:
    - **KV namespace:** el que creaste
 5. Guarda y vuelve a desplegar (Deployments > retry) o haz un nuevo push.
 
-Opcional (recomendado): define el PIN del barbero como variable de entorno:
-- **Settings** > **Variables and Secrets** > agrega `ADMIN_PIN` con tu PIN.
+Opcional (recomendado): define los PIN del panel como variables de entorno:
+- **Settings** > **Variables and Secrets** > agrega `ADMIN_PIN` (base), o `BUSINESS_PIN` y `BARBER_PIN` para tener credenciales distintas por rol.
 
-## 5) Cambiar el PIN del barbero
+## 5) Cambiar el PIN del panel
 
-- En el código (modo local/demo): edita `ADMIN_PIN` al inicio de `admin.js`.
-- En producción (Cloudflare): define la variable de entorno `ADMIN_PIN` en el proyecto (Settings > Variables and Secrets). El backend la usa automáticamente.
+- En producción (Cloudflare): define `ADMIN_PIN`, o define `BUSINESS_PIN` y `BARBER_PIN` por separado.
+- Opcional: define `AUTH_SECRET` para firmar las sesiones con una clave propia.
 
 > El PIN por defecto es `1234`. Cámbialo antes de compartir el enlace.
 
 ## 6) Personalizar
 
-- Cambiar el nombre: busca "Urban Afro Styles Barbershop" en `index.html`, `turno.html` y `admin.html` y reemplázalo.
+- Cambiar el nombre: busca "Turniqo" en `index.html`, `turno.html` y `/acceso` y reemplázalo.
 - Colores/tipografía: ajusta los tokens al inicio de `styles.css`.
-- Servicios del formulario: edita las opciones `<option>` en `index.html` y la lista permitida en `functions/api/queue.js`.
+- Servicios del formulario: edita los botones `data-service`/`data-duration` en `index.html` y los mapas `SERVICE_MINUTES` en `app.js`, `admin.js`, `turno.js`, `functions/api/queue.js` y `notify-worker.js`.
 
 ## Nota importante
 
 La página pública es `index.html` (compártela con tus clientes).  
-El panel `admin.html` es para el barbero; no lo publiques como enlace principal.
+El panel `/acceso` es para el negocio y los barberos; no lo publiques como enlace principal.

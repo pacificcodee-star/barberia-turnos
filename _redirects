@@ -1,0 +1,2 @@
+/acceso  /admin.html  200
+/admin.html  /acceso  301

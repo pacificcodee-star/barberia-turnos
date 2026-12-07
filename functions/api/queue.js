@@ -2,10 +2,18 @@
  * Cloudflare Pages Function: /api/queue
  * Cola de turnos por barbero (compartida con KV).
  * Binding KV: TURNOS_KV
- * Env opcional: ADMIN_PIN
+ * Env opcional: ADMIN_PIN / AUTH_SECRET (para validar sesión del panel)
  */
 
+import { verifySession } from '../auth-token.js';
+
 const STATE_KEY = 'queue_state_v2';
+const SERVICE_MINUTES = {
+  'Corte': 20,
+  'Corte y barba': 35,
+  'Barba': 15,
+  'Cejas / perfilado': 10
+};
 
 const DEFAULT_BARBER = () => ({
   lastNumber: 0,
@@ -14,6 +22,8 @@ const DEFAULT_BARBER = () => ({
   currentLastName: '',
   currentPhone: '',
   currentService: '',
+  currentDuration: 0,
+  currentStartedAt: '',
   currentCode: '',
   servedCount: 0,
   waiting: []
@@ -46,6 +56,12 @@ function cleanName(name) {
 
 function cleanId(id) {
   return String(id || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40);
+}
+
+function serviceDuration(service, explicit) {
+  const n = toInt(explicit);
+  if (n > 0) return Math.min(n, 180);
+  return SERVICE_MINUTES[String(service || '').trim()] || 15;
 }
 
 function cleanService(service) {
@@ -86,6 +102,8 @@ function normalizeBarber(b) {
   base.currentLastName = typeof b.currentLastName === 'string' ? b.currentLastName.slice(0, 60) : '';
   base.currentPhone = typeof b.currentPhone === 'string' ? b.currentPhone.slice(0, 20) : '';
   base.currentService = typeof b.currentService === 'string' ? b.currentService.slice(0, 60) : '';
+  base.currentDuration = serviceDuration(base.currentService, b.currentDuration);
+  base.currentStartedAt = typeof b.currentStartedAt === 'string' ? b.currentStartedAt : '';
   base.currentCode = typeof b.currentCode === 'string' ? cleanCode(b.currentCode) : '';
   base.servedCount = toInt(b.servedCount);
   base.waiting = Array.isArray(b.waiting)
@@ -95,6 +113,7 @@ function normalizeBarber(b) {
         lastName: typeof (item && item.lastName) === 'string' ? item.lastName.slice(0, 60) : '',
         phone: typeof (item && item.phone) === 'string' ? item.phone.slice(0, 20) : '',
         service: typeof (item && item.service) === 'string' ? item.service.slice(0, 60) : '',
+        duration: serviceDuration(item && item.service, item && item.duration),
         code: typeof (item && item.code) === 'string' ? cleanCode(item.code) : '',
         joinedAt: typeof (item && item.joinedAt) === 'string' ? item.joinedAt : ''
       })).filter((item) => item.number > 0)
@@ -178,6 +197,7 @@ function removeTurn(state, barberId, code) {
       lastName: barber.currentLastName,
       phone: barber.currentPhone,
       service: barber.currentService,
+      duration: barber.currentDuration,
       code: barber.currentCode,
       joinedAt: ''
     };
@@ -186,16 +206,23 @@ function removeTurn(state, barberId, code) {
     barber.currentLastName = '';
     barber.currentPhone = '';
     barber.currentService = '';
+    barber.currentDuration = 0;
+    barber.currentStartedAt = '';
     barber.currentCode = '';
     return { item };
   }
   return null;
 }
 
-function requirePin(body, env) {
-  const expected = String(env.ADMIN_PIN || '1234');
-  const got = String((body && body.pin) || '');
-  return got && got === expected;
+async function requireAuth(body, env) {
+  const token = String((body && body.token) || '');
+  if (!token) return false;
+  const secret = String(env.AUTH_SECRET || env.ADMIN_PIN || '1234');
+  let session;
+  try { session = await verifySession(token, secret); } catch { return false; }
+  if (!session) return false;
+  if (session.role === 'barbero' && cleanId(body && body.barberId) !== cleanId(session.barberId)) return false;
+  return true;
 }
 
 export async function onRequestGet(context) {
@@ -237,6 +264,7 @@ export async function onRequestPost(context) {
       lastName,
       phone,
       service,
+      duration: serviceDuration(service, body.duration),
       code,
       joinedAt: new Date().toISOString()
     });
@@ -268,15 +296,33 @@ export async function onRequestPost(context) {
       lastName: item.lastName || '',
       phone: item.phone || '',
       service: item.service || '',
+      duration: serviceDuration(item.service, body.duration || item.duration),
       code: newCode,
       joinedAt: new Date().toISOString()
     });
     await writeState(env, state);
+    // Migrar la suscripción de notificaciones al código nuevo.
+    const oldSubKey = 'notify_sub_' + oldCode;
+    const storedSub = await env.TURNOS_KV.get(oldSubKey);
+    if (storedSub) {
+      try {
+        const sub = JSON.parse(storedSub);
+        sub.code = newCode;
+        sub.notifiedSoon = false;
+        sub.notifiedNow = false;
+        await env.TURNOS_KV.put('notify_sub_' + newCode, JSON.stringify(sub));
+        await env.TURNOS_KV.delete(oldSubKey);
+      } catch { /* ignorar suscripción inválida */ }
+    }
     return json({ state: state, number: nextNumber, code: newCode }, 200);
   }
 
   if (action === 'next' || action === 'done' || action === 'reset') {
-    if (!requirePin(body, env)) return json({ error: 'PIN incorrecto.' }, 401);
+    if (!(await requireAuth(body, env))) return json({ error: 'Inicia sesión en /acceso para gestionar la fila.' }, 401);
+    if (action === 'reset' && body && body.barberId === 'all') {
+      const tokenSession = await verifySession(String(body.token || ''), String(env.AUTH_SECRET || env.ADMIN_PIN || '1234')).catch(() => null);
+      if (!tokenSession || tokenSession.role !== 'negocio') return json({ error: 'Solo el acceso de negocio puede reiniciar todas las filas.' }, 403);
+    }
   }
 
   if (action === 'next') {
@@ -289,6 +335,8 @@ export async function onRequestPost(context) {
       barber.currentLastName = '';
       barber.currentPhone = '';
       barber.currentService = '';
+      barber.currentDuration = 0;
+      barber.currentStartedAt = '';
       barber.currentCode = '';
     }
     if (barber.waiting.length > 0) {
@@ -298,6 +346,8 @@ export async function onRequestPost(context) {
       barber.currentLastName = next.lastName || '';
       barber.currentPhone = next.phone || '';
       barber.currentService = next.service || '';
+      barber.currentDuration = serviceDuration(next.service, next.duration);
+      barber.currentStartedAt = new Date().toISOString();
       barber.currentCode = next.code || '';
     }
     await writeState(env, state);
@@ -314,6 +364,8 @@ export async function onRequestPost(context) {
       barber.currentLastName = '';
       barber.currentPhone = '';
       barber.currentService = '';
+      barber.currentDuration = 0;
+      barber.currentStartedAt = '';
       barber.currentCode = '';
     }
     await writeState(env, state);

@@ -7,6 +7,12 @@ const SUB_PREFIX = 'notify_sub_';
 const VAPID_PUBLIC_KEY = 'BG5jmpLSqdVbdfCmN2DSF70DPG_WSQx3bHSFPIfM6qSwm67vLuee_gPx27-XFcw8XGG2H0ln2___kjPq21Yxmeg';
 const VAPID_SUBJECT = 'mailto:notificaciones@barberia-turnos.pages.dev';
 const MINUTES_PER_TURN = 15;
+const SERVICE_MINUTES = {
+  'Corte': 20,
+  'Corte y barba': 35,
+  'Barba': 15,
+  'Cejas / perfilado': 10
+};
 const encoder = new TextEncoder();
 
 export default {
@@ -101,21 +107,43 @@ async function sendPush(sub, payload, env) {
   return 'sent';
 }
 
+function serviceDuration(service, explicit) {
+  const n = Number(explicit);
+  if (Number.isFinite(n) && n > 0) return Math.min(Math.floor(n), 180);
+  return SERVICE_MINUTES[String(service || '').trim()] || 15;
+}
+
+function estimatedMinutesLeft(barber, waitingIndex) {
+  const now = Date.now();
+  let ms = 0;
+  if (barber.currentNumber > 0) {
+    const duration = serviceDuration(barber.currentService, barber.currentDuration) * 60000;
+    const started = Date.parse(barber.currentStartedAt || '');
+    const elapsed = Number.isFinite(started) ? Math.max(0, now - started) : 0;
+    ms += Math.max(0, duration - elapsed);
+  }
+  const waiting = Array.isArray(barber.waiting) ? barber.waiting : [];
+  for (let i = 0; i < waitingIndex; i++) {
+    ms += serviceDuration(waiting[i] && waiting[i].service, waiting[i] && waiting[i].duration) * 60000;
+  }
+  return Math.ceil(ms / 60000);
+}
+
 function findTurn(state, code) {
   if (!state || !state.barbers) return null;
   for (const barber of Object.values(state.barbers)) {
     if (!barber) continue;
     if (String(barber.currentCode || '').toUpperCase() === code && barber.currentNumber > 0) {
-      return { type: 'current' };
+      return { type: 'current', barber };
     }
     const waiting = Array.isArray(barber.waiting) ? barber.waiting : [];
     const index = waiting.findIndex((item) => String(item && item.code || '').toUpperCase() === code);
-    if (index >= 0) return { type: 'waiting', index };
+    if (index >= 0) return { type: 'waiting', index, barber };
   }
   return null;
 }
 
-export { encryptPayload, vapidToken, findTurn };
+export { encryptPayload, vapidToken, findTurn, estimatedMinutesLeft };
 
 async function run(env) {
   if (!env.TURNOS_KV) return;
@@ -134,12 +162,15 @@ async function run(env) {
     const found = findTurn(state, String(sub.code || '').toUpperCase());
     if (!found) { await env.TURNOS_KV.delete(key.name); continue; }
 
-    const minutesLeft = found.type === 'current' ? 0 : (found.index + 1) * MINUTES_PER_TURN;
-    if (minutesLeft > MINUTES_PER_TURN) continue;
+    const minutesLeft = found.type === 'current' ? 0 : estimatedMinutesLeft(found.barber, found.index);
+    if (minutesLeft > MINUTES_PER_TURN) {
+      if (sub.notifiedSoon) { sub.notifiedSoon = false; await env.TURNOS_KV.put(key.name, JSON.stringify(sub)); }
+      continue;
+    }
 
     const payload = found.type === 'current'
       ? { title: '¡Es tu turno!', body: 'Pasa con tu barbero.', tag: 'turno-' + sub.code, url: '/turno?code=' + sub.code }
-      : { title: 'Faltan 15 minutos para tu turno', body: 'Tu turno está por llegar. Prepárate.', tag: 'turno-' + sub.code, url: '/turno?code=' + sub.code };
+      : { title: 'Faltan ' + minutesLeft + ' minutos para tu turno', body: 'Tu turno está por llegar. Prepárate.', tag: 'turno-' + sub.code, url: '/turno?code=' + sub.code };
 
     if (found.type === 'current' && sub.notifiedNow) continue;
     if (found.type === 'waiting' && sub.notifiedSoon) continue;

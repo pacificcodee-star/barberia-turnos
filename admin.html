@@ -8,11 +8,11 @@
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1f5a43" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="Turnos" />
+  <meta name="apple-mobile-web-app-title" content="Turniqo" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" href="icon-192.png" />
   <meta name="robots" content="noindex">
-  <title>Panel barbero | Turnos</title>
+  <title>Acceso | Turniqo</title>
   <link rel="icon" type="image/png" href="icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -24,13 +24,15 @@
 
   <header class="site-header">
     <div class="wrap header-inner">
-      <div class="brand" aria-label="Urban Afro Styles Barbershop">
+      <div class="brand" aria-label="Turniqo">
         <img class="brand-logo" src="logo.png" alt="" aria-hidden="true">
         <div class="brand-name">
-          <span class="brand-overline">Urban Afro Styles Barbershop</span>
-          <span class="brand-title">Panel del barbero</span>
+          <span class="brand-title">Acceso al panel</span>
         </div>
       </div>
+      <button type="button" class="btn btn-ghost btn-small" id="btn-logout" hidden>
+        <span class="btn-label">Cerrar sesión</span>
+      </button>
       <a class="header-back" href="index.html">
         <svg viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true"><path d="M10 3 5 8l5 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
         <span>Ver pantalla de clientes</span>
@@ -41,33 +43,56 @@
   <main id="contenido" class="wrap main" tabindex="-1">
     <section class="hero" aria-label="Panel de control">
       <p class="eyebrow">Control de turnos</p>
-      <h1 class="hero-title">Panel del <span class="hero-accent">barbero.</span></h1>
-      <p class="hero-lead">Selecciona tu perfil, llama al siguiente cliente y lleva el control de la fila.</p>
+      <h1 class="hero-title" id="admin-hero-title">Panel del <span class="hero-accent">negocio.</span></h1>
+      <p class="hero-lead" id="admin-hero-lead">Gestiona las filas de todos los barberos desde un solo lugar.</p>
     </section>
 
-    <section class="card card-pin" id="pin-card" aria-labelledby="pin-titulo">
+    <section class="card card-pin" id="login-card" aria-labelledby="login-titulo">
       <div class="section-head" style="margin-bottom: 20px;">
         <div>
           <p class="section-kicker">Acceso</p>
-          <h2 class="section-title" id="pin-titulo" style="font-size:1.5rem;">Ingresa el PIN</h2>
-          <p class="section-sub">Este panel es solo para el equipo de Urban Afro Styles Barbershop.</p>
+          <h2 class="section-title" id="login-titulo" style="font-size:1.5rem;">Ingresa a tu panel</h2>
+          <p class="section-sub">Cada acceso tiene su propio dashboard.</p>
         </div>
       </div>
-      <form id="form-pin" class="pin-form" novalidate>
-        <div class="field">
-          <label class="field-label" for="pin">PIN</label>
-          <input class="input input-pin" id="pin" name="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12" aria-describedby="pin-error" placeholder="••••">
-          <p class="field-error" id="pin-error" role="status" aria-live="polite"></p>
+      <form id="form-login" class="pin-form" novalidate>
+        <fieldset class="role-fieldset">
+          <legend class="field-label">Tipo de acceso</legend>
+          <div class="role-options">
+            <label class="role-option">
+              <input type="radio" name="login-role" value="negocio" checked>
+              <span class="role-option-body">
+                <strong>Negocio</strong>
+                <small>Ver y gestionar todos los barberos</small>
+              </span>
+            </label>
+            <label class="role-option">
+              <input type="radio" name="login-role" value="barbero">
+              <span class="role-option-body">
+                <strong>Barbero</strong>
+                <small>Gestionar solo mi fila</small>
+              </span>
+            </label>
+          </div>
+        </fieldset>
+        <div class="field" id="login-barber-field" hidden>
+          <label class="field-label" for="login-barbero">Tu perfil de barbero</label>
+          <select class="input" id="login-barbero" name="login-barbero"></select>
         </div>
-        <button type="submit" class="btn btn-primary" id="btn-pin" style="width:auto;">
+        <div class="field">
+          <label class="field-label" for="login-pin">PIN</label>
+          <input class="input input-pin" id="login-pin" name="pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12" aria-describedby="login-error" placeholder="••••">
+          <p class="field-error" id="login-error" role="status" aria-live="polite"></p>
+        </div>
+        <button type="submit" class="btn btn-primary" id="btn-login" style="width:auto;">
           <span class="btn-label">Entrar</span>
         </button>
       </form>
-      <p class="panel-note">PIN por defecto: <strong>1234</strong>. Cámbialo con la variable <code>ADMIN_PIN</code> en Cloudflare.</p>
+      <p class="panel-note">PIN por defecto: <strong>1234</strong>. Puedes separar los accesos con <code>BUSINESS_PIN</code> y <code>BARBER_PIN</code> en Cloudflare.</p>
     </section>
 
     <div id="panel-admin" class="admin-panel" hidden>
-      <section class="section" aria-labelledby="elige-barbero-titulo">
+      <section class="section" id="paso-barberos" aria-labelledby="elige-barbero-titulo">
         <div class="section-head">
           <div>
             <p class="section-kicker">Paso 1</p>
@@ -146,7 +171,8 @@
             <div class="danger-zone">
               <p class="danger-zone-label">Zona de control</p>
               <button type="button" class="btn btn-danger-ghost btn-small" id="btn-reiniciar">Reiniciar fila de este barbero</button>
-              <p class="danger-zone-note">Borra la fila y el turno actual del barbero seleccionado. No afecta a los demás.</p>
+              <button type="button" class="btn btn-danger-ghost btn-small" id="btn-reiniciar-todo" hidden>Reiniciar todas las filas</button>
+              <p class="danger-zone-note">Borra la fila y el turno actual. El acceso de negocio puede reiniciar todas las filas.</p>
             </div>
           </div>
 
@@ -178,7 +204,7 @@
 
   <footer class="site-footer">
     <div class="wrap footer-inner">
-      <p class="footer-brand"><span class="footer-mark" aria-hidden="true">✂</span><span>Urban Afro Styles Barbershop</span></p>
+      <p class="footer-brand"><img class="footer-logo" src="logo.png" alt="Turniqo"></p>
       <p class="footer-note">Panel interno. No compartas este enlace con clientes.</p>
     </div>
   </footer>

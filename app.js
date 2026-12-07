@@ -1,5 +1,5 @@
 ﻿/**
- * Turnos Urban Afro Styles Barbershop - Cliente
+ * Turnos Turniqo - Cliente
  * Flujo: barbero -> servicio -> datos -> turno con QR/código.
  */
 (function () {
@@ -15,6 +15,13 @@
     { id: 'miguel', name: 'Miguel', role: 'Barba y perfilado', photo: 'https://images.unsplash.com/photo-1621605815971-fbc98d665033?auto=format&fit=crop&w=400&h=400&q=75' },
     { id: 'andres', name: 'Andrés', role: 'Corte moderno y tijera', photo: 'https://images.unsplash.com/photo-1599351431202-1e0f0137899a?auto=format&fit=crop&w=400&h=400&q=75' }
   ];
+
+  var SERVICE_MINUTES = {
+    'Corte': 20,
+    'Corte y barba': 35,
+    'Barba': 15,
+    'Cejas / perfilado': 10
+  };
 
   var state = { lastNumber: 0, barbers: {} };
   var selectedBarberId = '';
@@ -72,7 +79,14 @@
 
   // --- helpers ---
   function defaultBarberState() {
-    return { lastNumber: 0, currentNumber: 0, currentName: '', currentLastName: '', currentPhone: '', currentService: '', currentCode: '', servedCount: 0, waiting: [] };
+    return { lastNumber: 0, currentNumber: 0, currentName: '', currentLastName: '', currentPhone: '', currentService: '', currentDuration: 0, currentCode: '', servedCount: 0, waiting: [] };
+  }
+  function serviceDuration(service) {
+    if (SERVICE_MINUTES[service]) return SERVICE_MINUTES[service];
+    for (var i = 0; i < serviceOptionBtns.length; i++) {
+      if (serviceOptionBtns[i].dataset.service === service) return toInt(serviceOptionBtns[i].dataset.duration);
+    }
+    return 15;
   }
   function nextBarberNumber(s, b) {
     var next = (toInt(b.lastNumber) || 0) + 1;
@@ -110,6 +124,7 @@
     base.currentLastName = typeof b.currentLastName === 'string' ? b.currentLastName : '';
     base.currentPhone = typeof b.currentPhone === 'string' ? b.currentPhone : '';
     base.currentService = typeof b.currentService === 'string' ? b.currentService : '';
+    base.currentDuration = toInt(b.currentDuration) || serviceDuration(base.currentService);
     base.currentCode = typeof b.currentCode === 'string' ? cleanCode(b.currentCode) : '';
     base.servedCount = toInt(b.servedCount);
     base.waiting = Array.isArray(b.waiting) ? b.waiting.map(function (item) {
@@ -119,6 +134,7 @@
         lastName: typeof item.lastName === 'string' ? item.lastName : '',
         phone: typeof item.phone === 'string' ? item.phone : '',
         service: typeof item.service === 'string' ? item.service : '',
+        duration: toInt(item.duration) || serviceDuration(item.service),
         code: typeof item.code === 'string' ? cleanCode(item.code) : '',
         joinedAt: typeof item.joinedAt === 'string' ? item.joinedAt : ''
       };
@@ -142,6 +158,7 @@
       p.code = cleanCode(p.code);
       p.lastName = typeof p.lastName === 'string' ? p.lastName : '';
       p.phone = typeof p.phone === 'string' ? p.phone : '';
+      p.duration = toInt(p.duration) || serviceDuration(p.service);
       return p;
     } catch (e) { return null; }
   }
@@ -190,7 +207,7 @@
   }
   async function joinQueue(barberId, name, lastName, phone, service, code) {
     try {
-      state = await apiPost({ action: 'join', barberId: barberId, name: name, lastName: lastName, phone: phone, service: service, code: code });
+      state = await apiPost({ action: 'join', barberId: barberId, name: name, lastName: lastName, phone: phone, service: service, duration: serviceDuration(service), code: code });
       saveLocal(state);
       return state;
     } catch (e) {
@@ -198,7 +215,7 @@
       state = loadLocal();
       var b = state.barbers[barberId] || defaultBarberState();
       var next = nextBarberNumber(state, b);
-      b.waiting.push({ number: next, name: name, lastName: lastName, phone: phone, service: service, code: code, joinedAt: new Date().toISOString() });
+      b.waiting.push({ number: next, name: name, lastName: lastName, phone: phone, service: service, duration: serviceDuration(service), code: code, joinedAt: new Date().toISOString() });
       state.barbers[barberId] = b;
       saveLocal(state);
       return state;
@@ -214,7 +231,7 @@
     if (cleanCode(b.currentCode) === needle && b.currentNumber > 0) {
       var item = {
         number: b.currentNumber, name: b.currentName, lastName: b.currentLastName,
-        phone: b.currentPhone, service: b.currentService, code: b.currentCode
+        phone: b.currentPhone, service: b.currentService, duration: b.currentDuration, code: b.currentCode
       };
       b.currentNumber = 0;
       b.currentName = '';
@@ -259,13 +276,13 @@
     var newCode = makeClientCode(mine.barberId, getBarberState(mine.barberId).lastNumber + 1);
     try {
       var data = await apiPostRaw({
-        action: 'reassign', barberId: mine.barberId, code: mine.code, newCode: newCode
+        action: 'reassign', barberId: mine.barberId, code: mine.code, newCode: newCode, duration: serviceDuration(mine.service)
       });
       state = normalizeState(data.state || data);
       saveLocal(state);
       setMyTurn({
         number: toInt(data.number), name: mine.name, lastName: mine.lastName,
-        phone: mine.phone, service: mine.service, barberId: mine.barberId,
+        phone: mine.phone, service: mine.service, duration: serviceDuration(mine.service), barberId: mine.barberId,
         code: cleanCode(data.code) || newCode
       });
     } catch (e) {
@@ -282,6 +299,7 @@
       b.waiting.push({
         number: next, name: item.name || mine.name, lastName: item.lastName || mine.lastName,
         phone: item.phone || mine.phone, service: item.service || mine.service,
+        duration: item.duration || serviceDuration(item.service || mine.service),
         code: newCode, joinedAt: new Date().toISOString()
       });
       local.barbers[mine.barberId] = b;
@@ -290,6 +308,7 @@
       setMyTurn({
         number: next, name: item.name || mine.name, lastName: item.lastName || mine.lastName,
         phone: item.phone || mine.phone, service: item.service || mine.service,
+        duration: item.duration || serviceDuration(item.service || mine.service),
         barberId: mine.barberId, code: newCode
       });
     }
@@ -401,7 +420,8 @@
     for (var i = 0; i < serviceOptionBtns.length; i++) {
       if (serviceOptionBtns[i].dataset.service === serviceInput.value) { price = serviceOptionBtns[i].dataset.price || ''; break; }
     }
-    if (summaryService) summaryService.textContent = serviceInput.value ? (serviceInput.value + (price ? ' (' + price + ')' : '')) : '—';
+    var duration = serviceInput.value ? serviceDuration(serviceInput.value) : 0;
+    if (summaryService) summaryService.textContent = serviceInput.value ? (serviceInput.value + (price ? ' (' + price + ' · ' + duration + ' min)' : ' (' + duration + ' min)')) : '—';
   }
 
   function setService(value) {
@@ -530,12 +550,12 @@
       var b = BARBERS[i];
       var bs = getBarberState(b.id);
       if (cleanCode(bs.currentCode) === needle && bs.currentNumber > 0) {
-        return { type: 'current', barber: b, barberState: bs, number: bs.currentNumber, name: bs.currentName, lastName: bs.currentLastName, phone: bs.currentPhone, service: bs.currentService, code: bs.currentCode };
+        return { type: 'current', barber: b, barberState: bs, number: bs.currentNumber, name: bs.currentName, lastName: bs.currentLastName, phone: bs.currentPhone, service: bs.currentService, duration: bs.currentDuration, code: bs.currentCode };
       }
       for (var j = 0; j < bs.waiting.length; j++) {
         var item = bs.waiting[j];
         if (cleanCode(item.code) === needle) {
-          return { type: 'waiting', barber: b, barberState: bs, number: item.number, name: item.name, lastName: item.lastName, phone: item.phone, service: item.service, code: item.code, ahead: j };
+          return { type: 'waiting', barber: b, barberState: bs, number: item.number, name: item.name, lastName: item.lastName, phone: item.phone, service: item.service, duration: item.duration, code: item.code, ahead: j };
         }
       }
     }
@@ -566,7 +586,7 @@
           '<p class="ticket-for">Con <span class="ticket-for-name">' + escapeHtml(result.barber.name) + '</span></p>' +
           '<p class="ticket-name">Nombre: ' + escapeHtml(displayName) + '</p>' +
           (result.phone ? '<p class="ticket-phone">WhatsApp: ' + escapeHtml(result.phone) + '</p>' : '') +
-          (result.service ? '<p class="ticket-service">Servicio: ' + escapeHtml(result.service) + '</p>' : '') +
+          (result.service ? '<p class="ticket-service">Servicio: ' + escapeHtml(result.service) + (result.duration ? ' · ' + result.duration + ' min' : '') + '</p>' : '') +
           '<div class="ticket-status ' + statusClass + '"><span>' + statusText + '</span></div>' +
         '</div>' +
         '<div class="lookup-found-code">' +
@@ -655,7 +675,7 @@
           break;
         }
       }
-      setMyTurn({ number: myNumber, name: name, lastName: lastName, phone: myPhone, service: service, barberId: barberId, code: myCode });
+      setMyTurn({ number: myNumber, name: name, lastName: lastName, phone: myPhone, service: service, duration: serviceDuration(service), barberId: barberId, code: myCode });
       form.reset();
       clearServiceSelection();
       barberSelect.value = barberId;

@@ -13,6 +13,9 @@
   var btnOn = document.getElementById('btn-notify-activar');
   var btnOff = document.getElementById('btn-notify-omitir');
   var regPromise = null;
+  var updateReady = false;
+  var reloading = false;
+  var hadController = false;
   var lastFocused = null;
   var busy = false;
 
@@ -93,13 +96,40 @@
     return arr;
   }
 
+  function setupAutoUpdate(reg) {
+    if (hadController) {
+      reg.addEventListener('updatefound', function () {
+        var next = reg.installing;
+        if (!next) return;
+        next.addEventListener('statechange', function () {
+          if (next.state === 'installed' && navigator.serviceWorker.controller) {
+            updateReady = true;
+            if (next.postMessage) next.postMessage({ type: 'SKIP_WAITING' });
+          }
+        });
+      });
+    }
+    function check() { reg.update().catch(function () {}); }
+    check();
+    window.setInterval(check, 60000);
+    window.addEventListener('online', check);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (!updateReady || reloading) return;
+      reloading = true;
+      window.location.reload();
+    });
+  }
+
   function getRegistration() {
     if (!('serviceWorker' in navigator)) return Promise.reject(new Error('Service worker no disponible.'));
     if (!regPromise) {
+      hadController = !!navigator.serviceWorker.controller;
       regPromise = navigator.serviceWorker.register('/sw.js', { scope: '/' })
         .catch(function () { return navigator.serviceWorker.getRegistration('/'); })
         .then(function (reg) {
           if (!reg) throw new Error('No se pudo registrar el service worker.');
+          setupAutoUpdate(reg);
           return reg;
         })
         .catch(function (err) { regPromise = null; throw err; });

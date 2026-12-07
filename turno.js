@@ -15,6 +15,13 @@
     { id: 'andres', name: 'Andrés' }
   ];
 
+  var SERVICE_MINUTES = {
+    'Corte': 20,
+    'Corte y barba': 35,
+    'Barba': 15,
+    'Cejas / perfilado': 10
+  };
+
   var state = { lastNumber: 0, barbers: {} };
   var pollTimer = null;
   var currentCode = '';
@@ -37,11 +44,16 @@
 
   function toInt(v) { var n = Number(v); return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0; }
   function cleanCode(v) { return String(v || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 24); }
+  function serviceDuration(service, explicit) {
+    var n = toInt(explicit);
+    if (n > 0) return n;
+    return SERVICE_MINUTES[String(service || '').trim()] || 15;
+  }
   function fullName(name, lastName) { return (String(name || '').trim() + ' ' + String(lastName || '').trim()).trim(); }
   function escapeHtml(str) { return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
   function getBarber(id) { for (var i = 0; i < BARBERS.length; i++) if (BARBERS[i].id === id) return BARBERS[i]; return null; }
 
-  function defaultBarberState() { return { lastNumber: 0, currentNumber: 0, currentName: '', currentLastName: '', currentPhone: '', currentService: '', currentCode: '', servedCount: 0, waiting: [] }; }
+  function defaultBarberState() { return { lastNumber: 0, currentNumber: 0, currentName: '', currentLastName: '', currentPhone: '', currentService: '', currentDuration: 0, currentCode: '', servedCount: 0, waiting: [] }; }
   function normalizeState(s) {
     var out = { lastNumber: 0, barbers: {} };
     if (!s || typeof s !== 'object') return out;
@@ -59,6 +71,7 @@
     base.currentLastName = typeof b.currentLastName === 'string' ? b.currentLastName : '';
     base.currentPhone = typeof b.currentPhone === 'string' ? b.currentPhone : '';
     base.currentService = typeof b.currentService === 'string' ? b.currentService : '';
+    base.currentDuration = serviceDuration(base.currentService, b.currentDuration);
     base.currentCode = typeof b.currentCode === 'string' ? cleanCode(b.currentCode) : '';
     base.servedCount = toInt(b.servedCount);
     base.waiting = Array.isArray(b.waiting) ? b.waiting.map(function (item) {
@@ -68,6 +81,7 @@
         lastName: typeof item.lastName === 'string' ? item.lastName : '',
         phone: typeof item.phone === 'string' ? item.phone : '',
         service: typeof item.service === 'string' ? item.service : '',
+        duration: serviceDuration(item.service, item.duration),
         code: typeof item.code === 'string' ? cleanCode(item.code) : '',
         joinedAt: typeof item.joinedAt === 'string' ? item.joinedAt : ''
       };
@@ -110,12 +124,12 @@
       var b = BARBERS[i];
       var bs = getBarberState(b.id);
       if (cleanCode(bs.currentCode) === needle && bs.currentNumber > 0) {
-        return { type: 'current', barber: b, barberState: bs, number: bs.currentNumber, name: bs.currentName, lastName: bs.currentLastName, phone: bs.currentPhone, service: bs.currentService, code: bs.currentCode };
+        return { type: 'current', barber: b, barberState: bs, number: bs.currentNumber, name: bs.currentName, lastName: bs.currentLastName, phone: bs.currentPhone, service: bs.currentService, duration: bs.currentDuration, code: bs.currentCode };
       }
       for (var j = 0; j < bs.waiting.length; j++) {
         var item = bs.waiting[j];
         if (cleanCode(item.code) === needle) {
-          return { type: 'waiting', barber: b, barberState: bs, number: item.number, name: item.name, lastName: item.lastName, phone: item.phone, service: item.service, code: item.code, ahead: j };
+          return { type: 'waiting', barber: b, barberState: bs, number: item.number, name: item.name, lastName: item.lastName, phone: item.phone, service: item.service, duration: item.duration, code: item.code, ahead: j };
         }
       }
     }
@@ -143,7 +157,7 @@
     var dn = fullName(result.name, result.lastName) || result.name || 'Cliente';
     tNombre.textContent = 'Nombre: ' + dn;
     tTelefono.textContent = result.phone ? ('WhatsApp: ' + result.phone) : '';
-    tServicio.textContent = result.service ? ('Servicio: ' + result.service) : '';
+    tServicio.textContent = result.service ? ('Servicio: ' + result.service + (result.duration ? ' · ' + result.duration + ' min' : '')) : '';
 
     tEstado.className = 'ticket-status';
     tPosicion.textContent = '';
@@ -160,7 +174,7 @@
     tCodigo.textContent = result.code;
     tQr.src = qrUrl(result.code);
     tQr.alt = 'Código QR del turno ' + result.code;
-    document.title = 'Turno #' + result.number + ' | Urban Afro Styles Barbershop';
+    document.title = 'Turno #' + result.number + ' | Turniqo';
   }
 
   async function refresh() {

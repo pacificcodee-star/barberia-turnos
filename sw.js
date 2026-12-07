@@ -1,5 +1,5 @@
 /* Service worker: app shell + notificaciones push */
-const CACHE_NAME = 'barberia-turnos-v6';
+const CACHE_NAME = 'barberia-turnos-v8';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -8,7 +8,7 @@ const APP_SHELL = [
   '/pwa.js',
   '/turno',
   '/turno.js',
-  '/admin.html',
+  '/acceso',
   '/admin.js',
   '/manifest.webmanifest',
   '/icon-192.png',
@@ -52,10 +52,14 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
+});
+
 self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch (e) { data = {}; }
-  const title = data.title || 'Turnos Urban Afro Styles Barbershop';
+  const title = data.title || 'Turniqo';
   const options = {
     body: data.body || '',
     icon: '/icon-192.png',
