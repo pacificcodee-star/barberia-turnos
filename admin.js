@@ -229,6 +229,13 @@
     return configBarbers().filter(function (b) { return b && b.active !== false; });
   }
 
+  function userForBarber(barberId) {
+    for (var i = 0; i < users.length; i++) {
+      if (users[i] && users[i].barberId === barberId && users[i].role !== 'negocio') return users[i];
+    }
+    return null;
+  }
+
   function getBarber(id) {
     var list = configBarbers();
     for (var i = 0; i < list.length; i++) if (list[i] && list[i].id === id) return list[i];
@@ -302,12 +309,6 @@
     if (opSelect) {
       fillSelect(opSelect, options, selectedBarberId);
       opSelect.disabled = !isBusiness() || options.length <= 1;
-    }
-
-    var userSelect = $('user-barber');
-    if (userSelect) {
-      fillSelect(userSelect, configBarbers().filter(function (b) { return b.active !== false; })
-        .map(function (b) { return { value: b.id, label: b.name }; }), '');
     }
 
     var reportSelect = $('report-barber');
@@ -503,6 +504,7 @@
 
   var ICON_EDIT = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>';
   var ICON_TRASH = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="M19 6l-1 14H6L5 6"></path><path d="M10 11v6M14 11v6"></path></svg>';
+  var ICON_KEY = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="4"></circle><path d="m11 11 9 9"></path><path d="m17 17 2-2"></path><path d="m14 14 2-2"></path></svg>';
 
   function renderBarberTable() {
     var wrap = $('barber-rows');
@@ -550,10 +552,18 @@
       info.appendChild(strong);
       info.appendChild(role);
       info.appendChild(badge);
+      var access = userForBarber(b.id);
+      if (access) {
+        var accessLine = document.createElement('span');
+        accessLine.className = 'team-access';
+        accessLine.textContent = 'Acceso: ' + access.username;
+        info.appendChild(accessLine);
+      }
 
       var actions = document.createElement('div');
       actions.className = 'team-actions';
       actions.appendChild(iconButton('edit-barber', b.id, 'Editar a ' + b.name, ICON_EDIT));
+      if (access) actions.appendChild(iconButton('delete-access', access.id, 'Quitar acceso de ' + b.name, ICON_KEY));
       actions.appendChild(iconButton('delete-barber', b.id, 'Eliminar a ' + b.name, ICON_TRASH, 'is-danger'));
 
       card.appendChild(photo);
@@ -625,44 +635,6 @@
     for (var i = 0; i < boxes.length; i++) boxes[i].checked = closed.indexOf(toInt(boxes[i].value)) >= 0;
   }
 
-  function renderUserTable() {
-    var body = $('user-rows');
-    if (!body) return;
-    body.innerHTML = '';
-    if (!isBusiness()) return;
-    if (!users.length) {
-      body.innerHTML = '<tr><td colspan="3" class="dash-empty-row">Solo existe el acceso del negocio.</td></tr>';
-      return;
-    }
-    users.forEach(function (u) {
-      var tr = document.createElement('tr');
-      var who = document.createElement('td');
-      var strong = document.createElement('strong');
-      strong.textContent = u.username;
-      var small = document.createElement('small');
-      small.textContent = u.role === 'negocio' ? 'Administración' : (u.name || 'Barbero');
-      who.appendChild(strong);
-      who.appendChild(small);
-      var assigned = document.createElement('td');
-      var assignedBarber = getBarber(u.barberId);
-      assigned.textContent = u.role === 'negocio' ? 'Todos' : (assignedBarber ? assignedBarber.name : 'Sin asignar');
-      var actions = document.createElement('td');
-      actions.className = 'dash-row-actions';
-      if (u.id !== 'root') {
-        actions.appendChild(iconButton('delete-user', u.id, 'Eliminar acceso de ' + u.username, ICON_TRASH, 'is-danger'));
-      } else {
-        var main = document.createElement('span');
-        main.className = 'dash-status';
-        main.textContent = 'Principal';
-        actions.appendChild(main);
-      }
-      tr.appendChild(who);
-      tr.appendChild(assigned);
-      tr.appendChild(actions);
-      body.appendChild(tr);
-    });
-  }
-
   function renderReports() {
     var sales = scopedSales();
     var range = $('report-range') ? $('report-range').value : '7';
@@ -721,7 +693,6 @@
     renderBarberTable();
     renderServiceTable();
     renderConfigForm();
-    renderUserTable();
     fillSelects();
   }
 
@@ -951,6 +922,13 @@
     $('barber-role').value = b.role || '';
     setBarberPhoto(b.photo || '');
     $('barber-active').checked = b.active !== false;
+    var access = userForBarber(id);
+    $('barber-username').value = access ? access.username : '';
+    $('barber-password').value = '';
+    $('barber-password').placeholder = access ? 'Dejar vacío para mantenerla' : 'Mínimo 6 caracteres';
+    $('barber-access-note').textContent = access
+      ? 'Este barbero ya tiene acceso. Puedes cambiar el usuario o la contraseña.'
+      : 'Crea el usuario con el que este barbero entrará a su fila.';
     $('barber-cancel').hidden = false;
     $('barber-form-title').textContent = 'Editar barbero';
     $('barber-form-desc').textContent = 'Actualiza sus datos y su foto.';
@@ -964,6 +942,10 @@
     $('barber-id').value = '';
     setBarberPhoto('');
     $('barber-active').checked = true;
+    $('barber-username').value = '';
+    $('barber-password').value = '';
+    $('barber-password').placeholder = 'Mínimo 6 caracteres';
+    $('barber-access-note').textContent = 'Crea el usuario con el que este barbero entrará a su fila.';
     $('barber-cancel').hidden = true;
     $('barber-form-title').textContent = 'Nuevo barbero';
     $('barber-form-desc').textContent = 'Sus datos aparecerán en la página principal.';
@@ -1054,6 +1036,17 @@
       var name = $('barber-name').value.trim();
       if (!name) { $('barber-error').textContent = 'Escribe el nombre del barbero.'; $('barber-name').focus(); return; }
       var id = editingBarberId || slug(name) || ('b_' + Date.now().toString(36));
+      var accessUser = $('barber-username').value.trim().toLowerCase();
+      var accessPass = $('barber-password').value;
+      var existingAccess = userForBarber(id);
+      if (accessUser || accessPass) {
+        if (!accessUser) { $('barber-error').textContent = 'Escribe el usuario del acceso.'; $('barber-username').focus(); return; }
+        if ((!existingAccess || accessPass) && accessPass.length < 6) {
+          $('barber-error').textContent = 'La contraseña debe tener al menos 6 caracteres.';
+          $('barber-password').focus();
+          return;
+        }
+      }
       var next = configBarbers().slice();
       var existing = next.filter(function (b) { return b.id === id; })[0];
       var barber = {
@@ -1068,6 +1061,22 @@
       setBusy($('barber-save'), true);
       try {
         await saveConfig(configPayload({ barbers: next }));
+        if (accessUser && (accessPass || accessUser !== (existingAccess ? existingAccess.username : ''))) {
+          if (existingAccess) {
+            var updated = await request(USERS_URL, {
+              method: 'PUT',
+              body: { token: session.token, id: existingAccess.id, username: accessUser, password: accessPass, name: name, barberId: id }
+            });
+            users = users.map(function (u) { return u.id === updated.user.id ? updated.user : u; });
+          } else {
+            var created = await request(USERS_URL, {
+              method: 'POST',
+              body: { token: session.token, username: accessUser, password: accessPass, name: name, barberId: id }
+            });
+            users.push(created.user);
+          }
+          renderBarberTable();
+        }
         resetBarberForm();
         toast(existing ? 'Barbero actualizado.' : 'Barbero registrado.');
       } catch (err) { handleError(err, 'No se pudo guardar el barbero.'); }
@@ -1098,6 +1107,17 @@
       if (!btn) return;
       var id = btn.dataset.id;
       if (btn.dataset.action === 'edit-barber') { editBarber(id); return; }
+      if (btn.dataset.action === 'delete-access') {
+        var access = users.filter(function (u) { return u.id === id; })[0];
+        if (!access || !window.confirm('¿Quitar el acceso al panel de ' + access.username + '?')) return;
+        try {
+          await request(USERS_URL + '?id=' + encodeURIComponent(id), { method: 'DELETE', headers: authHeaders() });
+          users = users.filter(function (u) { return u.id !== id; });
+          renderBarberTable();
+          toast('Acceso eliminado.');
+        } catch (err) { handleError(err, 'No se pudo eliminar el acceso.'); }
+        return;
+      }
       if (btn.dataset.action === 'delete-barber') {
         var b = configBarbers().filter(function (item) { return item.id === id; })[0];
         if (!b || !window.confirm('¿Eliminar a ' + b.name + ' del catálogo?')) return;
@@ -1175,48 +1195,6 @@
         $('config-error').textContent = err.message || 'No se pudo guardar la configuración.';
         handleError(err, 'No se pudo guardar la configuración.');
       } finally { setBusy($('config-save'), false); }
-    });
-
-    $('user-form').addEventListener('submit', async function (e) {
-      e.preventDefault();
-      $('user-error').textContent = '';
-      var username = $('user-username').value.trim().toLowerCase();
-      var password = $('user-password').value;
-      var barberId = $('user-barber').value;
-      if (!username || password.length < 6 || !barberId) {
-        $('user-error').textContent = 'Completa usuario, contraseña (mínimo 6 caracteres) y barbero.';
-        return;
-      }
-      setBusy($('user-save'), true);
-      try {
-        var barber = getBarber(barberId);
-        var data = await request(USERS_URL, {
-          method: 'POST',
-          body: { token: session.token, username: username, password: password, name: (barber && barber.name) || username, barberId: barberId }
-        });
-        users.push(data.user);
-        $('user-form').reset();
-        renderUserTable();
-        toast('Acceso creado con contraseña hasheada.');
-      } catch (err) {
-        $('user-error').textContent = err.message || 'No se pudo crear el acceso.';
-        handleError(err, 'No se pudo crear el acceso.');
-      } finally { setBusy($('user-save'), false); }
-    });
-
-    $('user-rows').addEventListener('click', async function (e) {
-      var btn = e.target.closest ? e.target.closest('button[data-action="delete-user"]') : null;
-      if (!btn) return;
-      if (!window.confirm('¿Eliminar este acceso de barbero?')) return;
-      try {
-        await request(USERS_URL + '?id=' + encodeURIComponent(btn.dataset.id), {
-          method: 'DELETE',
-          headers: authHeaders()
-        });
-        users = users.filter(function (u) { return u.id !== btn.dataset.id; });
-        renderUserTable();
-        toast('Acceso eliminado.');
-      } catch (err) { handleError(err, 'No se pudo eliminar el acceso.'); }
     });
 
     $('report-range').addEventListener('change', renderReports);

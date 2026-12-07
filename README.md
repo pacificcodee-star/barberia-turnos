@@ -12,7 +12,7 @@ El panel usa **usuario y contraseña**, sin selector de rol. El servidor decide 
 
 - Usuario principal del negocio: `root`.
 - La contraseña del usuario principal quedó configurada como hash PBKDF2-SHA-256; no se guarda en texto plano.
-- Los accesos de barbero se crean desde **Barberos → Accesos de barbero** y también se guardan hasheados.
+- El acceso de cada barbero se crea desde su formulario en **Barberos** (usuario y contraseña) y también se guarda hasheado.
 - Las sesiones se firman con HMAC-SHA-256 y vencen a las 12 horas.
 
 Para rotar la contraseña de `root`, regenera `salt` + `hash` con PBKDF2-SHA-256 (100000 iteraciones, 32 bytes) en `functions/auth-store.js` y vuelve a desplegar. No subas contraseñas en texto plano al repositorio.
@@ -33,7 +33,7 @@ Para rotar la contraseña de `root`, regenera `salt` + `hash` con PBKDF2-SHA-256
 ### Panel `/acceso`
 
 - **Inicio:** ganancias de hoy/mes, turnos atendidos, ticket promedio, gráfica lineal de 7 días con puntas redondeadas y atención en vivo.
-- **Barberos:** alta, edición, foto, estado, eliminación y creación de accesos de barbero.
+- **Barberos:** alta, edición, foto, estado, eliminación y acceso al panel integrado (usuario y contraseña).
 - **Servicios:** alta, edición, precio, duración y eliminación.
 - **Configuración:** nombre visible, teléfono, dirección, logo, horario de atención y días cerrados.
 - **Reportes:** ventas por periodo y barbero, totales, promedio y exportación CSV.
@@ -93,6 +93,7 @@ Binding: `TURNOS_KV` (namespace `barberia-turnos-kv`).
 | `POST /api/config` | Guarda configuración; solo rol `negocio`. |
 | `GET /api/users` | Lista usuarios; solo rol `negocio`. |
 | `POST /api/users` | Crea usuario barbero con contraseña hasheada; solo rol `negocio`. |
+| `PUT /api/users` | Actualiza usuario o contraseña de un acceso de barbero; solo rol `negocio`. |
 | `DELETE /api/users?id=...` | Elimina usuario barbero; solo rol `negocio`. |
 | `GET /api/queue` | Estado compartido de las filas. |
 | `POST /api/queue` | `join`, `cancel`, `reassign`, `next`, `done` y `reset`. |

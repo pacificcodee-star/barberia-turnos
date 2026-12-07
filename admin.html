@@ -263,6 +263,22 @@
                 <input class="input" id="barber-role" maxlength="60" placeholder="Ej. Cortes clásicos y fade">
               </div>
               <label class="dash-check"><input type="checkbox" id="barber-active" checked> <span>Disponible para recibir turnos</span></label>
+
+              <fieldset class="dash-fieldset">
+                <legend class="field-label">Acceso al panel <span class="field-optional">Opcional</span></legend>
+                <p class="dash-note" id="barber-access-note">Crea el usuario con el que este barbero entrará a su fila.</p>
+                <div class="dash-form-grid">
+                  <div class="field">
+                    <label class="field-label" for="barber-username">Usuario</label>
+                    <input class="input" id="barber-username" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Ej. carlos">
+                  </div>
+                  <div class="field">
+                    <label class="field-label" for="barber-password">Contraseña</label>
+                    <input class="input" id="barber-password" type="password" minlength="6" autocomplete="new-password" placeholder="Mínimo 6 caracteres">
+                  </div>
+                </div>
+              </fieldset>
+
               <div class="dash-actions">
                 <button type="submit" class="btn btn-primary" id="barber-save"><span class="btn-label">Guardar barbero</span></button>
                 <button type="button" class="btn btn-ghost btn-small" id="barber-cancel" hidden>Cancelar edición</button>
@@ -271,41 +287,6 @@
             </form>
           </article>
         </div>
-
-        <article class="dash-card">
-          <div class="dash-card-head">
-            <div>
-              <h2 class="dash-card-title">Accesos al panel</h2>
-              <p class="dash-card-desc">Cada barbero entra solo a su fila.</p>
-            </div>
-          </div>
-          <div class="dash-grid dash-grid-two dash-grid-access">
-            <form id="user-form" class="dash-form" novalidate>
-              <div class="dash-form-grid">
-                <div class="field">
-                  <label class="field-label" for="user-username">Usuario</label>
-                  <input class="input" id="user-username" maxlength="40" autocomplete="off" spellcheck="false" placeholder="Ej. carlos" required>
-                </div>
-                <div class="field">
-                  <label class="field-label" for="user-password">Contraseña</label>
-                  <input class="input" id="user-password" type="password" minlength="6" autocomplete="new-password" placeholder="Mínimo 6 caracteres" required>
-                </div>
-                <div class="field dash-field-full">
-                  <label class="field-label" for="user-barber">Barbero asignado</label>
-                  <select class="input" id="user-barber" required></select>
-                </div>
-              </div>
-              <button type="submit" class="btn btn-primary" id="user-save"><span class="btn-label">Crear acceso</span></button>
-              <p class="field-error" id="user-error" role="alert" aria-live="polite"></p>
-            </form>
-            <div class="dash-table-wrap">
-              <table class="dash-table">
-                <thead><tr><th scope="col">Usuario</th><th scope="col">Barbero</th><th scope="col"><span class="visually-hidden">Acciones</span></th></tr></thead>
-                <tbody id="user-rows"></tbody>
-              </table>
-            </div>
-          </div>
-        </article>
       </section>
 
       <section class="dash-module" id="module-servicios" data-module-panel="servicios" data-role="business" hidden>

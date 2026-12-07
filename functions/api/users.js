@@ -1,4 +1,4 @@
-/** Cloudflare Pages Function: /api/users (altas de usuarios barbero; contraseñas hasheadas). */
+/** Cloudflare Pages Function: /api/users (altas, cambios y bajas de usuarios barbero; contraseñas hasheadas). */
 import { verifyToken } from '../session.js';
 import { readUsers, writeUsers, hashPassword, cleanUser } from '../auth-store.js';
 
@@ -63,6 +63,37 @@ export async function onRequestPost(context) {
   users.push(user);
   await writeUsers(env, users);
   return json({ user: publicUser(user) }, 200);
+}
+
+export async function onRequestPut(context) {
+  const { request, env } = context;
+  const body = await request.json().catch(() => ({}));
+  const session = await verifyToken(body.token, env);
+  if (!session || session.role !== 'negocio') return json({ error: 'Solo el negocio puede actualizar usuarios.' }, 403);
+
+  const id = String(body.id || '');
+  if (!id || id === 'root') return json({ error: 'El usuario principal no se puede modificar.' }, 400);
+  const users = await readUsers(env);
+  const index = users.findIndex((u) => u.id === id);
+  if (index < 0) return json({ error: 'Usuario no encontrado.' }, 404);
+
+  const username = String(body.username || users[index].username).trim().toLowerCase().replace(/[^a-z0-9_.-]/g, '').slice(0, 40);
+  if (!username) return json({ error: 'El usuario es obligatorio.' }, 400);
+  if (users.some((u, i) => i !== index && u.username === username)) return json({ error: 'Ese usuario ya existe.' }, 409);
+
+  const password = String(body.password || '');
+  if (password && password.length < 6) return json({ error: 'La contraseña debe tener al menos 6 caracteres.' }, 400);
+
+  const updated = cleanUser({
+    ...users[index],
+    username,
+    name: body.name || users[index].name,
+    barberId: String(body.barberId || users[index].barberId || '').slice(0, 40),
+    ...(password ? await hashPassword(password) : {})
+  });
+  users[index] = updated;
+  await writeUsers(env, users);
+  return json({ user: publicUser(updated) }, 200);
 }
 
 export async function onRequestDelete(context) {
