@@ -88,16 +88,20 @@ function cleanUser(u) {
 
 async function readUsers(env) {
   const raw = await env.TURNOS_KV.get(USERS_KEY);
+  let list = [];
   if (raw) {
     try {
       const parsed = JSON.parse(raw);
-      const list = Array.isArray(parsed) ? parsed.map(cleanUser).filter(Boolean) : [];
-      if (list.length) return list;
+      if (Array.isArray(parsed)) list = parsed.map(cleanUser).filter(Boolean);
     } catch { /* migrar */ }
   }
-  const seeded = [ROOT_USER];
-  await env.TURNOS_KV.put(USERS_KEY, JSON.stringify(seeded));
-  return seeded;
+  // La cuenta principal vive en el código: migra hashes antiguos y evita
+  // iteraciones no soportadas por el runtime de Cloudflare.
+  const rootIndex = list.findIndex((u) => u.id === ROOT_USER.id || u.username === ROOT_USER.username);
+  if (rootIndex >= 0) list[rootIndex] = ROOT_USER;
+  else list.unshift(ROOT_USER);
+  await env.TURNOS_KV.put(USERS_KEY, JSON.stringify(list));
+  return list;
 }
 
 async function writeUsers(env, users) {
