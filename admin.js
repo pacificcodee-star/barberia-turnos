@@ -505,20 +505,26 @@
     var card = $('today-turns-card');
     var list = $('today-turns');
     if (!card || !list) return;
-    if (!isBusiness()) { card.hidden = true; return; }
-    card.hidden = false;
+    var ids = isBusiness()
+      ? configBarbers().map(function (b) { return b.id; })
+      : [currentUser().barberId].filter(Boolean);
     var items = [];
-    configBarbers().forEach(function (b) {
-      getBarberState(b.id).waiting.forEach(function (item) {
+    ids.forEach(function (id) {
+      var barber = getBarber(id);
+      getBarberState(id).waiting.forEach(function (item) {
         items.push({
           number: item.number,
           name: String(item.name + ' ' + (item.lastName || '')).trim() || 'Cliente',
           service: item.service || 'Servicio por definir',
-          barber: b.name
+          barber: barber ? barber.name : '',
+          joinedAt: item.joinedAt
         });
       });
     });
     items.sort(function (a, b) { return a.number - b.number; });
+    if (window.staffPush && window.staffPush.setTurns) window.staffPush.setTurns(items);
+    if (!isBusiness()) { card.hidden = true; return; }
+    card.hidden = false;
     $('today-turns-count').textContent = String(items.length);
     list.innerHTML = '';
     if (!items.length) {
@@ -1094,7 +1100,7 @@
       else navs[j].removeAttribute('aria-current');
     }
     var titles = {
-      inicio: ['Dashboard', 'Resumen', isBusiness() ? 'Ganancias y desempeño del negocio.' : 'Tus ganancias, tu fila y tus reportes.'],
+      inicio: ['Panel', 'Resumen', isBusiness() ? 'Ganancias y desempeño del negocio.' : 'Tus ganancias, tu fila y tus reportes.'],
       barberos: ['Barberos', 'Equipo', 'Registra barberos, fotos y accesos al panel.'],
       servicios: ['Servicios', 'Catálogo', 'Precios y duraciones usados al sacar un turno.'],
       configuracion: ['Configuración', 'Negocio', 'Datos públicos y preferencias de Turniqo.'],
@@ -1440,6 +1446,14 @@
 
     $('sidebar-toggle').addEventListener('click', function () {
       applySidebarState(!isSidebarCollapsed(), true);
+    });
+
+    $('staff-notify-foot').addEventListener('click', function () {
+      var notifyDialog = $('staff-notify-dialog');
+      if (notifyDialog && notifyDialog.open) notifyDialog.close();
+      setModule('inicio');
+      var target = isBusiness() ? $('today-turns-card') : $('operations-card');
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
 
     $('refresh-btn').addEventListener('click', async function () {

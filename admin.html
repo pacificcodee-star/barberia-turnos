@@ -89,7 +89,7 @@
           <p class="dash-nav-title">Inicio</p>
           <button type="button" class="dash-nav-item is-active" data-module="inicio" aria-current="page">
             <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><path d="M3 8.5 10 3l7 5.5V16a1 1 0 0 1-1 1h-4v-5H8v5H4a1 1 0 0 1-1-1V8.5Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span>Dashboard</span>
+            <span>Panel</span>
           </button>
         </div>
         <div class="dash-nav-section">
@@ -138,7 +138,7 @@
           </span>
           <div>
             <p class="section-kicker" id="dash-kicker">Resumen</p>
-            <h1 class="dash-topbar-title" id="dash-title">Dashboard</h1>
+            <h1 class="dash-topbar-title" id="dash-title">Panel</h1>
             <p class="dash-topbar-sub" id="dash-subtitle">Ganancias y desempeño del negocio.</p>
             <p class="dash-date" id="dash-date"></p>
           </div>
@@ -565,23 +565,28 @@
     </main>
   </div>
 
-  <dialog class="dash-modal staff-notify-dialog" id="staff-notify-dialog" aria-labelledby="staff-notify-title">
-    <div class="dash-card-head dash-modal-head">
+  <dialog class="staff-bell-dialog" id="staff-notify-dialog" aria-labelledby="staff-notify-title">
+    <div class="nt-head">
       <div>
-        <h2 class="dash-card-title" id="staff-notify-title">Avisos del equipo</h2>
-        <p class="dash-card-desc">Recibe un aviso cuando entre un turno nuevo.</p>
+        <h2 id="staff-notify-title">Notificaciones</h2>
+        <p id="staff-notify-summary" role="status" aria-live="polite">Sin turnos pendientes.</p>
       </div>
-      <button type="button" class="btn btn-ghost btn-small" id="staff-notify-close">Cerrar</button>
+      <button type="button" class="nt-icon-btn" id="staff-notify-close" aria-label="Cerrar notificaciones" title="Cerrar">
+        <svg viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      </button>
     </div>
-    <div class="staff-notify-body">
-      <div class="staff-notify-status" id="staff-notify-status" role="status" aria-live="polite">Comprobando…</div>
-      <div class="dash-actions">
-        <button type="button" class="btn btn-gold btn-small" id="staff-notify-enable">Activar avisos</button>
-        <button type="button" class="btn btn-secondary btn-small" id="staff-notify-test" hidden>Probar aviso</button>
-        <button type="button" class="btn btn-danger-ghost btn-small" id="staff-notify-disable" hidden>Desactivar</button>
+    <div class="nt-device" id="staff-device" data-state="checking">
+      <span class="nt-device-ico" aria-hidden="true"><svg viewBox="0 0 20 20" width="16" height="16" fill="none"><path d="M10 3a4.5 4.5 0 0 0-4.5 4.5c0 3-1 4.2-1.5 5h12c-.5-.8-1.5-2-1.5-5A4.5 4.5 0 0 0 10 3Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8.3 15.5a1.8 1.8 0 0 0 3.4 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>
+      <div class="nt-device-text">
+        <strong>Avisos en este dispositivo</strong>
+        <span id="staff-notify-status" role="status" aria-live="polite">Comprobando…</span>
       </div>
-      <p class="dash-note">En iPhone, instala el panel en la pantalla de inicio para recibir avisos. En la PWA funcionan igual que en el navegador.</p>
+      <button type="button" class="btn btn-gold btn-small" id="staff-notify-enable">Activar</button>
+      <button type="button" class="btn btn-secondary btn-small" id="staff-notify-test" hidden>Probar</button>
+      <button type="button" class="btn btn-ghost btn-small" id="staff-notify-disable" hidden>Desactivar</button>
     </div>
+    <div class="nt-list" id="staff-notify-list"></div>
+    <button type="button" class="nt-foot" id="staff-notify-foot">Ver turnos de hoy <span aria-hidden="true">→</span></button>
   </dialog>
 
   <div class="staff-push-prompt" id="staff-push-prompt" role="dialog" aria-labelledby="staff-push-title" hidden>

@@ -164,6 +164,62 @@
     showLocal(title, body, '/acceso', 'turniqo-staff-new');
   }
 
+  var turns = [];
+
+  function timeLabel(value) {
+    var date = new Date(value || '');
+    if (Number.isNaN(date.getTime())) return '';
+    return new Intl.DateTimeFormat('es-CO', { hour: '2-digit', minute: '2-digit' }).format(date);
+  }
+
+  function renderTurns() {
+    var list = document.getElementById('staff-notify-list');
+    var summary = document.getElementById('staff-notify-summary');
+    if (!list) return;
+    list.innerHTML = '';
+    if (summary) summary.textContent = turns.length
+      ? turns.length + (turns.length === 1 ? ' turno en espera' : ' turnos en espera')
+      : 'Sin turnos pendientes.';
+    if (!turns.length) {
+      var empty = document.createElement('div');
+      empty.className = 'nt-empty';
+      empty.innerHTML = '<span class="nt-ico nt-ico-muted" aria-hidden="true"><svg viewBox="0 0 20 20" width="20" height="20" fill="none"><path d="M10 3a4.5 4.5 0 0 0-4.5 4.5c0 3-1 4.2-1.5 5h12c-.5-.8-1.5-2-1.5-5A4.5 4.5 0 0 0 10 3Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8.3 15.5a1.8 1.8 0 0 0 3.4 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span><strong>Sin avisos nuevos</strong><p>Cuando un cliente saque turno aparecerá aquí.</p>';
+      list.appendChild(empty);
+      return;
+    }
+    var day = document.createElement('div');
+    day.className = 'nt-day';
+    day.textContent = 'Hoy';
+    list.appendChild(day);
+    turns.slice(0, 8).forEach(function (turn) {
+      var item = document.createElement('div');
+      item.className = 'nt-item is-unread';
+      var ico = document.createElement('span');
+      ico.className = 'nt-ico nt-ico-blue';
+      ico.setAttribute('aria-hidden', 'true');
+      ico.innerHTML = '<svg viewBox="0 0 20 20" width="18" height="18" fill="none"><path d="M10 3a4.5 4.5 0 0 0-4.5 4.5c0 3-1 4.2-1.5 5h12c-.5-.8-1.5-2-1.5-5A4.5 4.5 0 0 0 10 3Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8.3 15.5a1.8 1.8 0 0 0 3.4 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+      var text = document.createElement('div');
+      text.className = 'nt-text';
+      var strong = document.createElement('strong');
+      strong.textContent = 'Turno #' + turn.number + ' · ' + turn.name;
+      var meta = document.createElement('span');
+      meta.textContent = turn.service + (turn.barber ? ' · ' + turn.barber : '');
+      var time = document.createElement('time');
+      time.textContent = timeLabel(turn.joinedAt);
+      text.appendChild(strong);
+      text.appendChild(meta);
+      if (time.textContent) text.appendChild(time);
+      item.appendChild(ico);
+      item.appendChild(text);
+      list.appendChild(item);
+    });
+  }
+
+  function setTurns(items) {
+    turns = Array.isArray(items) ? items.slice() : [];
+    renderTurns();
+  }
+
   window.staffPush = {
     get state() { return state; },
     onChange: onChange,
@@ -171,6 +227,7 @@
     sync: sync,
     test: function () { return showLocal('Prueba de aviso', 'Así te llegarán los turnos nuevos.', '/acceso', 'turniqo-staff-test'); },
     notifyNewTurns: notifyNewTurns,
+    setTurns: setTurns,
     disable: disable
   };
 
@@ -198,10 +255,7 @@
 
   function openDialog() {
     if (!dialog) return;
-    if (!dialog.open) {
-      dialog.showModal();
-      document.body.classList.add('has-modal');
-    }
+    if (!dialog.open) dialog.show();
   }
 
   function closeDialog() {
@@ -223,10 +277,14 @@
 
   if (bell) bell.addEventListener('click', openDialog);
   if (closeBtn) closeBtn.addEventListener('click', closeDialog);
-  if (dialog) {
-    dialog.addEventListener('close', function () { document.body.classList.remove('has-modal'); });
-    dialog.addEventListener('click', function (event) { if (event.target === dialog) dialog.close(); });
-  }
+  document.addEventListener('click', function (event) {
+    if (!dialog || !dialog.open) return;
+    if (dialog.contains(event.target) || (bell && bell.contains(event.target))) return;
+    dialog.close();
+  });
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && dialog && dialog.open) dialog.close();
+  });
   if (enableBtn) enableBtn.addEventListener('click', function () { enableBtn.disabled = true; enable().then(function () { enableBtn.disabled = false; }); });
   if (testBtn) testBtn.addEventListener('click', function () { window.staffPush.test(); });
   if (disableBtn) disableBtn.addEventListener('click', function () { disableBtn.disabled = true; disable().then(function () { disableBtn.disabled = false; }); });
