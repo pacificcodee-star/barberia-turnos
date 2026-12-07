@@ -1074,6 +1074,9 @@
     for (var k = 0; k < navSections.length; k++) {
       navSections[k].hidden = !navSections[k].querySelector('.dash-nav-item:not([hidden])');
     }
+    // Los elementos con data-role vuelven a mostrarse para el negocio: hay que
+    // devolver la visibilidad a la sección activa para no apilar módulos.
+    applyModuleVisibility(currentModule);
 
     $('dash-user-name').textContent = currentUser().name || currentUser().username || 'Usuario';
     $('dash-user-role').textContent = business ? 'Negocio' : 'Barbero';
@@ -1087,11 +1090,19 @@
     if (!business && ['barberos', 'servicios', 'configuracion'].indexOf(currentModule) >= 0) setModule('inicio');
   }
 
-  function setModule(name) {
+  function applyModuleVisibility(name) {
+    var business = isBusiness();
     var sections = document.querySelectorAll('.dash-module');
     for (var i = 0; i < sections.length; i++) {
-      sections[i].hidden = sections[i].getAttribute('data-module-panel') !== name;
+      var role = sections[i].getAttribute('data-role');
+      var allowed = !role || (role === 'business' && business) || (role === 'barber' && !business);
+      sections[i].hidden = sections[i].getAttribute('data-module-panel') !== name || !allowed;
     }
+  }
+
+  function setModule(name) {
+    if (!isBusiness() && ['barberos', 'servicios', 'configuracion'].indexOf(name) >= 0) name = 'inicio';
+    applyModuleVisibility(name);
     var navs = document.querySelectorAll('.dash-nav-item');
     for (var j = 0; j < navs.length; j++) {
       var active = navs[j].getAttribute('data-module') === name;
