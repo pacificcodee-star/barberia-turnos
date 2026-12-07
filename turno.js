@@ -1,0 +1,225 @@
+/**
+ * Página de comprobante/consulta de turno.
+ */
+(function () {
+  'use strict';
+
+  var API_URL = '/api/queue';
+  var STORAGE_KEY = 'barberia_turnos_v2';
+  var MY_TURN_KEY = 'barberia_mi_turno_v2';
+  var POLL_MS = 5000;
+
+  var BARBERS = [
+    { id: 'carlos', name: 'Carlos' },
+    { id: 'miguel', name: 'Miguel' },
+    { id: 'andres', name: 'Andrés' }
+  ];
+
+  var state = { lastNumber: 0, barbers: {} };
+  var pollTimer = null;
+  var currentCode = '';
+
+  var loadingEl = document.getElementById('ticket-loading');
+  var notFoundEl = document.getElementById('ticket-not-found');
+  var viewEl = document.getElementById('ticket-view');
+  var tNumero = document.getElementById('t-numero');
+  var tBarbero = document.getElementById('t-barbero');
+  var tNombre = document.getElementById('t-nombre');
+  var tTelefono = document.getElementById('t-telefono');
+  var tServicio = document.getElementById('t-servicio');
+  var tEstado = document.getElementById('t-estado');
+  var tEstadoTexto = document.getElementById('t-estado-texto');
+  var tPosicion = document.getElementById('t-posicion');
+  var tQr = document.getElementById('t-qr');
+  var tCodigo = document.getElementById('t-codigo');
+  var btnCopiar = document.getElementById('btn-copiar');
+  var btnRefrescar = document.getElementById('btn-refrescar');
+
+  function toInt(v) { var n = Number(v); return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0; }
+  function cleanCode(v) { return String(v || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 24); }
+  function fullName(name, lastName) { return (String(name || '').trim() + ' ' + String(lastName || '').trim()).trim(); }
+  function escapeHtml(str) { return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+  function getBarber(id) { for (var i = 0; i < BARBERS.length; i++) if (BARBERS[i].id === id) return BARBERS[i]; return null; }
+
+  function defaultBarberState() { return { currentNumber: 0, currentName: '', currentLastName: '', currentPhone: '', currentService: '', currentCode: '', servedCount: 0, waiting: [] }; }
+  function normalizeState(s) {
+    var out = { lastNumber: 0, barbers: {} };
+    if (!s || typeof s !== 'object') return out;
+    out.lastNumber = toInt(s.lastNumber);
+    if (s.barbers && typeof s.barbers === 'object') {
+      for (var k in s.barbers) { if (Object.prototype.hasOwnProperty.call(s.barbers, k)) out.barbers[k] = normalizeBarber(s.barbers[k]); }
+    }
+    return out;
+  }
+  function normalizeBarber(b) {
+    var base = defaultBarberState();
+    if (!b || typeof b !== 'object') return base;
+    base.currentNumber = toInt(b.currentNumber);
+    base.currentName = typeof b.currentName === 'string' ? b.currentName : '';
+    base.currentLastName = typeof b.currentLastName === 'string' ? b.currentLastName : '';
+    base.currentPhone = typeof b.currentPhone === 'string' ? b.currentPhone : '';
+    base.currentService = typeof b.currentService === 'string' ? b.currentService : '';
+    base.currentCode = typeof b.currentCode === 'string' ? cleanCode(b.currentCode) : '';
+    base.servedCount = toInt(b.servedCount);
+    base.waiting = Array.isArray(b.waiting) ? b.waiting.map(function (item) {
+      return {
+        number: toInt(item.number),
+        name: typeof item.name === 'string' ? item.name : 'Cliente',
+        lastName: typeof item.lastName === 'string' ? item.lastName : '',
+        phone: typeof item.phone === 'string' ? item.phone : '',
+        service: typeof item.service === 'string' ? item.service : '',
+        code: typeof item.code === 'string' ? cleanCode(item.code) : '',
+        joinedAt: typeof item.joinedAt === 'string' ? item.joinedAt : ''
+      };
+    }).filter(function (item) { return item.number > 0; }) : [];
+    return base;
+  }
+  function getBarberState(id) { return (state.barbers && state.barbers[id]) ? normalizeBarber(state.barbers[id]) : defaultBarberState(); }
+
+  function loadLocal() {
+    try { var raw = localStorage.getItem(STORAGE_KEY); return raw ? normalizeState(JSON.parse(raw)) : { lastNumber: 0, barbers: {} }; }
+    catch (e) { return { lastNumber: 0, barbers: {} }; }
+  }
+  function getMyTurn() {
+    try {
+      var raw = localStorage.getItem(MY_TURN_KEY); if (!raw) return null;
+      var p = JSON.parse(raw);
+      if (!p || typeof p.number !== 'number' || !p.barberId) return null;
+      p.code = cleanCode(p.code);
+      return p;
+    } catch (e) { return null; }
+  }
+
+  async function fetchState() {
+    try {
+      var res = await fetch(API_URL, { method: 'GET', headers: { 'Accept': 'application/json' }, cache: 'no-store' });
+      if (!res.ok) throw new Error('API');
+      state = normalizeState(await res.json());
+    } catch (e) {
+      state = loadLocal();
+    }
+    return state;
+  }
+
+  function findTurnByCode(code) {
+    var needle = cleanCode(code);
+    if (!needle) return null;
+    for (var i = 0; i < BARBERS.length; i++) {
+      var b = BARBERS[i];
+      var bs = getBarberState(b.id);
+      if (cleanCode(bs.currentCode) === needle && bs.currentNumber > 0) {
+        return { type: 'current', barber: b, barberState: bs, number: bs.currentNumber, name: bs.currentName, lastName: bs.currentLastName, phone: bs.currentPhone, service: bs.currentService, code: bs.currentCode };
+      }
+      for (var j = 0; j < bs.waiting.length; j++) {
+        var item = bs.waiting[j];
+        if (cleanCode(item.code) === needle) {
+          return { type: 'waiting', barber: b, barberState: bs, number: item.number, name: item.name, lastName: item.lastName, phone: item.phone, service: item.service, code: item.code, ahead: j };
+        }
+      }
+    }
+    return null;
+  }
+
+  function qrUrl(code) {
+    var data = encodeURIComponent('TURNO:' + code);
+    return 'https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=0&data=' + data;
+  }
+
+  function render() {
+    loadingEl.hidden = true;
+    var result = findTurnByCode(currentCode);
+    if (!result) {
+      notFoundEl.hidden = false;
+      viewEl.hidden = true;
+      return;
+    }
+    notFoundEl.hidden = true;
+    viewEl.hidden = false;
+
+    tNumero.textContent = String(result.number);
+    tBarbero.textContent = result.barber ? result.barber.name : 'Barbero';
+    var dn = fullName(result.name, result.lastName) || result.name || 'Cliente';
+    tNombre.textContent = 'Nombre: ' + dn;
+    tTelefono.textContent = result.phone ? ('WhatsApp: ' + result.phone) : '';
+    tServicio.textContent = result.service ? ('Servicio: ' + result.service) : '';
+
+    tEstado.className = 'ticket-status';
+    tPosicion.textContent = '';
+    if (result.type === 'current') {
+      tEstado.classList.add('is-ready');
+      tEstadoTexto.textContent = '¡Es tu turno! Pasa con ' + (result.barber ? result.barber.name : 'el barbero') + '.';
+      tPosicion.textContent = 'Acércate al puesto.';
+    } else {
+      var ahead = result.ahead;
+      tEstadoTexto.textContent = ahead === 0 ? 'Eres el siguiente' : 'Estás en la lista';
+      tPosicion.textContent = ahead === 0 ? 'Eres el siguiente. Prepárate.' : (ahead === 1 ? 'Hay 1 persona delante de ti.' : 'Hay ' + ahead + ' personas delante de ti.');
+    }
+
+    tCodigo.textContent = result.code;
+    tQr.src = qrUrl(result.code);
+    tQr.alt = 'Código QR del turno ' + result.code;
+    document.title = 'Turno #' + result.number + ' | Barbería';
+  }
+
+  async function refresh() {
+    await fetchState();
+    render();
+  }
+
+  function getCodeFromUrl() {
+    try {
+      var params = new URLSearchParams(window.location.search);
+      return cleanCode(params.get('code') || '');
+    } catch (e) { return ''; }
+  }
+
+  function startPolling() {
+    stopPolling();
+    pollTimer = window.setInterval(async function () {
+      if (document.hidden) return;
+      try { await refresh(); } catch (e) {}
+    }, POLL_MS);
+  }
+  function stopPolling() { if (pollTimer) { window.clearInterval(pollTimer); pollTimer = null; } }
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) stopPolling();
+    else { refresh().catch(function () {}); startPolling(); }
+  });
+
+  if (btnCopiar) {
+    btnCopiar.addEventListener('click', async function () {
+      if (!currentCode) return;
+      try {
+        await navigator.clipboard.writeText(currentCode);
+        btnCopiar.textContent = 'Copiado';
+        setTimeout(function () { btnCopiar.textContent = 'Copiar código'; }, 1600);
+      } catch (e) {
+        btnCopiar.textContent = 'No se pudo copiar';
+        setTimeout(function () { btnCopiar.textContent = 'Copiar código'; }, 1600);
+      }
+    });
+  }
+  if (btnRefrescar) {
+    btnRefrescar.addEventListener('click', function () { refresh(); });
+  }
+
+  async function init() {
+    currentCode = getCodeFromUrl();
+    if (!currentCode) {
+      var mine = getMyTurn();
+      if (mine && mine.code) currentCode = cleanCode(mine.code);
+    }
+    if (!currentCode) {
+      loadingEl.hidden = true;
+      notFoundEl.hidden = false;
+      viewEl.hidden = true;
+      return;
+    }
+    await refresh();
+    startPolling();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();

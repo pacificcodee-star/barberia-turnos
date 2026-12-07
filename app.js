@@ -319,6 +319,7 @@
   }
 
   function renderMyTurn() {
+    if (!ticketResult || !ticketEmpty) return;
     var mine = getMyTurn();
     if (!mine) {
       ticketResult.hidden = true;
@@ -443,6 +444,7 @@
           '<img class="qr-img" src="' + qrUrl(result.code) + '" alt="QR del turno ' + escapeHtml(result.code) + '" width="140" height="140" loading="lazy">' +
           '<p class="ticket-code-label">Código</p>' +
           '<p class="ticket-code">' + escapeHtml(result.code) + '</p>' +
+          '<a class="btn btn-ghost btn-small" href="turno.html?code=' + encodeURIComponent(result.code) + '" target="_blank" rel="noopener">Abrir turno</a>' +
         '</div>' +
       '</div>';
   }
@@ -508,6 +510,7 @@
     isSubmitting = true;
     setBusy(submitBtn, true);
     formError.textContent = '';
+    var ticketWindow = window.open('', '_blank');
 
     try {
       var provisional = makeClientCode(barberId, state.lastNumber + 1);
@@ -530,9 +533,14 @@
       barberSelect.value = barberId;
       selectedBarberId = barberId;
       render();
-      var ticketSection = document.getElementById('paso-ticket');
-      if (ticketSection) { ticketSection.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      var ticketUrl = 'turno.html?code=' + encodeURIComponent(myCode);
+      if (ticketWindow && !ticketWindow.closed) {
+        ticketWindow.location.href = ticketUrl;
+      } else {
+        window.location.href = ticketUrl;
+      }
     } catch (err) {
+      if (ticketWindow && !ticketWindow.closed) { try { ticketWindow.close(); } catch (e) {} }
       formError.textContent = err && err.message ? err.message : 'No se pudo sacar el turno. Intenta de nuevo.';
     } finally {
       isSubmitting = false;
@@ -559,7 +567,7 @@
     if (barberSelect.value) selectBarber(barberSelect.value, false);
   });
 
-  btnAnother.addEventListener('click', function () {
+  if (btnAnother) btnAnother.addEventListener('click', function () {
     var mine = getMyTurn();
     var keepBarber = mine ? mine.barberId : selectedBarberId;
     clearMyTurn();

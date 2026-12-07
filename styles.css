@@ -715,3 +715,19 @@ input:focus-visible, select:focus-visible { outline: var(--focus-ring-width) sol
   padding-left: 8px;
 }
 .service-option.is-selected .service-option-price { color: #184735; }
+/* 3 steps layout */
+.steps-grid { grid-template-columns: 1fr; }
+@media (min-width: 900px) { .steps-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1280px) { .steps-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.hero-tight { padding-block: calc(var(--spacing) * 4) calc(var(--spacing) * 6); }
+.card-ticket-page { padding: calc(var(--spacing) * 6); }
+@media (min-width: 640px) { .card-ticket-page { padding: calc(var(--spacing) * 8); } }
+.ticket-result-layout-page { gap: calc(var(--spacing) * 6); align-items: center; }
+.ticket-result-code-page { min-width: 260px; }
+.qr-box-lg { width: 220px; height: 220px; padding: 10px; }
+.ticket-loading { padding: calc(var(--spacing) * 8); text-align: center; color: var(--color-fg-muted); font-size: 0.95rem; }
+.ticket-not-found { padding: calc(var(--spacing) * 6) calc(var(--spacing) * 2); text-align: center; }
+.ticket-not-found[hidden], .ticket-loading[hidden], #ticket-view[hidden] { display: none !important; }
+.ticket-details { margin-top: calc(var(--spacing) * 2); }
+.ticket-actions-right { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.brand-link { text-decoration: none; color: inherit; }
