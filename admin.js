@@ -143,6 +143,9 @@
       btn.setAttribute('aria-pressed', selectedBarberId === b.id ? 'true' : 'false');
       btn.dataset.barberId = b.id;
 
+      var head = document.createElement('div');
+      head.className = 'barber-card-head';
+
       var photoWrap = document.createElement('div');
       photoWrap.className = 'barber-photo-wrap';
       var img = document.createElement('img');
@@ -150,8 +153,8 @@
       img.src = b.photo;
       img.alt = 'Foto de ' + b.name;
       img.loading = 'lazy';
-      img.width = 600;
-      img.height = 750;
+      img.width = 96;
+      img.height = 96;
       img.addEventListener('error', function () {
         img.style.display = 'none';
         var fb = document.createElement('div');
@@ -161,24 +164,35 @@
       });
       photoWrap.appendChild(img);
 
+      var infoWrap = document.createElement('div');
+      infoWrap.style.minWidth = '0';
+      infoWrap.style.flex = '1';
+      infoWrap.innerHTML = '<p class="barber-name">' + b.name + '</p><p class="barber-role">' + b.role + '</p>';
+
       var avail = document.createElement('span');
       avail.className = 'barber-availability' + (busyNow ? ' is-busy' : '');
+      avail.style.marginTop = '8px';
       avail.innerHTML = '<span class="avail-dot" aria-hidden="true"></span><span>' + (busyNow ? 'Atendiendo' : 'Disponible') + '</span>';
-      photoWrap.appendChild(avail);
+      infoWrap.appendChild(avail);
 
-      var body = document.createElement('div');
-      body.className = 'barber-card-body';
-      body.innerHTML =
-        '<div class="barber-top"><div><p class="barber-name">' + b.name + '</p><p class="barber-role">' + b.role + '</p></div>' +
-        '<span class="barber-selected-mark" aria-hidden="true">' + (selectedBarberId === b.id ? '<svg viewBox="0 0 16 16" width="14" height="14" fill="none"><path d="M3 8.5 6.5 12 13 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>' : '') + '</span></div>' +
-        '<div class="barber-meta">' +
-          '<div class="barber-meta-item"><p class="barber-meta-value">' + (bs.currentNumber > 0 ? '#' + bs.currentNumber : '—') + '</p><p class="barber-meta-label">Atendiendo</p></div>' +
-          '<div class="barber-meta-item"><p class="barber-meta-value">' + waiting + '</p><p class="barber-meta-label">En espera</p></div>' +
-          '<div class="barber-meta-item"><p class="barber-meta-value">' + bs.servedCount + '</p><p class="barber-meta-label">Atendidos</p></div>' +
-        '</div>';
+      var mark = document.createElement('span');
+      mark.className = 'barber-selected-mark';
+      mark.setAttribute('aria-hidden', 'true');
+      mark.innerHTML = selectedBarberId === b.id ? '<svg viewBox="0 0 16 16" width="14" height="14" fill="none"><path d="M3 8.5 6.5 12 13 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>' : '';
 
-      btn.appendChild(photoWrap);
-      btn.appendChild(body);
+      head.appendChild(photoWrap);
+      head.appendChild(infoWrap);
+      head.appendChild(mark);
+
+      var meta = document.createElement('div');
+      meta.className = 'barber-meta';
+      meta.innerHTML =
+        '<div class="barber-meta-item"><p class="barber-meta-value">' + (bs.currentNumber > 0 ? '#' + bs.currentNumber : '—') + '</p><p class="barber-meta-label">Atendiendo</p></div>' +
+        '<div class="barber-meta-item"><p class="barber-meta-value">' + waiting + '</p><p class="barber-meta-label">En espera</p></div>' +
+        '<div class="barber-meta-item"><p class="barber-meta-value">' + bs.servedCount + '</p><p class="barber-meta-label">Atendidos</p></div>';
+
+      btn.appendChild(head);
+      btn.appendChild(meta);
       btn.addEventListener('click', function () { selectedBarberId = b.id; render(); });
       barberGrid.appendChild(btn);
     });

@@ -45,6 +45,7 @@
   var serviceInput = document.getElementById('servicio');
   var nameError = document.getElementById('nombre-error');
   var barberError = document.getElementById('barbero-error');
+  var serviceError = document.getElementById('servicio-error');
   var formError = document.getElementById('form-error');
   var submitBtn = document.getElementById('btn-sacar');
   var ticketResult = document.getElementById('ticket-resultado');
@@ -216,6 +217,9 @@
       btn.dataset.barberId = b.id;
       btn.setAttribute('aria-label', (selectedBarberId === b.id ? 'Seleccionado: ' : 'Seleccionar a ') + b.name + (isBusy ? ', ocupado' : ', disponible'));
 
+      var head = document.createElement('div');
+      head.className = 'barber-card-head';
+
       var photoWrap = document.createElement('div');
       photoWrap.className = 'barber-photo-wrap';
 
@@ -224,8 +228,8 @@
       img.src = b.photo;
       img.alt = 'Foto de ' + b.name;
       img.loading = 'lazy';
-      img.width = 600;
-      img.height = 750;
+      img.width = 96;
+      img.height = 96;
       img.addEventListener('error', function () {
         img.style.display = 'none';
         var fb = document.createElement('div');
@@ -236,26 +240,24 @@
       });
       photoWrap.appendChild(img);
 
-      var avail = document.createElement('span');
-      avail.className = 'barber-availability' + (isBusy ? ' is-busy' : '');
-      avail.innerHTML = '<span class="avail-dot" aria-hidden="true"></span><span>' + (isBusy ? 'Atendiendo' : 'Disponible') + '</span>';
-      photoWrap.appendChild(avail);
+      var infoWrap = document.createElement('div');
+      infoWrap.style.minWidth = '0';
+      infoWrap.style.flex = '1';
 
-      var body = document.createElement('div');
-      body.className = 'barber-card-body';
-
-      var top = document.createElement('div');
-      top.className = 'barber-top';
-
-      var info = document.createElement('div');
       var name = document.createElement('p');
       name.className = 'barber-name';
       name.textContent = b.name;
       var role = document.createElement('p');
       role.className = 'barber-role';
       role.textContent = b.role;
-      info.appendChild(name);
-      info.appendChild(role);
+      var avail = document.createElement('span');
+      avail.className = 'barber-availability' + (isBusy ? ' is-busy' : '');
+      avail.style.marginTop = '8px';
+      avail.innerHTML = '<span class="avail-dot" aria-hidden="true"></span><span>' + (isBusy ? 'Atendiendo' : 'Disponible') + '</span>';
+
+      infoWrap.appendChild(name);
+      infoWrap.appendChild(role);
+      infoWrap.appendChild(avail);
 
       var mark = document.createElement('span');
       mark.className = 'barber-selected-mark';
@@ -264,20 +266,19 @@
         ? '<svg viewBox="0 0 16 16" width="14" height="14" fill="none"><path d="M3 8.5 6.5 12 13 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
         : '';
 
-      top.appendChild(info);
-      top.appendChild(mark);
+      head.appendChild(photoWrap);
+      head.appendChild(infoWrap);
+      head.appendChild(mark);
 
       var meta = document.createElement('div');
       meta.className = 'barber-meta';
       meta.innerHTML =
         '<div class="barber-meta-item"><p class="barber-meta-value">' + (bs.currentNumber > 0 ? '#' + bs.currentNumber : '—') + '</p><p class="barber-meta-label">Atendiendo</p></div>' +
-        '<div class="barber-meta-item"><p class="barber-meta-value">' + waiting + '</p><p class="barber-meta-label">' + (waiting === 1 ? 'En espera' : 'En espera') + '</p></div>' +
+        '<div class="barber-meta-item"><p class="barber-meta-value">' + waiting + '</p><p class="barber-meta-label">En espera</p></div>' +
         '<div class="barber-meta-item"><p class="barber-meta-value">' + bs.servedCount + '</p><p class="barber-meta-label">Atendidos</p></div>';
 
-      body.appendChild(top);
-      body.appendChild(meta);
-      btn.appendChild(photoWrap);
-      btn.appendChild(body);
+      btn.appendChild(head);
+      btn.appendChild(meta);
 
       btn.addEventListener('click', function () {
         selectBarber(b.id, true);
@@ -291,6 +292,7 @@
     selectedBarberId = id;
     barberSelect.value = id;
     clearFieldErrors();
+    syncFormState();
     renderBarberCards();
     renderSelectedPanel();
     renderQueue();
@@ -302,6 +304,12 @@
         window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
       }
     }
+  }
+
+  function syncFormState() {
+    var hasBarber = !!selectedBarberId;
+    serviceInput.disabled = !hasBarber;
+    nameInput.disabled = !hasBarber;
   }
 
   function renderSelectedPanel() {
@@ -439,9 +447,11 @@
   function clearFieldErrors() {
     nameError.textContent = '';
     barberError.textContent = '';
+    serviceError.textContent = '';
     formError.textContent = '';
     nameInput.removeAttribute('aria-invalid');
     barberSelect.removeAttribute('aria-invalid');
+    serviceInput.removeAttribute('aria-invalid');
   }
 
   // --- Events ---
@@ -464,6 +474,12 @@
       barberError.textContent = 'Selecciona un barbero.';
       barberSelect.setAttribute('aria-invalid', 'true');
       barberSelect.focus();
+      ok = false;
+    }
+    if (!service) {
+      serviceError.textContent = 'Selecciona un servicio.';
+      serviceInput.setAttribute('aria-invalid', 'true');
+      if (ok) serviceInput.focus();
       ok = false;
     }
     if (!name) {
@@ -507,6 +523,7 @@
 
   nameInput.addEventListener('input', function () { nameError.textContent = ''; nameInput.removeAttribute('aria-invalid'); });
   barberSelect.addEventListener('change', function () { barberError.textContent = ''; barberSelect.removeAttribute('aria-invalid'); });
+  serviceInput.addEventListener('change', function () { serviceError.textContent = ''; serviceInput.removeAttribute('aria-invalid'); });
 
   btnAnother.addEventListener('click', function () {
     var mine = getMyTurn();
@@ -547,6 +564,7 @@
     renderSelectedPanel();
     renderQueue();
     renderMyTurn();
+    syncFormState();
   }
 
   async function init() {

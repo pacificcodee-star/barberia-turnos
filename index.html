@@ -145,7 +145,7 @@
           <form id="form-turno" class="ticket-form" novalidate>
             <div class="form-top">
               <p class="form-top-title">Reserva tu lugar</p>
-              <p class="form-top-sub">Completa tu nombre y te asignamos el siguiente número.</p>
+              <p class="form-top-sub">Elige tu barbero, selecciona el servicio y confirma tu turno.</p>
             </div>
 
             <div class="field">
@@ -162,16 +162,10 @@
             </div>
 
             <div class="field">
-              <label class="field-label" for="nombre">Tu nombre <span class="req" aria-hidden="true">*</span><span class="visually-hidden">(obligatorio)</span></label>
-              <input class="input" id="nombre" name="nombre" type="text" autocomplete="name" maxlength="40" required aria-required="true" aria-describedby="nombre-error" placeholder="Ej. Carlos">
-              <p class="field-error" id="nombre-error" role="status" aria-live="polite"></p>
-            </div>
-
-            <div class="field">
-              <label class="field-label" for="servicio">Servicio <span class="field-optional">(opcional)</span></label>
+              <label class="field-label" for="servicio">Servicio <span class="req" aria-hidden="true">*</span><span class="visually-hidden">(obligatorio)</span></label>
               <div class="select-wrap">
-                <select class="input input-select" id="servicio" name="servicio">
-                  <option value="">Elige un servicio</option>
+                <select class="input input-select" id="servicio" name="servicio" required aria-required="true" aria-describedby="servicio-error">
+                  <option value="">Selecciona un servicio</option>
                   <option value="Corte">Corte</option>
                   <option value="Corte y barba">Corte y barba</option>
                   <option value="Barba">Barba</option>
@@ -182,6 +176,13 @@
                   <svg viewBox="0 0 16 16" width="16" height="16" fill="none"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
                 </span>
               </div>
+              <p class="field-error" id="servicio-error" role="status" aria-live="polite"></p>
+            </div>
+
+            <div class="field">
+              <label class="field-label" for="nombre">Tu nombre <span class="req" aria-hidden="true">*</span><span class="visually-hidden">(obligatorio)</span></label>
+              <input class="input" id="nombre" name="nombre" type="text" autocomplete="name" maxlength="40" required aria-required="true" aria-describedby="nombre-error" placeholder="Ej. Carlos">
+              <p class="field-error" id="nombre-error" role="status" aria-live="polite"></p>
             </div>
 
             <p class="form-error" id="form-error" role="alert" aria-live="polite"></p>

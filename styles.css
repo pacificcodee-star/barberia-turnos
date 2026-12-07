@@ -189,7 +189,7 @@ input:focus-visible, select:focus-visible { outline: var(--focus-ring-width) sol
 .barber-grid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: calc(var(--spacing) * 5);
+  gap: calc(var(--spacing) * 4);
 }
 @media (min-width: 700px) {
   .barber-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -203,11 +203,10 @@ input:focus-visible, select:focus-visible { outline: var(--focus-ring-width) sol
   border: 1px solid var(--color-border);
   background: var(--color-surface);
   border-radius: var(--radius-lg);
-  padding: 0;
+  padding: calc(var(--spacing) * 5);
   margin: 0;
   text-align: left;
   cursor: pointer;
-  overflow: hidden;
   box-shadow: var(--shadow-sm);
   transition: transform var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out);
   min-width: 0;
@@ -220,56 +219,62 @@ input:focus-visible, select:focus-visible { outline: var(--focus-ring-width) sol
 .barber-card[aria-pressed="true"] {
   border-color: var(--color-accent);
   box-shadow: 0 0 0 2px var(--color-accent), var(--shadow-md);
+  background: #fbfefd;
 }
 .barber-card:focus-visible { outline: var(--focus-ring-width) solid var(--color-focus); outline-offset: 3px; }
 
+.barber-card-head {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--spacing) * 4);
+  margin-bottom: calc(var(--spacing) * 4);
+}
 .barber-photo-wrap {
   position: relative;
-  aspect-ratio: 4 / 4.2;
+  width: 72px;
+  height: 72px;
+  flex: 0 0 auto;
+  border-radius: 50%;
   background: linear-gradient(180deg, #eef1f0 0%, #e6e9e8 100%);
-  overflow: hidden;
+  overflow: visible;
 }
 .barber-photo {
-  width: 100%;
-  height: 100%;
+  width: 72px;
+  height: 72px;
   object-fit: cover;
   object-position: center 20%;
   display: block;
-  filter: saturate(0.2) contrast(1.02) brightness(1.01);
-  transition: transform 300ms var(--ease-out), filter 300ms var(--ease-out);
+  border-radius: 50%;
+  border: 2px solid #eef1f0;
+  filter: saturate(0.15) contrast(1.02) brightness(1.01);
+  transition: filter 200ms var(--ease-out);
 }
-@media (hover: hover) {
-  .barber-card:hover .barber-photo { transform: scale(1.01); filter: saturate(0.45) contrast(1.02); }
-}
-.barber-card[aria-pressed="true"] .barber-photo { filter: saturate(0.55) contrast(1.02); }
+.barber-card[aria-pressed="true"] .barber-photo { filter: saturate(0.45) contrast(1.02); border-color: #d7e7e0; }
 
 .barber-availability {
-  position: absolute;
-  left: calc(var(--spacing) * 4);
-  top: calc(var(--spacing) * 4);
   display: inline-flex;
   align-items: center;
-  gap: calc(var(--spacing) * 2);
-  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 3);
+  gap: 8px;
+  padding: 6px 10px;
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.02em;
   color: #1a5a3d;
-  background: rgba(255,255,255,0.94);
-  border: 1px solid rgba(255,255,255,0.8);
+  background: var(--color-success-soft);
+  border: 1px solid #d7eae2;
   border-radius: var(--radius-full);
-  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+  white-space: nowrap;
 }
-.barber-availability.is-busy { color: #8a5a1f; }
+.barber-availability.is-busy { color: #8a5a1f; background: #fbf6ee; border-color: #f0e2c8; }
 .avail-dot {
   width: 8px; height: 8px; border-radius: 50%; background: #1f9d63; flex: 0 0 auto;
   box-shadow: 0 0 0 3px rgba(31,157,99,0.14);
 }
 .barber-availability.is-busy .avail-dot { background: #d08a2a; box-shadow: 0 0 0 3px rgba(208,138,42,0.14); }
 
-.barber-card-body { padding: calc(var(--spacing) * 5); }
+.barber-card-body { min-width: 0; }
 .barber-top { display: flex; align-items: flex-start; justify-content: space-between; gap: calc(var(--spacing) * 3); margin-bottom: calc(var(--spacing) * 4); }
-.barber-name { font-family: var(--font-serif); font-size: 1.5rem; line-height: 1.2; font-weight: 700; color: var(--color-fg); margin-bottom: calc(var(--spacing) * 1); }
+.barber-name { font-family: var(--font-serif); font-size: 1.35rem; line-height: 1.2; font-weight: 700; color: var(--color-fg); margin-bottom: 2px; }
 .barber-role { font-size: var(--text-sm); color: var(--color-fg-muted); line-height: 1.5; }
 .barber-selected-mark {
   flex: 0 0 auto; width: 28px; height: 28px; border-radius: 50%;
@@ -285,8 +290,9 @@ input:focus-visible, select:focus-visible { outline: var(--focus-ring-width) sol
 .barber-meta-label { font-size: 0.75rem; color: var(--color-fg-muted); margin-top: 2px; }
 
 .barber-photo-fallback {
-  width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
-  font-family: var(--font-serif); font-size: 4rem; color: #9aa8a1; background: linear-gradient(180deg, #eef2f0 0%, #e3e8e6 100%);
+  width: 72px; height: 72px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-serif); font-size: 1.6rem; color: #5f7a6d; background: linear-gradient(180deg, #eef2f0 0%, #e3e8e6 100%);
+  border: 2px solid #eef1f0;
 }
 /* ===========================
    BOOKING LAYOUT / CARDS
@@ -519,3 +525,4 @@ input:focus-visible, select:focus-visible { outline: var(--focus-ring-width) sol
 }
 
 .queue-name, .ticket-name, .selected-name, .hero-title { overflow-wrap: break-word; word-break: break-word; }
+.input:disabled { background: #f6f7f7; color: #7b8482; cursor: not-allowed; }
