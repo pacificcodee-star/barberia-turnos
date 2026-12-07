@@ -69,42 +69,47 @@
           </div>
         </div>
         <div class="card card-step">
-          <div class="selected-mini" id="selected-mini" aria-live="polite">
-            <div class="selected-mini-empty" id="selected-mini-empty">
-              <span class="selected-mini-dot" aria-hidden="true"></span>
-              <span>Sin barbero seleccionado</span>
-            </div>
-            <div class="selected-mini-picked" id="selected-mini-picked" hidden>
-              <img id="mini-photo" class="mini-photo" src="" alt="" width="40" height="40">
-              <div class="mini-info">
-                <p class="mini-label">Barbero</p>
-                <p class="mini-name" id="mini-name"></p>
-              </div>
-              <span class="mini-badge" id="mini-badge">Disponible</span>
-            </div>
-          </div>
-
           <div class="field">
-            <label class="field-label" for="servicio">Servicio <span class="req" aria-hidden="true">*</span><span class="visually-hidden">(obligatorio)</span></label>
-            <div class="select-wrap">
-              <select class="input input-select" id="servicio" name="servicio" required aria-required="true" aria-describedby="servicio-error" disabled>
-                <option value="">Selecciona un servicio</option>
-                <option value="Corte">Corte</option>
-                <option value="Corte y barba">Corte y barba</option>
-                <option value="Barba">Barba</option>
-                <option value="Cejas / perfilado">Cejas / perfilado</option>
-                <option value="Otro">Otro</option>
-              </select>
-              <span class="select-caret" aria-hidden="true">
-                <svg viewBox="0 0 16 16" width="16" height="16" fill="none"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-              </span>
+            <span class="field-label" id="label-servicio">Servicio <span class="req" aria-hidden="true">*</span><span class="visually-hidden">(obligatorio)</span></span>
+            <input type="hidden" id="servicio" name="servicio" value="">
+            <div class="service-options" id="service-options" role="radiogroup" aria-labelledby="label-servicio" aria-describedby="servicio-error">
+              <button type="button" class="service-option" data-service="Corte" data-price="$25.000" role="radio" aria-checked="false" disabled>
+                <span class="service-option-main">
+                  <span class="service-option-name">Corte</span>
+                  <span class="service-option-desc">Corte clásico o moderno</span>
+                </span>
+                <span class="service-option-price">$25.000</span>
+              </button>
+              <button type="button" class="service-option" data-service="Corte y barba" data-price="$35.000" role="radio" aria-checked="false" disabled>
+                <span class="service-option-main">
+                  <span class="service-option-name">Corte y barba</span>
+                  <span class="service-option-desc">Corte completo + barba</span>
+                </span>
+                <span class="service-option-price">$35.000</span>
+              </button>
+              <button type="button" class="service-option" data-service="Barba" data-price="$15.000" role="radio" aria-checked="false" disabled>
+                <span class="service-option-main">
+                  <span class="service-option-name">Barba</span>
+                  <span class="service-option-desc">Arreglo y perfilado</span>
+                </span>
+                <span class="service-option-price">$15.000</span>
+              </button>
+              <button type="button" class="service-option" data-service="Cejas / perfilado" data-price="$10.000" role="radio" aria-checked="false" disabled>
+                <span class="service-option-main">
+                  <span class="service-option-name">Cejas / perfilado</span>
+                  <span class="service-option-desc">Detalle y acabado</span>
+                </span>
+                <span class="service-option-price">$10.000</span>
+              </button>
+              <button type="button" class="service-option" data-service="Otro" data-price="A convenir" role="radio" aria-checked="false" disabled>
+                <span class="service-option-main">
+                  <span class="service-option-name">Otro</span>
+                  <span class="service-option-desc">Consulta en el local</span>
+                </span>
+                <span class="service-option-price">A convenir</span>
+              </button>
             </div>
             <p class="field-error" id="servicio-error" role="status" aria-live="polite"></p>
-          </div>
-
-          <div class="service-summary" id="service-summary" aria-live="polite">
-            <p class="service-summary-label">Servicio seleccionado</p>
-            <p class="service-summary-value" id="service-summary-value">—</p>
           </div>
         </div>
       </section>

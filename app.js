@@ -39,12 +39,8 @@
   var submitBtn = document.getElementById('btn-sacar');
 
   var paso2Sub = document.getElementById('paso2-sub');
-  var selectedMiniEmpty = document.getElementById('selected-mini-empty');
-  var selectedMiniPicked = document.getElementById('selected-mini-picked');
-  var miniPhoto = document.getElementById('mini-photo');
-  var miniName = document.getElementById('mini-name');
-  var miniBadge = document.getElementById('mini-badge');
-  var serviceSummaryValue = document.getElementById('service-summary-value');
+  var serviceOptionsWrap = document.getElementById('service-options');
+  var serviceOptionBtns = serviceOptionsWrap ? Array.prototype.slice.call(serviceOptionsWrap.querySelectorAll('.service-option')) : [];
   var summaryBarber = document.getElementById('summary-barber');
   var summaryService = document.getElementById('summary-service');
 
@@ -256,38 +252,52 @@
 
   function renderSelectedMini() {
     var b = getBarber(selectedBarberId);
+    if (!paso2Sub) return;
     if (!b) {
-      selectedMiniEmpty.hidden = false;
-      selectedMiniPicked.hidden = true;
       paso2Sub.textContent = 'Primero selecciona un barbero.';
       return;
     }
-    var bs = getBarberState(b.id);
-    var busy = bs.currentNumber > 0;
-    selectedMiniEmpty.hidden = true;
-    selectedMiniPicked.hidden = false;
-    miniPhoto.src = b.photo;
-    miniPhoto.alt = 'Foto de ' + b.name;
-    miniPhoto.onerror = function () { miniPhoto.style.visibility = 'hidden'; };
-    miniPhoto.style.visibility = 'visible';
-    miniName.textContent = b.name;
-    miniBadge.textContent = busy ? 'Ocupado' : 'Disponible';
-    miniBadge.className = 'mini-badge' + (busy ? ' is-busy' : '');
-    paso2Sub.textContent = 'Barbero seleccionado: ' + b.name + '.';
+    paso2Sub.textContent = 'Selecciona el servicio para ' + b.name + '.';
   }
 
   function renderSummary() {
     var b = getBarber(selectedBarberId);
     summaryBarber.textContent = b ? b.name : '—';
-    summaryService.textContent = serviceInput.value || '—';
-    serviceSummaryValue.textContent = serviceInput.value || '—';
+    var price = '';
+    for (var i = 0; i < serviceOptionBtns.length; i++) {
+      if (serviceOptionBtns[i].dataset.service === serviceInput.value) { price = serviceOptionBtns[i].dataset.price || ''; break; }
+    }
+    summaryService.textContent = serviceInput.value ? (serviceInput.value + (price ? ' (' + price + ')' : '')) : '—';
+  }
+
+  function setService(value) {
+    serviceInput.value = value || '';
+    for (var i = 0; i < serviceOptionBtns.length; i++) {
+      var btn = serviceOptionBtns[i];
+      var selected = btn.dataset.service === serviceInput.value;
+      btn.setAttribute('aria-checked', selected ? 'true' : 'false');
+      btn.classList.toggle('is-selected', selected);
+    }
+    serviceError.textContent = '';
+    renderSummary();
+    syncFormState();
+  }
+
+  function clearServiceSelection() {
+    serviceInput.value = '';
+    for (var i = 0; i < serviceOptionBtns.length; i++) {
+      serviceOptionBtns[i].setAttribute('aria-checked', 'false');
+      serviceOptionBtns[i].classList.remove('is-selected');
+    }
   }
 
   function syncFormState() {
     var hasBarber = !!selectedBarberId;
     var hasService = !!serviceInput.value;
     var ready = hasBarber && hasService;
-    serviceInput.disabled = !hasBarber;
+    for (var i = 0; i < serviceOptionBtns.length; i++) {
+      serviceOptionBtns[i].disabled = !hasBarber;
+    }
     nameInput.disabled = !ready;
     lastNameInput.disabled = !ready;
     phoneInput.disabled = !ready;
@@ -516,6 +526,7 @@
       }
       setMyTurn({ number: myNumber, name: name, lastName: lastName, phone: myPhone, service: service, barberId: barberId, code: myCode });
       form.reset();
+      clearServiceSelection();
       barberSelect.value = barberId;
       selectedBarberId = barberId;
       render();
@@ -529,9 +540,11 @@
     }
   });
 
-  serviceInput.addEventListener('change', function () {
-    serviceError.textContent = ''; serviceInput.removeAttribute('aria-invalid');
-    renderSummary(); syncFormState();
+  serviceOptionBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      if (btn.disabled) return;
+      setService(btn.dataset.service || '');
+    });
   });
   nameInput.addEventListener('input', function () { nameError.textContent = ''; nameInput.removeAttribute('aria-invalid'); });
   lastNameInput.addEventListener('input', function () { lastNameError.textContent = ''; lastNameInput.removeAttribute('aria-invalid'); });
@@ -552,6 +565,7 @@
     clearMyTurn();
     clearFieldErrors();
     form.reset();
+    clearServiceSelection();
     if (keepBarber) { selectedBarberId = keepBarber; barberSelect.value = keepBarber; }
     else { selectedBarberId = ''; }
     render();
