@@ -20,6 +20,7 @@
   var currentModule = 'inicio';
   var editingBarberId = '';
   var editingServiceId = '';
+  var barberQuery = '';
   var pollTimer = null;
   var busy = false;
 
@@ -54,6 +55,40 @@
     return String(v || '').trim().toLowerCase()
       .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
       .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+  }
+
+  var DAY_NAMES = [
+    { day: 1, long: 'Lunes' },
+    { day: 2, long: 'Martes' },
+    { day: 3, long: 'Miércoles' },
+    { day: 4, long: 'Jueves' },
+    { day: 5, long: 'Viernes' },
+    { day: 6, long: 'Sábado' },
+    { day: 0, long: 'Domingo' }
+  ];
+
+  function timeToMinutes(value) {
+    var parts = String(value || '').split(':');
+    return toInt(parts[0]) * 60 + toInt(parts[1]);
+  }
+
+  function scheduleDay(day) {
+    var days = config.schedule && Array.isArray(config.schedule.days) ? config.schedule.days : [];
+    for (var i = 0; i < days.length; i++) {
+      if (days[i] && Number(days[i].day) === day) return days[i];
+    }
+    return null;
+  }
+
+  function isBusinessOpenNow() {
+    var entry = scheduleDay(new Date().getDay());
+    if (!entry) return true;
+    if (entry.closed) return false;
+    var open = timeToMinutes(entry.open);
+    var close = timeToMinutes(entry.close);
+    if (open === close) return false;
+    var now = new Date().getHours() * 60 + new Date().getMinutes();
+    return open < close ? (now >= open && now < close) : (now >= open || now < close);
   }
 
   function setBusy(btn, on) {
@@ -449,8 +484,9 @@
     $('op-number').textContent = bs.currentNumber > 0 ? '#' + bs.currentNumber : '#—';
 
     var status = $('op-status');
-    status.textContent = bs.currentNumber > 0 ? 'Ocupado' : 'Disponible';
-    status.classList.toggle('is-busy', bs.currentNumber > 0);
+    var closed = !isBusinessOpenNow();
+    status.textContent = closed ? 'Cerrado' : (bs.currentNumber > 0 ? 'Ocupado' : 'Disponible');
+    status.className = 'dash-status' + (closed ? ' is-off' : (bs.currentNumber > 0 ? ' is-busy' : ''));
 
     $('op-next').disabled = bs.waiting.length === 0 || busy;
     $('op-done').disabled = bs.currentNumber === 0 || busy;
@@ -510,15 +546,46 @@
     var wrap = $('barber-rows');
     if (!wrap) return;
     wrap.innerHTML = '';
-    var list = configBarbers();
-    $('barbers-count').textContent = list.length + (list.length === 1 ? ' barbero' : ' barberos');
-    if (!list.length) {
+    var all = configBarbers();
+    var query = barberQuery.trim().toLowerCase();
+    var list = query
+      ? all.filter(function (b) {
+        return String(b.name || '').toLowerCase().indexOf(query) >= 0 ||
+          String(b.role || '').toLowerCase().indexOf(query) >= 0;
+      })
+      : all;
+    $('barbers-count').textContent = all.length + (all.length === 1 ? ' barbero' : ' barberos');
+    var activeCount = all.filter(function (b) { return b.active !== false; }).length;
+    var accessCount = all.filter(function (b) { return !!userForBarber(b.id); }).length;
+    var stats = $('barber-stats');
+    if (stats) {
+      stats.innerHTML = '';
+      [
+        { value: activeCount, label: 'activos' },
+        { value: all.length - activeCount, label: 'inactivos' },
+        { value: accessCount, label: 'con acceso' }
+      ].forEach(function (item) {
+        var chip = document.createElement('span');
+        chip.className = 'team-stat';
+        var value = document.createElement('strong');
+        value.textContent = String(item.value);
+        chip.appendChild(value);
+        chip.appendChild(document.createTextNode(' ' + item.label));
+        stats.appendChild(chip);
+      });
+    }
+    if (!all.length) {
       wrap.innerHTML = '<div class="dash-empty-state"><p class="dash-empty-title">Aún no hay barberos</p><p>Agrega el primero con el formulario.</p></div>';
+      return;
+    }
+    if (!list.length) {
+      wrap.innerHTML = '<div class="dash-empty-state"><p class="dash-empty-title">Sin resultados</p><p>Ningún barbero coincide con “' + escapeHtml(barberQuery.trim()) + '”.</p></div>';
       return;
     }
     list.forEach(function (b) {
       var card = document.createElement('article');
       card.className = 'team-card' + (b.active === false ? ' is-off' : '');
+      var access = userForBarber(b.id);
 
       var photo = document.createElement('div');
       photo.className = 'team-photo';
@@ -527,8 +594,8 @@
         var img = document.createElement('img');
         img.src = b.photo;
         img.alt = '';
-        img.width = 48;
-        img.height = 48;
+        img.width = 52;
+        img.height = 52;
         img.loading = 'lazy';
         img.addEventListener('error', function () {
           img.remove();
@@ -541,18 +608,20 @@
 
       var info = document.createElement('div');
       info.className = 'team-info';
+      var top = document.createElement('div');
+      top.className = 'team-info-top';
       var strong = document.createElement('strong');
       strong.textContent = b.name;
-      var role = document.createElement('span');
-      role.className = 'team-role';
-      role.textContent = b.role || 'Sin especialidad';
       var badge = document.createElement('span');
       badge.className = 'dash-status' + (b.active === false ? ' is-off' : '');
       badge.textContent = b.active === false ? 'Inactivo' : 'Activo';
-      info.appendChild(strong);
+      top.appendChild(strong);
+      top.appendChild(badge);
+      var role = document.createElement('span');
+      role.className = 'team-role';
+      role.textContent = b.role || 'Sin especialidad';
+      info.appendChild(top);
       info.appendChild(role);
-      info.appendChild(badge);
-      var access = userForBarber(b.id);
       if (access) {
         var accessLine = document.createElement('span');
         accessLine.className = 'team-access';
@@ -621,18 +690,84 @@
     });
   }
 
+  function renderScheduleForm() {
+    var wrap = $('schedule-days');
+    if (!wrap) return;
+    wrap.innerHTML = '';
+    DAY_NAMES.forEach(function (item) {
+      var entry = scheduleDay(item.day) || { open: '09:00', close: '20:00', closed: false };
+      var row = document.createElement('div');
+      row.className = 'schedule-row';
+      row.dataset.day = String(item.day);
+
+      var name = document.createElement('span');
+      name.className = 'schedule-day';
+      name.textContent = item.long;
+
+      var open = document.createElement('input');
+      open.className = 'input';
+      open.type = 'time';
+      open.value = entry.open || '09:00';
+      open.setAttribute('data-open', '');
+      open.setAttribute('aria-label', 'Hora de apertura del ' + item.long.toLowerCase());
+
+      var close = document.createElement('input');
+      close.className = 'input';
+      close.type = 'time';
+      close.value = entry.close || '20:00';
+      close.setAttribute('data-close', '');
+      close.setAttribute('aria-label', 'Hora de cierre del ' + item.long.toLowerCase());
+
+      var closedLabel = document.createElement('label');
+      closedLabel.className = 'schedule-closed';
+      var closed = document.createElement('input');
+      closed.type = 'checkbox';
+      closed.checked = entry.closed === true;
+      closed.setAttribute('data-closed', '');
+      closed.setAttribute('aria-label', 'Cerrado el ' + item.long.toLowerCase());
+      var closedText = document.createElement('span');
+      closedText.textContent = 'Cerrado';
+      closedLabel.appendChild(closed);
+      closedLabel.appendChild(closedText);
+
+      function applyClosed() {
+        open.disabled = closed.checked;
+        close.disabled = closed.checked;
+        row.classList.toggle('is-closed', closed.checked);
+      }
+      closed.addEventListener('change', applyClosed);
+      applyClosed();
+
+      row.appendChild(name);
+      row.appendChild(open);
+      row.appendChild(close);
+      row.appendChild(closedLabel);
+      wrap.appendChild(row);
+    });
+  }
+
+  function readScheduleForm() {
+    var rows = document.querySelectorAll('#schedule-days .schedule-row');
+    var days = [];
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      days.push({
+        day: toInt(row.dataset.day),
+        open: row.querySelector('input[data-open]').value || '09:00',
+        close: row.querySelector('input[data-close]').value || '20:00',
+        closed: row.querySelector('input[data-closed]').checked
+      });
+    }
+    return { days: days };
+  }
+
   function renderConfigForm() {
     $('config-name').value = config.businessName || 'Turniqo';
     $('config-phone').value = config.phone || '';
     $('config-address').value = config.address || '';
     $('config-logo').value = config.logo || '/logo.png';
     $('config-currency').value = 'COP';
-    var schedule = config.schedule || { open: '09:00', close: '20:00', closedDays: [] };
-    $('config-open').value = schedule.open || '09:00';
-    $('config-close').value = schedule.close || '20:00';
-    var closed = Array.isArray(schedule.closedDays) ? schedule.closedDays.map(Number) : [];
-    var boxes = document.querySelectorAll('input[name="closed-day"]');
-    for (var i = 0; i < boxes.length; i++) boxes[i].checked = closed.indexOf(toInt(boxes[i].value)) >= 0;
+    renderScheduleForm();
   }
 
   function renderReports() {
@@ -678,22 +813,33 @@
     });
   }
 
+  function renderModule(name) {
+    if (name === 'barberos') { renderBarberTable(); return; }
+    if (name === 'servicios') { renderServiceTable(); return; }
+    if (name === 'configuracion') { renderConfigForm(); return; }
+    if (name === 'reportes') { renderReports(); return; }
+    renderKpis();
+    renderChart();
+    if (!isBusiness()) renderOperations();
+  }
+
   function renderDynamic() {
     ensureSelection();
     fillSelects();
-    renderKpis();
-    renderChart();
-    renderOperations();
-    renderReports();
+    if (currentModule === 'inicio') {
+      renderKpis();
+      renderChart();
+      if (!isBusiness()) renderOperations();
+    } else if (currentModule === 'reportes') {
+      renderReports();
+    }
   }
 
   function renderAll() {
     applyRoleUi();
-    renderDynamic();
-    renderBarberTable();
-    renderServiceTable();
-    renderConfigForm();
+    ensureSelection();
     fillSelects();
+    renderModule(currentModule);
   }
 
   function applyRoleUi() {
@@ -739,7 +885,7 @@
     $('dash-title').textContent = info[0];
     $('dash-kicker').textContent = info[1];
     $('dash-subtitle').textContent = info[2];
-    if (name === 'reportes') renderReports();
+    renderModule(name);
   }
 
   function showLogin(message) {
@@ -813,7 +959,7 @@
       currency: 'COP',
       barbers: configBarbers(),
       services: config.services || [],
-      schedule: config.schedule || { open: '09:00', close: '20:00', closedDays: [] }
+      schedule: config.schedule || { days: [] }
     };
     if (overrides) Object.keys(overrides).forEach(function (key) { base[key] = overrides[key]; });
     return base;
@@ -1084,6 +1230,10 @@
     });
 
     $('barber-cancel').addEventListener('click', resetBarberForm);
+    $('barber-search').addEventListener('input', function () {
+      barberQuery = this.value || '';
+      renderBarberTable();
+    });
 
     $('barber-file').addEventListener('change', function () {
       handleBarberPhoto(this.files && this.files[0]);
@@ -1177,6 +1327,17 @@
       $('config-error').textContent = '';
       var name = $('config-name').value.trim();
       if (!name) { $('config-error').textContent = 'Escribe el nombre visible del negocio.'; $('config-name').focus(); return; }
+      var schedule = readScheduleForm();
+      var invalid = schedule.days.filter(function (d) {
+        return !d.closed && (!d.open || !d.close || d.open === d.close);
+      })[0];
+      if (invalid) {
+        $('config-error').textContent = 'Cada día abierto necesita hora de apertura y cierre distintas.';
+        var row = document.querySelector('#schedule-days .schedule-row[data-day="' + invalid.day + '"]');
+        var target = row && row.querySelector('input[data-open]');
+        if (target) target.focus();
+        return;
+      }
       setBusy($('config-save'), true);
       try {
         await saveConfig(configPayload({
@@ -1184,11 +1345,7 @@
           phone: $('config-phone').value.trim(),
           address: $('config-address').value.trim(),
           logo: $('config-logo').value.trim() || '/logo.png',
-          schedule: {
-            open: $('config-open').value || '09:00',
-            close: $('config-close').value || '20:00',
-            closedDays: Array.prototype.slice.call(document.querySelectorAll('input[name="closed-day"]:checked')).map(function (cb) { return toInt(cb.value); })
-          }
+          schedule: schedule
         }));
         toast('Configuración guardada.');
       } catch (err) {

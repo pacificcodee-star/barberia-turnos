@@ -23,7 +23,7 @@
       { id: 'barba', name: 'Barba', description: 'Arreglo y perfilado', price: 15000, duration: 15 },
       { id: 'cejas', name: 'Cejas / perfilado', description: 'Detalle y acabado', price: 10000, duration: 10 }
     ],
-    schedule: { open: '09:00', close: '20:00', closedDays: [] }
+    schedule: { days: [] }
   };
   var BARBERS = CONFIG.barbers.filter(function (b) { return b.active !== false; });
 
@@ -226,23 +226,61 @@
     }
   }
 
+  var DAY_LABELS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+  var DAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
+
+  function scheduleDays() {
+    return CONFIG.schedule && Array.isArray(CONFIG.schedule.days) ? CONFIG.schedule.days : [];
+  }
+
+  function scheduleEntry(day) {
+    var days = scheduleDays();
+    for (var i = 0; i < days.length; i++) {
+      if (days[i] && Number(days[i].day) === day) return days[i];
+    }
+    return null;
+  }
+
+  function timeToMinutes(value) {
+    var parts = String(value || '').split(':');
+    var h = Number(parts[0]);
+    var m = Number(parts[1]);
+    if (!Number.isFinite(h) || !Number.isFinite(m)) return 0;
+    return h * 60 + m;
+  }
+
+  function isOpenNow() {
+    var entry = scheduleEntry(new Date().getDay());
+    if (!entry) return true;
+    if (entry.closed) return false;
+    var open = timeToMinutes(entry.open);
+    var close = timeToMinutes(entry.close);
+    if (open === close) return false;
+    var now = new Date().getHours() * 60 + new Date().getMinutes();
+    return open < close ? (now >= open && now < close) : (now >= open || now < close);
+  }
+
   function renderSchedule() {
     var el = document.getElementById('hero-schedule');
     if (!el) return;
-    var s = CONFIG.schedule || {};
-    var open = String(s.open || '').trim();
-    var close = String(s.close || '').trim();
-    if (!open || !close) { el.hidden = true; return; }
-    var days = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
-    var closed = Array.isArray(s.closedDays) ? s.closedDays.map(Number) : [];
-    var text = 'Atención de ' + open + ' a ' + close;
-    if (closed.length) {
-      text += ' · Cerrado ' + closed.slice().sort().map(function (d) { return days[d]; }).filter(Boolean).join(', ');
-      if (closed.indexOf(new Date().getDay()) >= 0) text += ' · Hoy cerrado';
-    } else {
-      text += ' · Abierto todos los días';
-    }
-    el.textContent = text;
+    if (!scheduleDays().length) { el.hidden = true; return; }
+    var groups = [];
+    DAY_ORDER.forEach(function (day) {
+      var entry = scheduleEntry(day);
+      if (!entry) return;
+      var key = entry.closed ? 'closed' : (entry.open + '-' + entry.close);
+      var last = groups[groups.length - 1];
+      if (last && last.key === key) last.days.push(day);
+      else groups.push({ key: key, days: [day], entry: entry });
+    });
+    var text = groups.map(function (group) {
+      var names = group.days.map(function (d) { return DAY_LABELS[d]; });
+      var label = names.length > 1 ? names[0] + ' a ' + names[names.length - 1] : names[0];
+      return label + ' ' + (group.entry.closed ? 'cerrado' : group.entry.open + '–' + group.entry.close);
+    }).join(' · ');
+    var open = isOpenNow();
+    el.textContent = text + (open ? ' · Abierto ahora' : ' · Cerrado ahora');
+    el.classList.toggle('is-closed', !open);
     el.hidden = false;
   }
 
@@ -423,6 +461,7 @@
       });
     }
     barberSelect.value = current || '';
+    barberSelect.disabled = !isOpenNow();
   }
 
   function renderBarberCards() {
@@ -436,7 +475,7 @@
       btn.className = 'barber-card';
       btn.setAttribute('aria-pressed', selectedBarberId === b.id ? 'true' : 'false');
       btn.dataset.barberId = b.id;
-      btn.setAttribute('aria-label', (selectedBarberId === b.id ? 'Seleccionado: ' : 'Seleccionar a ') + b.name);
+      btn.setAttribute('aria-label', !isOpenNow() ? b.name + ', no disponible' : (selectedBarberId === b.id ? 'Seleccionado: ' : 'Seleccionar a ') + b.name);
 
       var head = document.createElement('div');
       head.className = 'barber-card-head';
@@ -473,13 +512,16 @@
 
       head.appendChild(photoWrap); head.appendChild(infoWrap); head.appendChild(mark);
 
+      var available = isOpenNow();
+      btn.setAttribute('aria-disabled', available ? 'false' : 'true');
+      if (!available) btn.classList.add('is-unavailable');
       var meta = document.createElement('div');
       meta.className = 'barber-meta';
-      meta.innerHTML = '<span class="barber-availability ' + (isBusy ? 'is-busy' : '') + '"><span class="avail-dot" aria-hidden="true"></span><span>' + (isBusy ? 'Ocupado' : 'Disponible') + '</span></span>' +
+      meta.innerHTML = '<span class="barber-availability ' + (!available ? 'is-closed' : (isBusy ? 'is-busy' : '')) + '"><span class="avail-dot" aria-hidden="true"></span><span>' + (!available ? 'No disponible' : (isBusy ? 'Ocupado' : 'Disponible')) + '</span></span>' +
         '<span class="barber-meta-item"><span class="barber-meta-value">' + waiting + '</span><span class="barber-meta-label">en espera</span></span>';
 
       btn.appendChild(head); btn.appendChild(meta);
-      btn.addEventListener('click', function () { selectBarber(b.id, true); });
+      btn.addEventListener('click', function () { if (isOpenNow()) selectBarber(b.id, true); });
       barberGrid.appendChild(btn);
     });
   }
@@ -607,6 +649,7 @@
   }
 
   function selectBarber(id, scroll) {
+    if (!isOpenNow()) return;
     selectedBarberId = id;
     barberSelect.value = id;
     clearFieldErrors();
@@ -687,6 +730,10 @@
   form.addEventListener('submit', async function (e) {
     e.preventDefault();
     clearFieldErrors();
+    if (!isOpenNow()) {
+      formError.textContent = 'El negocio está cerrado ahora. Vuelve en el horario de atención.';
+      return;
+    }
 
     var barberId = barberSelect.value;
     var name = nameInput.value.trim();
@@ -891,6 +938,11 @@
   });
 
   function render() {
+    if (!isOpenNow() && selectedBarberId) {
+      selectedBarberId = '';
+      barberSelect.value = '';
+      clearServiceSelection();
+    }
     renderBarberSelect();
     renderBarberCards();
     renderSelectedMini();

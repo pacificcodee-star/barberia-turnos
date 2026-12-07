@@ -18,7 +18,7 @@ const DEFAULT_CONFIG = {
     { id: 'barba', name: 'Barba', description: 'Arreglo y perfilado', price: 15000, duration: 15 },
     { id: 'cejas', name: 'Cejas / perfilado', description: 'Detalle y acabado', price: 10000, duration: 10 }
   ],
-  schedule: { open: '09:00', close: '20:00', closedDays: [] }
+  schedule: normalizeSchedule({})
 };
 
 function toInt(v, fallback = 0) {
@@ -56,13 +56,32 @@ function cleanTime(v, fallback) {
 
 function normalizeSchedule(s) {
   const src = s && typeof s === 'object' ? s : {};
-  const closedDays = Array.isArray(src.closedDays)
+  const legacyOpen = cleanTime(src.open, '09:00');
+  const legacyClose = cleanTime(src.close, '20:00');
+  const legacyClosed = Array.isArray(src.closedDays)
     ? Array.from(new Set(src.closedDays.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6)))
     : [];
+  const byDay = new Map();
+  if (Array.isArray(src.days)) {
+    src.days.forEach((item) => {
+      if (!item || typeof item !== 'object') return;
+      const day = Number(item.day);
+      if (!Number.isInteger(day) || day < 0 || day > 6 || byDay.has(day)) return;
+      byDay.set(day, {
+        day,
+        open: cleanTime(item.open, legacyOpen),
+        close: cleanTime(item.close, legacyClose),
+        closed: item.closed === true
+      });
+    });
+  }
   return {
-    open: cleanTime(src.open, '09:00'),
-    close: cleanTime(src.close, '20:00'),
-    closedDays
+    days: [1, 2, 3, 4, 5, 6, 0].map((day) => byDay.get(day) || {
+      day,
+      open: legacyOpen,
+      close: legacyClose,
+      closed: legacyClosed.includes(day)
+    })
   };
 }
 

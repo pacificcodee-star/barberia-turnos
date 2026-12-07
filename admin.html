@@ -166,7 +166,7 @@
             </details>
           </article>
 
-          <article class="dash-card" id="operations-card" data-role="barber">
+          <article class="dash-card" id="operations-card" data-role="barber" hidden>
             <div class="dash-card-head">
               <div>
                 <h2 class="dash-card-title">Atención en vivo</h2>
@@ -214,12 +214,17 @@
       <section class="dash-module" id="module-barberos" data-module-panel="barberos" data-role="business" hidden>
         <div class="dash-grid dash-grid-team">
           <article class="dash-card">
-            <div class="dash-card-head">
+            <div class="dash-card-head dash-card-head-wrap">
               <div>
                 <h2 class="dash-card-title">Equipo</h2>
                 <p class="dash-card-desc" id="barbers-count">0 barberos</p>
               </div>
+              <div class="dash-search">
+                <label class="visually-hidden" for="barber-search">Buscar barbero</label>
+                <input class="input" id="barber-search" type="search" placeholder="Buscar barbero...">
+              </div>
             </div>
+            <div class="team-stats" id="barber-stats"></div>
             <div class="dash-team-list" id="barber-rows" aria-live="polite"></div>
           </article>
 
@@ -378,27 +383,11 @@
 
               <fieldset class="dash-fieldset">
                 <legend class="field-label">Horario de atención</legend>
-                <div class="dash-hours">
-                  <div class="field">
-                    <label class="field-label" for="config-open">Abre</label>
-                    <input class="input" id="config-open" type="time" value="09:00" required>
-                  </div>
-                  <div class="field">
-                    <label class="field-label" for="config-close">Cierra</label>
-                    <input class="input" id="config-close" type="time" value="20:00" required>
-                  </div>
+                <p class="dash-note">Define la apertura y el cierre de cada día. Marca “Cerrado” cuando no se atienda.</p>
+                <div class="dash-schedule-head" aria-hidden="true">
+                  <span>Día</span><span>Abre</span><span>Cierra</span><span>Estado</span>
                 </div>
-                <p class="field-label" id="closed-days-label">Días cerrados</p>
-                <div class="dash-days" role="group" aria-labelledby="closed-days-label">
-                  <label class="dash-day"><input type="checkbox" name="closed-day" value="1"> <span>Lun</span></label>
-                  <label class="dash-day"><input type="checkbox" name="closed-day" value="2"> <span>Mar</span></label>
-                  <label class="dash-day"><input type="checkbox" name="closed-day" value="3"> <span>Mié</span></label>
-                  <label class="dash-day"><input type="checkbox" name="closed-day" value="4"> <span>Jue</span></label>
-                  <label class="dash-day"><input type="checkbox" name="closed-day" value="5"> <span>Vie</span></label>
-                  <label class="dash-day"><input type="checkbox" name="closed-day" value="6"> <span>Sáb</span></label>
-                  <label class="dash-day"><input type="checkbox" name="closed-day" value="0"> <span>Dom</span></label>
-                </div>
-                <p class="dash-note">El horario se muestra en la página pública.</p>
+                <div class="dash-schedule" id="schedule-days"></div>
               </fieldset>
 
               <button type="submit" class="btn btn-primary" id="config-save">Guardar configuración</button>
