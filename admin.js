@@ -1372,6 +1372,24 @@
     $('service-error').textContent = '';
   }
 
+  function isSidebarCollapsed() {
+    return document.documentElement.getAttribute('data-sidebar') === 'collapsed';
+  }
+
+  function applySidebarState(collapsed, persist) {
+    if (collapsed) document.documentElement.setAttribute('data-sidebar', 'collapsed');
+    else document.documentElement.removeAttribute('data-sidebar');
+    var btn = $('sidebar-toggle');
+    if (btn) {
+      btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      btn.setAttribute('aria-label', collapsed ? 'Expandir menú' : 'Contraer menú');
+      btn.title = collapsed ? 'Expandir menú' : 'Contraer menú';
+    }
+    if (persist) {
+      try { localStorage.setItem('turniqo_sidebar_collapsed', collapsed ? '1' : '0'); } catch (e) {}
+    }
+  }
+
   function bindEvents() {
     $('login-form').addEventListener('submit', async function (e) {
       e.preventDefault();
@@ -1406,6 +1424,10 @@
     });
 
     $('logout-btn').addEventListener('click', function () { showLogin(''); });
+
+    $('sidebar-toggle').addEventListener('click', function () {
+      applySidebarState(!isSidebarCollapsed(), true);
+    });
 
     $('refresh-btn').addEventListener('click', async function () {
       setBusy($('refresh-btn'), true);
@@ -1669,6 +1691,7 @@
 
   function init() {
     bindEvents();
+    applySidebarState(isSidebarCollapsed(), false);
     var dateEl = $('dash-date');
     if (dateEl) {
       dateEl.textContent = new Intl.DateTimeFormat('es-CO', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }).format(new Date());

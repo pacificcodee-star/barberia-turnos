@@ -1458,3 +1458,35 @@ body.has-modal { overflow: hidden; }
   .dash-body .dash-sidebar-foot { padding: 10px 4px 0; }
   .dash-body .dash-topbar { padding: 12px 0; }
 }
+
+/* Menú lateral contraíble (estado guardado en localStorage) */
+.dash-body .dash-shell { transition: grid-template-columns var(--duration-base) var(--ease-out); }
+.dash-body .dash-sidebar-brand { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; }
+.dash-brand-main { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.dash-sidebar-toggle {
+  flex: 0 0 32px; display: grid; place-items: center;
+  width: 32px; height: 32px; padding: 0;
+  border: 1px solid var(--color-border); border-radius: 8px;
+  background: var(--color-surface); color: var(--color-fg-muted);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
+}
+@media (hover: hover) { .dash-sidebar-toggle:hover { background: var(--color-surface-2); color: var(--color-fg); } }
+.dash-sidebar-toggle:focus-visible { outline: var(--focus-ring-width) solid var(--color-focus); outline-offset: 2px; }
+.dash-sidebar-toggle svg { transition: transform var(--duration-base) var(--ease-out); }
+
+@media (min-width: 901px) {
+  html[data-sidebar="collapsed"] .dash-body .dash-shell { grid-template-columns: 76px minmax(0, 1fr); }
+  html[data-sidebar="collapsed"] .dash-body .dash-sidebar-brand { justify-content: center; padding-inline: 0; }
+  html[data-sidebar="collapsed"] .dash-body .dash-brand-main { display: none; }
+  html[data-sidebar="collapsed"] .dash-body .dash-sidebar-toggle svg { transform: rotate(180deg); }
+  html[data-sidebar="collapsed"] .dash-body .dash-nav { padding-inline: 14px; }
+  html[data-sidebar="collapsed"] .dash-body .dash-nav-title { height: 1px; margin: 4px 8px 10px; padding: 0; overflow: hidden; color: transparent; background: var(--color-border); }
+  html[data-sidebar="collapsed"] .dash-body .dash-nav-section:first-child .dash-nav-title { display: none; }
+  html[data-sidebar="collapsed"] .dash-body .dash-nav-item { justify-content: center; padding: 0; }
+  html[data-sidebar="collapsed"] .dash-body .dash-nav-item span { display: none; }
+  html[data-sidebar="collapsed"] .dash-body .dash-nav-item.is-active::before { display: none; }
+  html[data-sidebar="collapsed"] .dash-body .dash-sidebar-foot { flex-direction: column; gap: 8px; }
+  html[data-sidebar="collapsed"] .dash-body .dash-user-text { display: none; }
+}
+@media (max-width: 900px) { .dash-sidebar-toggle { display: none; } }
