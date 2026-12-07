@@ -1057,6 +1057,10 @@
     for (var i = 0; i < hiddenSections.length; i++) hiddenSections[i].hidden = !business;
     var barberSections = document.querySelectorAll('[data-role="barber"]');
     for (var j = 0; j < barberSections.length; j++) barberSections[j].hidden = business;
+    var navSections = document.querySelectorAll('.dash-nav-section');
+    for (var k = 0; k < navSections.length; k++) {
+      navSections[k].hidden = !navSections[k].querySelector('.dash-nav-item:not([hidden])');
+    }
 
     $('dash-user-name').textContent = currentUser().name || currentUser().username || 'Usuario';
     $('dash-user-role').textContent = business ? 'Negocio' : 'Barbero';

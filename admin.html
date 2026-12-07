@@ -17,7 +17,7 @@
   <link rel="icon" type="image/png" href="icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&amp;family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&amp;display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body class="dash-body">
@@ -75,29 +75,39 @@
     <aside class="dash-sidebar">
       <div class="dash-sidebar-brand">
         <img src="logo.png" alt="Turniqo">
+        <small>Panel de gestión</small>
       </div>
 
       <nav class="dash-nav" aria-label="Módulos del panel">
-        <button type="button" class="dash-nav-item is-active" data-module="inicio" aria-current="page">
-          <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><path d="M3 8.5 10 3l7 5.5V16a1 1 0 0 1-1 1h-4v-5H8v5H4a1 1 0 0 1-1-1V8.5Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          <span>Dashboard</span>
-        </button>
-        <button type="button" class="dash-nav-item" data-module="barberos" data-role="business">
-          <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><circle cx="10" cy="7" r="3" stroke="currentColor" stroke-width="1.5"/><path d="M4 17c0-3 2.7-5 6-5s6 2 6 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-          <span>Barberos</span>
-        </button>
-        <button type="button" class="dash-nav-item" data-module="servicios" data-role="business">
-          <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><path d="M3 6.5h14M3 10h14M3 13.5h9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="15" cy="13.5" r="2.5" stroke="currentColor" stroke-width="1.5"/></svg>
-          <span>Servicios</span>
-        </button>
-        <button type="button" class="dash-nav-item" data-module="configuracion" data-role="business">
-          <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="2.5" stroke="currentColor" stroke-width="1.5"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-          <span>Configuración</span>
-        </button>
-        <button type="button" class="dash-nav-item" data-module="reportes">
-          <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><path d="M4 16V9M8 16V4M12 16v-6M16 16V7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-          <span>Reportes</span>
-        </button>
+        <div class="dash-nav-section">
+          <p class="dash-nav-title">Inicio</p>
+          <button type="button" class="dash-nav-item is-active" data-module="inicio" aria-current="page">
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><path d="M3 8.5 10 3l7 5.5V16a1 1 0 0 1-1 1h-4v-5H8v5H4a1 1 0 0 1-1-1V8.5Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>Dashboard</span>
+          </button>
+        </div>
+        <div class="dash-nav-section">
+          <p class="dash-nav-title">Gestión</p>
+          <button type="button" class="dash-nav-item" data-module="barberos" data-role="business">
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><circle cx="10" cy="7" r="3" stroke="currentColor" stroke-width="1.5"/><path d="M4 17c0-3 2.7-5 6-5s6 2 6 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            <span>Barberos</span>
+          </button>
+          <button type="button" class="dash-nav-item" data-module="servicios" data-role="business">
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><path d="M3 6.5h14M3 10h14M3 13.5h9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="15" cy="13.5" r="2.5" stroke="currentColor" stroke-width="1.5"/></svg>
+            <span>Servicios</span>
+          </button>
+        </div>
+        <div class="dash-nav-section">
+          <p class="dash-nav-title">Negocio</p>
+          <button type="button" class="dash-nav-item" data-module="configuracion" data-role="business">
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="2.5" stroke="currentColor" stroke-width="1.5"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            <span>Configuración</span>
+          </button>
+          <button type="button" class="dash-nav-item" data-module="reportes">
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><path d="M4 16V9M8 16V4M12 16v-6M16 16V7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+            <span>Reportes</span>
+          </button>
+        </div>
       </nav>
 
       <div class="dash-sidebar-foot">
@@ -108,7 +118,9 @@
             <small id="dash-user-role">Panel</small>
           </span>
         </div>
-        <button type="button" class="btn btn-ghost btn-small dash-logout" id="logout-btn">Cerrar sesión</button>
+        <button type="button" class="dash-icon-btn dash-logout" id="logout-btn" aria-label="Cerrar sesión" title="Cerrar sesión">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><path d="m16 17 5-5-5-5"></path><path d="M21 12H9"></path></svg>
+        </button>
       </div>
     </aside>
 
