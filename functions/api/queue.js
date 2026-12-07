@@ -11,6 +11,7 @@ const DEFAULT_BARBER = () => ({
   currentNumber: 0,
   currentName: '',
   currentService: '',
+  currentCode: '',
   servedCount: 0,
   waiting: []
 });
@@ -50,18 +51,30 @@ function cleanService(service) {
   return allowed.has(s) ? s : (s ? 'Otro' : '');
 }
 
+function cleanCode(code) {
+  return String(code || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 24);
+}
+
+function makeCode(barberId, number) {
+  const rand = Math.random().toString(36).toUpperCase().slice(2, 6).padEnd(4, '0');
+  const prefix = (barberId || 'T').slice(0, 2).toUpperCase();
+  return prefix + '-' + String(number) + '-' + rand;
+}
+
 function normalizeBarber(b) {
   const base = DEFAULT_BARBER();
   if (!b || typeof b !== 'object') return base;
   base.currentNumber = toInt(b.currentNumber);
   base.currentName = typeof b.currentName === 'string' ? b.currentName.slice(0, 60) : '';
   base.currentService = typeof b.currentService === 'string' ? b.currentService.slice(0, 60) : '';
+  base.currentCode = typeof b.currentCode === 'string' ? cleanCode(b.currentCode) : '';
   base.servedCount = toInt(b.servedCount);
   base.waiting = Array.isArray(b.waiting)
     ? b.waiting.map((item) => ({
         number: toInt(item && item.number),
         name: typeof (item && item.name) === 'string' ? item.name.slice(0, 60) : 'Cliente',
         service: typeof (item && item.service) === 'string' ? item.service.slice(0, 60) : '',
+        code: typeof (item && item.code) === 'string' ? cleanCode(item.code) : '',
         joinedAt: typeof (item && item.joinedAt) === 'string' ? item.joinedAt : ''
       })).filter((item) => item.number > 0)
     : [];
@@ -151,10 +164,12 @@ export async function onRequestPost(context) {
 
     const barber = ensureBarber(state, barberId);
     const nextNumber = state.lastNumber + 1;
+    const code = cleanCode(body.code) || makeCode(barberId, nextNumber);
     barber.waiting.push({
       number: nextNumber,
       name,
       service,
+      code,
       joinedAt: new Date().toISOString()
     });
     state.lastNumber = nextNumber;
@@ -174,12 +189,14 @@ export async function onRequestPost(context) {
       barber.currentNumber = 0;
       barber.currentName = '';
       barber.currentService = '';
+      barber.currentCode = '';
     }
     if (barber.waiting.length > 0) {
       const next = barber.waiting.shift();
       barber.currentNumber = next.number;
       barber.currentName = next.name;
       barber.currentService = next.service || '';
+      barber.currentCode = next.code || '';
     }
     await writeState(env, state);
     return json(state, 200);
@@ -193,6 +210,7 @@ export async function onRequestPost(context) {
       barber.currentNumber = 0;
       barber.currentName = '';
       barber.currentService = '';
+      barber.currentCode = '';
     }
     await writeState(env, state);
     return json(state, 200);

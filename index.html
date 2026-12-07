@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
   <meta name="theme-color" content="#ffffff">
-  <meta name="description" content="Elige tu barbero, revisa si está disponible y saca tu turno por orden de llegada.">
+  <meta name="description" content="Elige tu barbero, selecciona un servicio y saca tu turno por orden de llegada.">
   <title>Turnos | Barbería</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='24' x='2' font-size='26'%3E%F0%9F%92%88%3C/text%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -31,11 +31,12 @@
           <span class="brand-title">Turnos en línea</span>
         </div>
       </div>
-      <div class="header-right">
-        <p class="header-pill" id="estado-conexion">
-          <span class="dot dot-live" aria-hidden="true"></span>
-          <span>Actualizado en vivo</span>
-        </p>
+      <div class="header-right header-right-lookup">
+        <form id="lookup-form" class="lookup-form" role="search" aria-label="Consultar mi turno">
+          <label class="visually-hidden" for="lookup-code">Código de turno</label>
+          <input id="lookup-code" class="input lookup-input" type="text" autocomplete="off" maxlength="24" placeholder="Código de turno" spellcheck="false">
+          <button type="submit" class="btn btn-ghost btn-small lookup-btn">Mi turno</button>
+        </form>
       </div>
     </div>
   </header>
@@ -44,159 +45,181 @@
     <section class="hero" aria-label="Inicio">
       <p class="eyebrow">Turnos por orden de llegada</p>
       <h1 class="hero-title">Elige tu barbero.<br><span class="hero-accent">Saca tu turno.</span></h1>
-      <p class="hero-lead">Selecciona al barbero de tu preferencia, revisa su disponibilidad y reserva tu lugar en la fila.</p>
+      <p class="hero-lead">Selecciona tu barbero, elige el servicio, confirma tus datos y recibe tu código de turno.</p>
     </section>
 
-    <div class="steps-layout">
-      <section class="section step-block" aria-labelledby="barberos-titulo">
-        <div class="section-head">
+    <div class="steps-grid" id="steps-grid">
+      <section class="section step-block" aria-labelledby="paso1-titulo">
+        <div class="section-head section-head-compact">
           <div>
             <p class="section-kicker">Paso 1</p>
-            <h2 class="section-title" id="barberos-titulo">Elige tu barbero</h2>
+            <h2 class="section-title" id="paso1-titulo">Elige tu barbero</h2>
             <p class="section-sub">Selecciona quién te atenderá.</p>
           </div>
-          <button type="button" class="btn btn-ghost btn-small btn-refresh" id="btn-refrescar" aria-label="Actualizar disponibilidad">
-            <svg class="icon-refresh" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-              <path d="M4 7a6 6 0 0 1 10.2-2.4M16 3v4h-4" stroke-linecap="round"/>
-              <path d="M16 13a6 6 0 0 1-10.2 2.4M4 17v-4h4" stroke-linecap="round"/>
-            </svg>
-            <span class="btn-refresh-text">Actualizar</span>
-          </button>
         </div>
+        <div class="barber-grid" id="barber-grid" aria-label="Lista de barberos"></div>
+      </section>
 
-        <div class="barber-grid" id="barber-grid" aria-label="Lista de barberos">
-          <!-- Renderizado por JS -->
+      <section class="section step-block" id="paso-servicio" aria-labelledby="paso2-titulo">
+        <div class="section-head section-head-compact">
+          <div>
+            <p class="section-kicker">Paso 2</p>
+            <h2 class="section-title" id="paso2-titulo">Elige el servicio</h2>
+            <p class="section-sub" id="paso2-sub">Primero selecciona un barbero.</p>
+          </div>
+        </div>
+        <div class="card card-step">
+          <div class="selected-mini" id="selected-mini" aria-live="polite">
+            <div class="selected-mini-empty" id="selected-mini-empty">
+              <span class="selected-mini-dot" aria-hidden="true"></span>
+              <span>Sin barbero seleccionado</span>
+            </div>
+            <div class="selected-mini-picked" id="selected-mini-picked" hidden>
+              <img id="mini-photo" class="mini-photo" src="" alt="" width="40" height="40">
+              <div class="mini-info">
+                <p class="mini-label">Barbero</p>
+                <p class="mini-name" id="mini-name"></p>
+              </div>
+              <span class="mini-badge" id="mini-badge">Disponible</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="servicio">Servicio <span class="req" aria-hidden="true">*</span><span class="visually-hidden">(obligatorio)</span></label>
+            <div class="select-wrap">
+              <select class="input input-select" id="servicio" name="servicio" required aria-required="true" aria-describedby="servicio-error" disabled>
+                <option value="">Selecciona un servicio</option>
+                <option value="Corte">Corte</option>
+                <option value="Corte y barba">Corte y barba</option>
+                <option value="Barba">Barba</option>
+                <option value="Cejas / perfilado">Cejas / perfilado</option>
+                <option value="Otro">Otro</option>
+              </select>
+              <span class="select-caret" aria-hidden="true">
+                <svg viewBox="0 0 16 16" width="16" height="16" fill="none"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+              </span>
+            </div>
+            <p class="field-error" id="servicio-error" role="status" aria-live="polite"></p>
+          </div>
+
+          <div class="service-summary" id="service-summary" aria-live="polite">
+            <p class="service-summary-label">Servicio seleccionado</p>
+            <p class="service-summary-value" id="service-summary-value">—</p>
+          </div>
         </div>
       </section>
 
-      <section class="section section-booking step-block" id="seccion-turno" aria-labelledby="turno-titulo">
-        <div class="section-head">
+      <section class="section step-block" id="paso-datos" aria-labelledby="paso3-titulo">
+        <div class="section-head section-head-compact">
           <div>
-            <p class="section-kicker">Paso 2</p>
-            <h2 class="section-title" id="turno-titulo">Saca tu turno</h2>
-            <p class="section-sub" id="turno-sub">Selecciona un barbero para continuar.</p>
+            <p class="section-kicker">Paso 3</p>
+            <h2 class="section-title" id="paso3-titulo">Tus datos</h2>
+            <p class="section-sub">Completa tu nombre y confirma la cita.</p>
           </div>
         </div>
-
-      <div class="booking-layout">
-        <div class="card card-selected-barber" id="card-barbero-seleccionado">
-          <div class="selected-empty" id="selected-empty">
-            <div class="selected-empty-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 9a7 7 0 0 1 14 0" stroke-linecap="round"/></svg>
-            </div>
-            <p class="selected-empty-title">Ningún barbero seleccionado</p>
-            <p class="selected-empty-text">Elige un barbero para ver su disponibilidad y tomar tu turno.</p>
-          </div>
-
-          <div class="selected-barber" id="selected-barber" hidden>
-            <div class="selected-barber-top">
-              <div class="selected-photo-wrap">
-                <img id="sel-photo" class="selected-photo" src="" alt="" width="96" height="96">
-                <span class="selected-availability-dot" id="sel-dot" aria-hidden="true"></span>
-              </div>
-              <div class="selected-barber-info">
-                <p class="selected-label">Barbero seleccionado</p>
-                <p class="selected-name" id="sel-name"></p>
-                <p class="selected-role" id="sel-role"></p>
-                <p class="selected-status" id="sel-status">
-                  <span class="status-badge" id="sel-badge">Disponible</span>
-                </p>
-              </div>
-            </div>
-
-            <div class="selected-stats">
-              <div class="mini-stat">
-                <p class="mini-stat-value" id="sel-current">—</p>
-                <p class="mini-stat-label">Atendiendo</p>
-              </div>
-              <div class="mini-stat">
-                <p class="mini-stat-value" id="sel-waiting">0</p>
-                <p class="mini-stat-label">En espera</p>
-              </div>
-              <div class="mini-stat">
-                <p class="mini-stat-value" id="sel-served">0</p>
-                <p class="mini-stat-label">Atendidos</p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="card card-form">
-          <div id="ticket-resultado" class="ticket-result" hidden>
-            <p class="ticket-kicker">Tu turno está listo</p>
-            <p class="ticket-number"><span class="hash">#</span><span id="mi-numero">—</span></p>
-            <p class="ticket-for">Con <span id="mi-barbero" class="ticket-for-name"></span></p>
-            <p class="ticket-name" id="mi-nombre-display"></p>
-            <div class="ticket-status" id="mi-estado" role="status" aria-live="polite">
-              <span class="ticket-status-icon" aria-hidden="true">
-                <svg viewBox="0 0 20 20" width="18" height="18" fill="none"><circle cx="10" cy="10" r="7.5" stroke="currentColor" stroke-width="1.5"/><path d="M10 6v4l2.5 1.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-              </span>
-              <span id="mi-estado-texto">Estás en la lista</span>
-            </div>
-            <p class="ticket-ahead" id="mi-posicion"></p>
-            <button type="button" class="btn btn-ghost btn-small" id="btn-otro-turno">Sacar otro turno</button>
-          </div>
-
+        <div class="card card-step">
           <form id="form-turno" class="ticket-form" novalidate>
-            <div class="form-top">
-              <p class="form-top-title">Reserva tu lugar</p>
-              <p class="form-top-sub">Elige tu barbero, selecciona el servicio y confirma tu turno.</p>
+            <div class="visually-hidden" aria-hidden="true">
+              <label for="barbero-select">Barbero</label>
+              <select id="barbero-select" name="barbero" tabindex="-1">
+                <option value="">Selecciona un barbero</option>
+              </select>
             </div>
-
-            <div class="field">
-              <label class="field-label" for="barbero-select">Barbero <span class="req" aria-hidden="true">*</span><span class="visually-hidden">(obligatorio)</span></label>
-              <div class="select-wrap">
-                <select class="input input-select" id="barbero-select" name="barbero" required aria-required="true" aria-describedby="barbero-error">
-                  <option value="">Selecciona un barbero</option>
-                </select>
-                <span class="select-caret" aria-hidden="true">
-                  <svg viewBox="0 0 16 16" width="16" height="16" fill="none"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-                </span>
-              </div>
-              <p class="field-error" id="barbero-error" role="status" aria-live="polite"></p>
-            </div>
-
-            <div class="field">
-              <label class="field-label" for="servicio">Servicio <span class="req" aria-hidden="true">*</span><span class="visually-hidden">(obligatorio)</span></label>
-              <div class="select-wrap">
-                <select class="input input-select" id="servicio" name="servicio" required aria-required="true" aria-describedby="servicio-error">
-                  <option value="">Selecciona un servicio</option>
-                  <option value="Corte">Corte</option>
-                  <option value="Corte y barba">Corte y barba</option>
-                  <option value="Barba">Barba</option>
-                  <option value="Cejas / perfilado">Cejas / perfilado</option>
-                  <option value="Otro">Otro</option>
-                </select>
-                <span class="select-caret" aria-hidden="true">
-                  <svg viewBox="0 0 16 16" width="16" height="16" fill="none"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-                </span>
-              </div>
-              <p class="field-error" id="servicio-error" role="status" aria-live="polite"></p>
-            </div>
+            <p class="field-error" id="barbero-error" role="status" aria-live="polite"></p>
 
             <div class="field">
               <label class="field-label" for="nombre">Tu nombre <span class="req" aria-hidden="true">*</span><span class="visually-hidden">(obligatorio)</span></label>
-              <input class="input" id="nombre" name="nombre" type="text" autocomplete="name" maxlength="40" required aria-required="true" aria-describedby="nombre-error" placeholder="Ej. Carlos">
+              <input class="input" id="nombre" name="nombre" type="text" autocomplete="name" maxlength="40" required aria-required="true" aria-describedby="nombre-error" placeholder="Ej. Carlos" disabled>
               <p class="field-error" id="nombre-error" role="status" aria-live="polite"></p>
+            </div>
+
+            <div class="confirm-summary" id="confirm-summary">
+              <p class="confirm-summary-title">Resumen</p>
+              <div class="confirm-row"><span class="confirm-label">Barbero</span><span class="confirm-value" id="summary-barber">—</span></div>
+              <div class="confirm-row"><span class="confirm-label">Servicio</span><span class="confirm-value" id="summary-service">—</span></div>
             </div>
 
             <p class="form-error" id="form-error" role="alert" aria-live="polite"></p>
 
-            <button type="submit" class="btn btn-primary" id="btn-sacar">
+            <button type="submit" class="btn btn-primary" id="btn-sacar" disabled>
               <span class="btn-label">Confirmar mi turno</span>
               <span class="btn-spinner" aria-hidden="true"></span>
             </button>
 
             <p class="form-note">
               <svg class="form-note-icon" viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true"><circle cx="8" cy="8" r="6.5" stroke="currentColor"/><path d="M8 7.5V11" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><circle cx="8" cy="5.25" r=".5" fill="currentColor"/></svg>
-              <span>La atención es por orden de llegada para el barbero que elijas.</span>
+              <span>La atención es por orden de llegada.</span>
             </p>
           </form>
         </div>
+      </section>
 
+      <section class="section step-block step-block-wide" id="paso-ticket" aria-labelledby="paso4-titulo">
+        <div class="section-head section-head-compact">
+          <div>
+            <p class="section-kicker">Paso 4</p>
+            <h2 class="section-title" id="paso4-titulo">Tu turno</h2>
+            <p class="section-sub">Guarda tu código o el QR para consultar tu turno.</p>
+          </div>
+        </div>
+        <div class="card card-step card-ticket" id="ticket-card">
+          <div class="ticket-empty" id="ticket-empty">
+            <div class="ticket-empty-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-1M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2" stroke-linecap="round"/><path d="M9 12h.01M9 16h.01M13 12h5M13 16h4" stroke-linecap="round"/></svg>
+            </div>
+            <p class="ticket-empty-title">Aún no tienes un turno</p>
+            <p class="ticket-empty-text">Completa los pasos anteriores para generar tu turno y tu código QR.</p>
+          </div>
+
+          <div id="ticket-resultado" class="ticket-result" hidden>
+            <div class="ticket-result-layout">
+              <div class="ticket-result-main">
+                <p class="ticket-kicker">Tu turno está listo</p>
+                <p class="ticket-number"><span class="hash">#</span><span id="mi-numero">—</span></p>
+                <p class="ticket-for">Con <span id="mi-barbero" class="ticket-for-name"></span></p>
+                <p class="ticket-name" id="mi-nombre-display"></p>
+                <p class="ticket-service" id="mi-servicio-display"></p>
+
+                <div class="ticket-status" id="mi-estado" role="status" aria-live="polite">
+                  <span class="ticket-status-icon" aria-hidden="true">
+                    <svg viewBox="0 0 20 20" width="18" height="18" fill="none"><circle cx="10" cy="10" r="7.5" stroke="currentColor" stroke-width="1.5"/><path d="M10 6v4l2.5 1.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+                  </span>
+                  <span id="mi-estado-texto">Estás en la lista</span>
+                </div>
+                <p class="ticket-ahead" id="mi-posicion"></p>
+              </div>
+
+              <div class="ticket-result-code">
+                <div class="qr-box">
+                  <img id="mi-qr" class="qr-img" src="" alt="Código QR de tu turno" width="180" height="180" loading="lazy">
+                </div>
+                <p class="ticket-code-label">Código de turno</p>
+                <p class="ticket-code" id="mi-codigo">—</p>
+                <button type="button" class="btn btn-ghost btn-small" id="btn-copiar-codigo">Copiar código</button>
+              </div>
+            </div>
+
+            <div class="ticket-actions">
+              <p class="ticket-hint">Guarda este código. Puedes escribirlo en <strong>“Mi turno”</strong> (arriba) para consultar tu estado.</p>
+              <button type="button" class="btn btn-ghost btn-small" id="btn-otro-turno">Sacar otro turno</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section class="section lookup-result" id="lookup-result" aria-labelledby="lookup-result-title" hidden>
+      <div class="card lookup-result-card">
+        <div class="lookup-result-head">
+          <div>
+            <p class="section-kicker">Consulta</p>
+            <h2 class="section-title lookup-result-title" id="lookup-result-title">Resultado de tu turno</h2>
+          </div>
+          <button type="button" class="btn btn-ghost btn-small" id="lookup-close">Cerrar</button>
+        </div>
+        <div id="lookup-result-body" class="lookup-result-body" aria-live="polite"></div>
       </div>
     </section>
-    </div>
   </main>
 
   <footer class="site-footer">
