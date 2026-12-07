@@ -1,0 +1,16 @@
+# Configuración para Cloudflare Pages / Wrangler (desarrollo local)
+name = "barberia-turnos"
+pages_build_output_dir = "."
+compatibility_date = "2026-03-01"
+
+# Binding de KV para guardar la fila de turnos.
+# Crea el namespace en Cloudflare y reemplaza los IDs antes de usar `wrangler pages dev`.
+# En producción, configura el binding TURNOS_KV desde el dashboard de Cloudflare Pages:
+# Settings > Functions > KV namespace bindings > Add binding
+#   Variable name: TURNOS_KV
+#   KV namespace: (tu namespace)
+
+[[kv_namespaces]]
+binding = "TURNOS_KV"
+id = "REEMPLAZA_CON_TU_ID_DE_PRODUCCION"
+preview_id = "REEMPLAZA_CON_TU_ID_DE_PREVIEW"
