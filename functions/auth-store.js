@@ -1,7 +1,7 @@
 /** Contraseñas hasheadas con PBKDF2-SHA-256 (Web Crypto). */
 const encoder = new TextEncoder();
 
-const ITERATIONS = 120000;
+const ITERATIONS = 100000;
 const USERS_KEY = 'admin_users_v1';
 
 // Cuenta principal del negocio: solo se guarda el hash PBKDF2-SHA-256.
@@ -11,8 +11,8 @@ const ROOT_USER = {
   name: 'Administración',
   role: 'negocio',
   barberId: '',
-  salt: '58f9b47289a05be390df27185af97519',
-  hash: '318b18dbb380c441198de163d8c429cec15f9e49872563b429d8f5084056ecbf',
+  salt: '09543cd636c41155920a7224622a53aa',
+  hash: 'dc260d388e531afb4ed18d307bf8652fda85a162c29f9c22143d335597a5bf95',
   iterations: ITERATIONS,
   createdAt: '2026-12-07T00:00:00.000Z'
 };

@@ -15,7 +15,7 @@ El panel usa **usuario y contraseña**, sin selector de rol. El servidor decide 
 - Los accesos de barbero se crean desde **Barberos → Accesos de barbero** y también se guardan hasheados.
 - Las sesiones se firman con HMAC-SHA-256 y vencen a las 12 horas.
 
-Para rotar la contraseña de `root`, regenera `salt` + `hash` con PBKDF2-SHA-256 (120000 iteraciones, 32 bytes) en `functions/auth-store.js` y vuelve a desplegar. No subas contraseñas en texto plano al repositorio.
+Para rotar la contraseña de `root`, regenera `salt` + `hash` con PBKDF2-SHA-256 (100000 iteraciones, 32 bytes) en `functions/auth-store.js` y vuelve a desplegar. No subas contraseñas en texto plano al repositorio.
 
 ## Qué incluye
 
