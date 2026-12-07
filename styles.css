@@ -736,31 +736,6 @@ input:focus-visible, select:focus-visible { outline: var(--focus-ring-width) sol
 @media (min-width: 1280px) { .steps-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 
 .ticket-result-layout-stacked { grid-template-columns: 1fr; gap: calc(var(--spacing) * 5); }
-.ticket-details-plain {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-top: calc(var(--spacing) * 3);
-  margin-bottom: calc(var(--spacing) * 2);
-}
-.ticket-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px;
-  margin: 0;
-  font-size: 0.95rem;
-  color: var(--color-fg);
-  word-break: break-word;
-}
-.ticket-line-label {
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--color-fg-muted);
-}
-
 .ticket-result-code-last {
   display: flex;
   align-items: center;

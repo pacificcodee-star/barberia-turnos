@@ -48,10 +48,6 @@
   var ticketEmpty = document.getElementById('ticket-empty');
   var ticketResult = document.getElementById('ticket-resultado');
   var myNumberEl = document.getElementById('mi-numero');
-  var myBarberEl = document.getElementById('mi-barbero');
-  var myNameEl = document.getElementById('mi-nombre-display');
-  var myServiceEl = document.getElementById('mi-servicio-display');
-  var myPhoneEl = document.getElementById('mi-telefono-display');
   var myStatusEl = document.getElementById('mi-estado');
   var myStatusText = document.getElementById('mi-estado-texto');
   var myPositionEl = document.getElementById('mi-posicion');
@@ -458,11 +454,6 @@
     ticketEmpty.hidden = true;
     ticketResult.hidden = false;
     myNumberEl.textContent = String(mine.number);
-    myBarberEl.textContent = barber ? barber.name : 'Barbero';
-    var displayName = fullName(mine.name, mine.lastName) || mine.name || '';
-    myNameEl.textContent = displayName || '—';
-    myServiceEl.textContent = mine.service || '—';
-    myPhoneEl.textContent = mine.phone || '—';
     myCodeEl.textContent = mine.code || '—';
     myQr.src = mine.code ? qrUrl(mine.code) : '';
     myQr.alt = mine.code ? 'Código QR del turno ' + mine.code : 'Código QR del turno';
