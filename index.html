@@ -187,20 +187,14 @@
               <div class="ticket-result-main">
                 <p class="ticket-kicker">Tu turno está listo</p>
                 <p class="ticket-number"><span class="hash">#</span><span id="mi-numero">—</span></p>
-                <p class="ticket-for">Con <span id="mi-barbero" class="ticket-for-name"></span></p>
+                <p class="ticket-for">Barbero: <span id="mi-barbero" class="ticket-for-name"></span></p>
 
-                <div class="ticket-details-grid">
-                  <div class="ticket-detail"><p class="ticket-detail-label">Nombre</p><p class="ticket-detail-value" id="mi-nombre-display">—</p></div>
-                  <div class="ticket-detail"><p class="ticket-detail-label">WhatsApp</p><p class="ticket-detail-value" id="mi-telefono-display">—</p></div>
-                  <div class="ticket-detail"><p class="ticket-detail-label">Servicio</p><p class="ticket-detail-value" id="mi-servicio-display">—</p></div>
+                <div class="ticket-details-plain">
+                  <p class="ticket-line"><span class="ticket-line-label">Cliente:</span> <span id="mi-nombre-display">—</span></p>
+                  <p class="ticket-line"><span class="ticket-line-label">WhatsApp:</span> <span id="mi-telefono-display">—</span></p>
+                  <p class="ticket-line"><span class="ticket-line-label">Servicio:</span> <span id="mi-servicio-display">—</span></p>
                 </div>
 
-                <div class="ticket-status" id="mi-estado" role="status" aria-live="polite">
-                  <span class="ticket-status-icon" aria-hidden="true">
-                    <svg viewBox="0 0 20 20" width="18" height="18" fill="none"><circle cx="10" cy="10" r="7.5" stroke="currentColor" stroke-width="1.5"/><path d="M10 6v4l2.5 1.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-                  </span>
-                  <span id="mi-estado-texto">Estás en la lista</span>
-                </div>
                 <p class="ticket-ahead" id="mi-posicion"></p>
               </div>
 
@@ -208,7 +202,6 @@
                 <div class="ticket-code-block">
                   <p class="ticket-code-label">Código de turno</p>
                   <p class="ticket-code" id="mi-codigo">—</p>
-                  <button type="button" class="btn btn-ghost btn-small" id="btn-copiar-codigo">Copiar código</button>
                 </div>
                 <div class="qr-box">
                   <img id="mi-qr" class="qr-img" src="" alt="Código QR de tu turno" width="180" height="180" loading="lazy">
