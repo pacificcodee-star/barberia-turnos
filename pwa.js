@@ -53,6 +53,23 @@
     statusEl.classList.toggle('is-error', !!bad);
   }
 
+  function setRetryMode(on) {
+    if (btnOn) btnOn.textContent = on ? 'Ya lo activé' : 'Activar';
+  }
+
+  function blockedMessage() {
+    var ua = navigator.userAgent || '';
+    var steps;
+    if (/Safari/i.test(ua) && !/Chrome|Chromium|Edg|Firefox/i.test(ua)) {
+      steps = 'Safari: Ajustes para este sitio → Notificaciones → Permitir. En iPhone instala la app en la pantalla de inicio.';
+    } else if (/Firefox/i.test(ua)) {
+      steps = 'Firefox: ícono del candado → Permisos → Notificaciones → Permitir.';
+    } else {
+      steps = 'Chrome/Edge: ícono del candado → Notificaciones → Permitir.';
+    }
+    return 'El navegador bloqueó las notificaciones para este sitio. ' + steps + ' Si el equipo está en “No molestar”, desactívalo. Luego pulsa “Ya lo activé”.';
+  }
+
   function setBusy(on) {
     [btnOn, btnOff].forEach(function (b) {
       if (!b) return;
@@ -144,6 +161,7 @@
     if (!modalEl) return;
     lastFocused = document.activeElement;
     setStatus('');
+    setRetryMode(false);
     modalEl.hidden = false;
     document.body.classList.add('modal-open');
     var target = btnOn || modalEl.querySelector('button');
@@ -181,14 +199,13 @@
     var currentSub = null;
     getRegistration()
       .then(function () {
-        if (Notification.permission === 'denied') {
-          throw new Error('Las notificaciones están bloqueadas. Actívalas en los permisos del sitio e inténtalo de nuevo.');
-        }
+        if (Notification.permission === 'denied') throw new Error(blockedMessage());
         if (Notification.permission !== 'granted') return Notification.requestPermission();
         return Notification.permission;
       })
       .then(function (perm) {
-        if (perm !== 'granted') throw new Error('No diste permiso a las notificaciones.');
+        if (perm === 'denied') throw new Error(blockedMessage());
+        if (perm !== 'granted') throw new Error('No diste permiso a las notificaciones. Puedes volver a pulsar “Activar”.');
         return getPushSubscription();
       })
       .then(function (sub) {
@@ -209,10 +226,12 @@
         return linkTurn(mine, sub, true);
       })
       .then(function () {
+        setRetryMode(false);
         hideModal();
       })
       .catch(function (err) {
         if (currentSub) rollbackSubscription(currentSub);
+        setRetryMode(Notification.permission === 'denied');
         setStatus(err && err.message ? err.message : 'No se pudieron activar las notificaciones.', true);
       })
       .then(function () {
@@ -225,6 +244,7 @@
     if (busy) return;
     setPref('off');
     unlinkTurn(getSavedCode());
+    setRetryMode(false);
     hideModal();
   }
 
@@ -247,8 +267,13 @@
       }
       if (getPref() === 'off') { hideModal(); return; }
       showModal();
-      if (!supported()) setStatus('Este navegador no admite notificaciones push.', true);
-      else if (Notification.permission === 'denied') setStatus('Las notificaciones están bloqueadas. Actívalas en los permisos del sitio e inténtalo de nuevo.', true);
+      if (!supported()) {
+        setRetryMode(false);
+        setStatus('Este navegador no admite notificaciones push.', true);
+      } else if (Notification.permission === 'denied') {
+        setRetryMode(true);
+        setStatus(blockedMessage(), true);
+      }
     }).catch(function () {
       if (getPref() !== 'off') {
         showModal();
