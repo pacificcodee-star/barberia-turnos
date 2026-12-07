@@ -136,7 +136,7 @@ input:focus-visible, select:focus-visible { outline: var(--focus-ring-width) sol
 }
 .brand-mark svg { width: 24px; height: 24px; }
 .brand-name { display: flex; flex-direction: column; line-height: 1.1; min-width: 0; }
-.brand-overline { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--color-accent); margin-bottom: 4px; }
+.brand-overline { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.1em; line-height: 1.2; text-transform: uppercase; color: var(--color-accent); margin-bottom: 4px; max-width: 100%; overflow-wrap: break-word; }
 .brand-title { font-family: var(--font-serif); font-size: 1.3rem; font-weight: 600; color: var(--color-fg); letter-spacing: -0.01em; }
 
 .header-pill {
@@ -818,6 +818,7 @@ button, [role="button"] { user-select: none; -webkit-user-select: none; -webkit-
 @media (max-width: 520px) {
   .header-inner { padding-block: 10px; min-height: 0; gap: 10px; }
   .brand-mark { width: 38px; height: 38px; }
+  .brand-overline { font-size: 0.62rem; letter-spacing: 0.06em; }
   .brand-title { font-size: 1.1rem; }
   .header-right-lookup, .lookup-form { width: 100%; }
   .lookup-input { width: 100%; min-height: 44px; font-size: 16px; }

@@ -1,6 +1,6 @@
-# Turnos Barbería (orden de llegada)
+# Turnos Urban Afro Styles Barbershop (orden de llegada)
 
-Página web simple para que los clientes de una barbería saquen su turno por **orden de llegada** y vean en tiempo real quién está siendo atendido.
+Página web simple para que los clientes de Urban Afro Styles Barbershop saquen su turno por **orden de llegada** y vean en tiempo real quién está siendo atendido.
 
 - **Pantalla de clientes:** `index.html` (sacar turno, ver turno actual y fila).
 - **Panel del barbero:** `admin.html` (llamar siguiente, terminar, reiniciar).
@@ -52,7 +52,7 @@ wrangler pages dev .
 ```bash
 git init
 git add .
-git commit -m "Turnos de barbería por orden de llegada"
+git commit -m "Turnos de Urban Afro Styles Barbershop por orden de llegada"
 git branch -M main
 git remote add origin https://github.com/pacificcodee-star/barberia-turnos.git
 git push -u origin main
@@ -97,7 +97,7 @@ Opcional (recomendado): define el PIN del barbero como variable de entorno:
 
 ## 6) Personalizar
 
-- Nombre de la barbería: busca "Barbería" en `index.html` y `admin.html` y reemplázalo.
+- Cambiar el nombre: busca "Urban Afro Styles Barbershop" en `index.html`, `turno.html` y `admin.html` y reemplázalo.
 - Colores/tipografía: ajusta los tokens al inicio de `styles.css`.
 - Servicios del formulario: edita las opciones `<option>` en `index.html` y la lista permitida en `functions/api/queue.js`.
 

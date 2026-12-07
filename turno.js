@@ -158,7 +158,7 @@
     tCodigo.textContent = result.code;
     tQr.src = qrUrl(result.code);
     tQr.alt = 'Código QR del turno ' + result.code;
-    document.title = 'Turno #' + result.number + ' | Barbería';
+    document.title = 'Turno #' + result.number + ' | Urban Afro Styles Barbershop';
   }
 
   async function refresh() {

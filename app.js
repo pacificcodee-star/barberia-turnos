@@ -1,5 +1,5 @@
 ﻿/**
- * Turnos Barbería - Cliente
+ * Turnos Urban Afro Styles Barbershop - Cliente
  * Flujo: barbero -> servicio -> datos -> turno con QR/código.
  */
 (function () {

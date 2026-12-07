@@ -54,7 +54,7 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch (e) { data = {}; }
-  const title = data.title || 'Turnos Barbería';
+  const title = data.title || 'Turnos Urban Afro Styles Barbershop';
   const options = {
     body: data.body || '',
     icon: '/icon-192.png',

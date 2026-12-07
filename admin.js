@@ -1,5 +1,5 @@
 /**
- * Turnos Barbería - Panel del barbero (por barbero)
+ * Turnos Urban Afro Styles Barbershop - Panel del barbero (por barbero)
  */
 (function () {
   'use strict';

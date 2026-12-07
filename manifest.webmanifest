@@ -1,7 +1,7 @@
 {
-  "name": "Turnos Barbería",
+  "name": "Turnos Urban Afro Styles Barbershop",
   "short_name": "Turnos",
-  "description": "Saca tu turno de barbería y recibe avisos cuando esté por llegar.",
+  "description": "Saca tu turno de Urban Afro Styles Barbershop y recibe avisos cuando esté por llegar.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
