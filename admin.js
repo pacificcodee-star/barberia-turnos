@@ -485,65 +485,81 @@
     $('op-empty').hidden = bs.waiting.length > 0;
   }
 
+  function initialOf(name) {
+    return String(name || '?').trim().charAt(0).toUpperCase() || '?';
+  }
+
+  function iconButton(action, id, label, icon, variant) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'dash-icon-btn' + (variant ? ' ' + variant : '');
+    btn.dataset.action = action;
+    btn.dataset.id = id;
+    btn.setAttribute('aria-label', label);
+    btn.title = label;
+    btn.innerHTML = icon;
+    return btn;
+  }
+
+  var ICON_EDIT = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>';
+  var ICON_TRASH = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="M19 6l-1 14H6L5 6"></path><path d="M10 11v6M14 11v6"></path></svg>';
+
   function renderBarberTable() {
-    var body = $('barber-rows');
-    if (!body) return;
-    body.innerHTML = '';
+    var wrap = $('barber-rows');
+    if (!wrap) return;
+    wrap.innerHTML = '';
     var list = configBarbers();
     $('barbers-count').textContent = list.length + (list.length === 1 ? ' barbero' : ' barberos');
     if (!list.length) {
-      body.innerHTML = '<tr><td colspan="3" class="dash-empty-row">Aún no hay barberos registrados.</td></tr>';
+      wrap.innerHTML = '<div class="dash-empty-state"><p class="dash-empty-title">Aún no hay barberos</p><p>Agrega el primero con el formulario.</p></div>';
       return;
     }
     list.forEach(function (b) {
-      var tr = document.createElement('tr');
-      var person = document.createElement('td');
-      var wrap = document.createElement('div');
-      wrap.className = 'dash-person';
-      var img = document.createElement('img');
-      img.src = b.photo || '';
-      img.alt = '';
-      img.width = 36;
-      img.height = 36;
-      img.hidden = !b.photo;
-      var text = document.createElement('span');
+      var card = document.createElement('article');
+      card.className = 'team-card' + (b.active === false ? ' is-off' : '');
+
+      var photo = document.createElement('div');
+      photo.className = 'team-photo';
+      photo.setAttribute('aria-hidden', 'true');
+      if (b.photo) {
+        var img = document.createElement('img');
+        img.src = b.photo;
+        img.alt = '';
+        img.width = 48;
+        img.height = 48;
+        img.loading = 'lazy';
+        img.addEventListener('error', function () {
+          img.remove();
+          photo.textContent = initialOf(b.name);
+        });
+        photo.appendChild(img);
+      } else {
+        photo.textContent = initialOf(b.name);
+      }
+
+      var info = document.createElement('div');
+      info.className = 'team-info';
       var strong = document.createElement('strong');
       strong.textContent = b.name;
-      var small = document.createElement('small');
-      small.textContent = b.role || 'Sin especialidad';
-      text.appendChild(strong);
-      text.appendChild(small);
-      wrap.appendChild(img);
-      wrap.appendChild(text);
-      person.appendChild(wrap);
-
-      var statusCell = document.createElement('td');
+      var role = document.createElement('span');
+      role.className = 'team-role';
+      role.textContent = b.role || 'Sin especialidad';
       var badge = document.createElement('span');
       badge.className = 'dash-status' + (b.active === false ? ' is-off' : '');
       badge.textContent = b.active === false ? 'Inactivo' : 'Activo';
-      statusCell.appendChild(badge);
+      info.appendChild(strong);
+      info.appendChild(role);
+      info.appendChild(badge);
 
-      var actions = document.createElement('td');
-      actions.className = 'dash-row-actions';
-      var edit = document.createElement('button');
-      edit.type = 'button';
-      edit.className = 'btn btn-ghost btn-small';
-      edit.dataset.action = 'edit-barber';
-      edit.dataset.id = b.id;
-      edit.textContent = 'Editar';
-      var del = document.createElement('button');
-      del.type = 'button';
-      del.className = 'btn btn-danger-ghost btn-small';
-      del.dataset.action = 'delete-barber';
-      del.dataset.id = b.id;
-      del.textContent = 'Eliminar';
-      actions.appendChild(edit);
-      actions.appendChild(del);
+      var actions = document.createElement('div');
+      actions.className = 'team-actions';
+      actions.appendChild(iconButton('edit-barber', b.id, 'Editar a ' + b.name, ICON_EDIT));
+      actions.appendChild(iconButton('delete-barber', b.id, 'Eliminar a ' + b.name, ICON_TRASH, 'is-danger'));
 
-      tr.appendChild(person);
-      tr.appendChild(statusCell);
-      tr.appendChild(actions);
-      body.appendChild(tr);
+      card.appendChild(photo);
+      card.appendChild(info);
+      card.appendChild(actions);
+      wrap.appendChild(card);
     });
   }
 
@@ -618,30 +634,24 @@
       var strong = document.createElement('strong');
       strong.textContent = u.username;
       var small = document.createElement('small');
-      small.textContent = u.name || u.username;
+      small.textContent = u.role === 'negocio' ? 'Administración' : (u.name || 'Barbero');
       who.appendChild(strong);
-      who.appendChild(document.createElement('br'));
       who.appendChild(small);
-      var role = document.createElement('td');
-      var badge = document.createElement('span');
-      badge.className = 'dash-status' + (u.role === 'negocio' ? '' : ' is-barber');
-      badge.textContent = u.role === 'negocio' ? 'Negocio' : 'Barbero';
-      role.appendChild(badge);
+      var assigned = document.createElement('td');
+      var assignedBarber = getBarber(u.barberId);
+      assigned.textContent = u.role === 'negocio' ? 'Todos' : (assignedBarber ? assignedBarber.name : 'Sin asignar');
       var actions = document.createElement('td');
       actions.className = 'dash-row-actions';
       if (u.id !== 'root') {
-        var del = document.createElement('button');
-        del.type = 'button';
-        del.className = 'btn btn-danger-ghost btn-small';
-        del.dataset.action = 'delete-user';
-        del.dataset.id = u.id;
-        del.textContent = 'Eliminar';
-        actions.appendChild(del);
+        actions.appendChild(iconButton('delete-user', u.id, 'Eliminar acceso de ' + u.username, ICON_TRASH, 'is-danger'));
       } else {
-        actions.textContent = 'Principal';
+        var main = document.createElement('span');
+        main.className = 'dash-status';
+        main.textContent = 'Principal';
+        actions.appendChild(main);
       }
       tr.appendChild(who);
-      tr.appendChild(role);
+      tr.appendChild(assigned);
       tr.appendChild(actions);
       body.appendChild(tr);
     });
@@ -851,6 +861,64 @@
     }
   }
 
+  function setBarberPhoto(value) {
+    var photo = value || '';
+    $('barber-photo').value = photo;
+    var preview = $('barber-photo-preview');
+    var placeholder = $('barber-photo-placeholder');
+    if (photo) {
+      preview.src = photo;
+      preview.hidden = false;
+      placeholder.hidden = true;
+    } else {
+      preview.removeAttribute('src');
+      preview.hidden = true;
+      placeholder.hidden = false;
+    }
+    $('barber-photo-clear').hidden = !photo;
+  }
+
+  function resizeImage(file) {
+    return new Promise(function (resolve, reject) {
+      if (!file || !/^image\//.test(file.type)) return reject(new Error('Elige un archivo de imagen.'));
+      if (file.size > 8 * 1024 * 1024) return reject(new Error('La imagen supera los 8 MB.'));
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        var size = 320;
+        var canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        var ctx = canvas.getContext('2d');
+        var side = Math.min(img.width, img.height);
+        ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
+        URL.revokeObjectURL(url);
+        var quality = 0.82;
+        var data = canvas.toDataURL('image/jpeg', quality);
+        while (data.length > 110000 && quality > 0.4) {
+          quality -= 0.12;
+          data = canvas.toDataURL('image/jpeg', quality);
+        }
+        resolve(data);
+      };
+      img.onerror = function () {
+        URL.revokeObjectURL(url);
+        reject(new Error('No se pudo leer la imagen.'));
+      };
+      img.src = url;
+    });
+  }
+
+  async function handleBarberPhoto(file) {
+    if (!file) return;
+    try {
+      setBarberPhoto(await resizeImage(file));
+      $('barber-error').textContent = '';
+    } catch (err) {
+      $('barber-error').textContent = err.message || 'No se pudo cargar la imagen.';
+    }
+  }
+
   function editBarber(id) {
     var b = configBarbers().filter(function (item) { return item.id === id; })[0];
     if (!b) return;
@@ -858,10 +926,12 @@
     $('barber-id').value = id;
     $('barber-name').value = b.name || '';
     $('barber-role').value = b.role || '';
-    $('barber-photo').value = b.photo || '';
+    setBarberPhoto(b.photo || '');
     $('barber-active').checked = b.active !== false;
     $('barber-cancel').hidden = false;
-    $('barber-save').querySelector('.btn-label').textContent = 'Actualizar barbero';
+    $('barber-form-title').textContent = 'Editar barbero';
+    $('barber-form-desc').textContent = 'Actualiza sus datos y su foto.';
+    $('barber-save').querySelector('.btn-label').textContent = 'Guardar cambios';
     $('barber-name').focus();
   }
 
@@ -869,8 +939,11 @@
     editingBarberId = '';
     $('barber-form').reset();
     $('barber-id').value = '';
+    setBarberPhoto('');
     $('barber-active').checked = true;
     $('barber-cancel').hidden = true;
+    $('barber-form-title').textContent = 'Nuevo barbero';
+    $('barber-form-desc').textContent = 'Sus datos aparecerán en la página principal.';
     $('barber-save').querySelector('.btn-label').textContent = 'Guardar barbero';
     $('barber-error').textContent = '';
   }
@@ -980,6 +1053,23 @@
 
     $('barber-cancel').addEventListener('click', resetBarberForm);
 
+    $('barber-file').addEventListener('change', function () {
+      handleBarberPhoto(this.files && this.files[0]);
+      this.value = '';
+    });
+    $('barber-photo-clear').addEventListener('click', function () { setBarberPhoto(''); });
+    var drop = $('barber-photo-drop');
+    ['dragenter', 'dragover'].forEach(function (type) {
+      drop.addEventListener(type, function (e) { e.preventDefault(); drop.classList.add('is-dragging'); });
+    });
+    ['dragleave', 'drop'].forEach(function (type) {
+      drop.addEventListener(type, function (e) { e.preventDefault(); drop.classList.remove('is-dragging'); });
+    });
+    drop.addEventListener('drop', function (e) {
+      var file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      handleBarberPhoto(file);
+    });
+
     $('barber-rows').addEventListener('click', async function (e) {
       var btn = e.target.closest ? e.target.closest('button[data-action]') : null;
       if (!btn) return;
@@ -1074,9 +1164,10 @@
       }
       setBusy($('user-save'), true);
       try {
+        var barber = getBarber(barberId);
         var data = await request(USERS_URL, {
           method: 'POST',
-          body: { token: session.token, username: username, password: password, name: $('user-name').value.trim() || username, barberId: barberId }
+          body: { token: session.token, username: username, password: password, name: (barber && barber.name) || username, barberId: barberId }
         });
         users.push(data.user);
         $('user-form').reset();

@@ -420,15 +420,23 @@
 
       var photoWrap = document.createElement('div');
       photoWrap.className = 'barber-photo-wrap';
-      var img = document.createElement('img');
-      img.className = 'barber-photo';
-      img.src = b.photo; img.alt = 'Foto de ' + b.name; img.loading = 'lazy'; img.width = 56; img.height = 56;
-      img.addEventListener('error', function () {
-        img.style.display = 'none';
-        var fb = document.createElement('div'); fb.className = 'barber-photo-fallback'; fb.textContent = escapeInitial(b.name);
-        photoWrap.appendChild(fb);
-      });
-      photoWrap.appendChild(img);
+      if (b.photo) {
+        var img = document.createElement('img');
+        img.className = 'barber-photo';
+        img.src = b.photo; img.alt = 'Foto de ' + b.name; img.loading = 'lazy'; img.width = 56; img.height = 56;
+        img.addEventListener('error', function () {
+          img.style.display = 'none';
+          var fb = document.createElement('div'); fb.className = 'barber-photo-fallback'; fb.textContent = escapeInitial(b.name);
+          photoWrap.appendChild(fb);
+        });
+        photoWrap.appendChild(img);
+      } else {
+        var fallback = document.createElement('div');
+        fallback.className = 'barber-photo-fallback';
+        fallback.setAttribute('aria-hidden', 'true');
+        fallback.textContent = escapeInitial(b.name);
+        photoWrap.appendChild(fallback);
+      }
 
       var infoWrap = document.createElement('div');
       infoWrap.style.minWidth = '0'; infoWrap.style.flex = '1';

@@ -43,7 +43,7 @@ function normalizeBarber(b) {
     id,
     name,
     role: cleanText(b.role, 60),
-    photo: /^(https?:\/\/|\/|data:image\/)/i.test(photo) ? photo : DEFAULT_CONFIG.barbers[0].photo,
+    photo: /^(https?:\/\/|\/|data:image\/)/i.test(photo) ? photo : '',
     active: b.active !== false
   };
 }
