@@ -1173,7 +1173,11 @@ body.modal-open { overflow: hidden; }
 .barber-search .input { inline-size: 100%; }
 .btn-search { --btn-bg: var(--color-dash-ink); --btn-bg-hover: color-mix(in srgb, var(--color-dash-ink) 88%, var(--color-bg-alt)); --btn-bg-active: color-mix(in srgb, var(--color-dash-ink) 80%, var(--color-bg-alt)); --btn-fg: var(--color-accent-fg); --btn-border: transparent; min-height: 48px; }
 .dash-table-card { padding: 0; overflow: hidden; }
-.barber-table { min-inline-size: 860px; }
+.dash-modal { width: min(720px, calc(100vw - 32px)); max-height: 90vh; margin: auto; padding: clamp(18px, 3vw, 28px); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); color: var(--color-fg); font-family: var(--font-sans); box-shadow: var(--shadow-lg); overflow-y: auto; }
+.dash-modal::backdrop { background: color-mix(in srgb, var(--color-dash-ink) 55%, transparent); }
+.dash-modal-head { margin-bottom: calc(var(--spacing) * 5); }
+body.has-modal { overflow: hidden; }
+.barber-table { min-inline-size: 720px; }
 .barber-table thead th { padding: 12px 14px; background: var(--color-surface-2); border-bottom: 1px solid var(--color-border); font-size: 0.68rem; letter-spacing: 0.08em; }
 .barber-table td { padding: 14px; }
 .barber-table tbody tr { transition: background-color var(--duration-fast) var(--ease-out); }
@@ -1185,7 +1189,6 @@ body.modal-open { overflow: hidden; }
 .barber-cell-text strong { font-size: var(--text-sm); line-height: 1.3; }
 .barber-cell-role, .barber-cell-access { font-size: var(--text-xs); color: var(--color-fg-muted); line-height: 1.35; }
 .barber-cell-access { color: var(--color-accent); font-weight: 600; }
-.barber-mode { color: var(--color-fg-muted); }
 .barber-money { display: block; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .barber-money.is-pending { color: var(--color-danger); }
 .barber-row-actions { flex-wrap: nowrap; }

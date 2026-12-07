@@ -659,10 +659,6 @@
   var ICON_KEY = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="4"></circle><path d="m11 11 9 9"></path><path d="m17 17 2-2"></path><path d="m14 14 2-2"></path></svg>';
   var ICON_USER = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"></circle><path d="M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6"></path></svg>';
 
-  function commissionOf(b) {
-    return b && b.commission != null ? Math.min(toInt(b.commission), 100) : 40;
-  }
-
   function textCell(text, className) {
     var td = document.createElement('td');
     td.textContent = text;
@@ -687,11 +683,11 @@
     var countEl = $('barbers-count');
     if (countEl) countEl.textContent = all.length + (all.length === 1 ? ' barbero' : ' barberos');
     if (!all.length) {
-      body.innerHTML = '<tr><td colspan="7" class="dash-empty-row">Aún no hay barberos registrados. Usa “Nuevo barbero” para agregar el primero.</td></tr>';
+      body.innerHTML = '<tr><td colspan="5" class="dash-empty-row">Aún no hay barberos registrados. Usa “Nuevo barbero” para agregar el primero.</td></tr>';
       return;
     }
     if (!list.length) {
-      body.innerHTML = '<tr><td colspan="7" class="dash-empty-row">Ningún barbero coincide con “' + escapeHtml(barberQuery.trim()) + '”.</td></tr>';
+      body.innerHTML = '<tr><td colspan="5" class="dash-empty-row">Ningún barbero coincide con “' + escapeHtml(barberQuery.trim()) + '”.</td></tr>';
       return;
     }
     list.forEach(function (b) {
@@ -747,12 +743,6 @@
       person.appendChild(cell);
 
       tr.appendChild(person);
-      tr.appendChild(textCell('Por orden de llegada', 'barber-mode'));
-
-      var commission = document.createElement('td');
-      commission.className = 'barber-commission';
-      commission.textContent = commissionOf(b) + '%';
-      tr.appendChild(commission);
 
       var services = document.createElement('td');
       services.innerHTML = '<strong class="barber-money">' + escapeHtml(money(totalSales)) + '</strong><small>' + sales.length + (sales.length === 1 ? ' servicio' : ' servicios') + '</small>';
@@ -923,11 +913,6 @@
     $('report-total').textContent = money(sumSales(filtered));
     $('report-count').textContent = String(filtered.length);
     $('report-average').textContent = filtered.length ? money(sumSales(filtered) / filtered.length) : '$0';
-    var commission = filtered.reduce(function (total, s) {
-      var owner = getBarber(s.barberId);
-      return total + toInt(s.price) * (owner ? commissionOf(owner) : 0) / 100;
-    }, 0);
-    if ($('report-commission')) $('report-commission').textContent = money(commission);
     $('report-desc').textContent = isBusiness()
       ? 'Detalle de los turnos terminados en el periodo seleccionado.'
       : 'Detalle de tus turnos terminados en el periodo seleccionado.';
@@ -1213,30 +1198,36 @@
   }
 
   function openBarberForm(id, focusAccess) {
-    $('barber-form-card').hidden = false;
+    var dialog = $('barber-form-card');
+    if (!dialog.open) {
+      dialog.showModal();
+      document.body.classList.add('has-modal');
+    }
     if (id) editBarber(id);
     else resetBarberForm();
-    $('barber-form-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
     window.setTimeout(function () {
       var target = focusAccess ? $('barber-username') : $('barber-name');
       if (target) target.focus({ preventScroll: true });
-    }, 260);
+    }, 60);
   }
 
   function closeBarberForm() {
-    resetBarberForm();
-    $('barber-form-card').hidden = true;
+    var dialog = $('barber-form-card');
+    if (dialog.open) dialog.close();
   }
 
   function editBarber(id) {
     var b = configBarbers().filter(function (item) { return item.id === id; })[0];
     if (!b) return;
-    $('barber-form-card').hidden = false;
+    var dialog = $('barber-form-card');
+    if (!dialog.open) {
+      dialog.showModal();
+      document.body.classList.add('has-modal');
+    }
     editingBarberId = id;
     $('barber-id').value = id;
     $('barber-name').value = b.name || '';
     $('barber-role').value = b.role || '';
-    $('barber-commission').value = commissionOf(b);
     setBarberPhoto(b.photo || '');
     $('barber-active').checked = b.active !== false;
     var access = userForBarber(id);
@@ -1260,7 +1251,6 @@
     $('barber-id').value = '';
     setBarberPhoto('');
     $('barber-active').checked = true;
-    $('barber-commission').value = '40';
     $('barber-username').value = '';
     $('barber-password').value = '';
     $('barber-password').placeholder = 'Mínimo 6 caracteres';
@@ -1368,12 +1358,6 @@
           return;
         }
       }
-      var commissionRaw = Number($('barber-commission').value);
-      if (!Number.isFinite(commissionRaw) || commissionRaw < 0 || commissionRaw > 100) {
-        $('barber-error').textContent = 'La comisión debe estar entre 0 y 100.';
-        $('barber-commission').focus();
-        return;
-      }
       var next = configBarbers().slice();
       var existing = next.filter(function (b) { return b.id === id; })[0];
       var barber = {
@@ -1381,7 +1365,6 @@
         name: name,
         role: $('barber-role').value.trim(),
         photo: $('barber-photo').value.trim(),
-        commission: Math.round(commissionRaw),
         active: $('barber-active').checked
       };
       if (existing) next[next.indexOf(existing)] = barber;
@@ -1414,6 +1397,13 @@
     $('barber-new-btn').addEventListener('click', function () { openBarberForm(''); });
     $('barber-form-close').addEventListener('click', closeBarberForm);
     $('barber-cancel').addEventListener('click', closeBarberForm);
+    $('barber-form-card').addEventListener('close', function () {
+      resetBarberForm();
+      document.body.classList.remove('has-modal');
+    });
+    $('barber-form-card').addEventListener('click', function (e) {
+      if (e.target === this) this.close();
+    });
     $('barber-search').addEventListener('input', function () {
       barberQuery = this.value || '';
       renderBarberTable();

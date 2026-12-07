@@ -45,7 +45,6 @@ function normalizeBarber(b) {
     name,
     role: cleanText(b.role, 60),
     photo: /^(https?:\/\/|\/|data:image\/)/i.test(photo) ? photo : '',
-    commission: Math.min(toInt(b.commission, 40), 100),
     active: b.active !== false
   };
 }

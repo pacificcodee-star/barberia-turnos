@@ -276,8 +276,8 @@
           </div>
         </article>
 
-        <article class="dash-card" id="barber-form-card" hidden>
-          <div class="dash-card-head">
+        <dialog class="dash-modal" id="barber-form-card" aria-labelledby="barber-form-title">
+          <div class="dash-card-head dash-modal-head">
             <div>
               <h2 class="dash-card-title" id="barber-form-title">Nuevo barbero</h2>
               <p class="dash-card-desc" id="barber-form-desc">Sus datos aparecerán en la página principal.</p>
@@ -317,10 +317,6 @@
                 <label class="field-label" for="barber-role">Especialidad <span class="field-optional">Opcional</span></label>
                 <input class="input" id="barber-role" maxlength="60" placeholder="Ej. Cortes clásicos y fade">
               </div>
-              <div class="field">
-                <label class="field-label" for="barber-commission">Comisión por servicio (%)</label>
-                <input class="input" id="barber-commission" type="number" min="0" max="100" step="5" value="40" inputmode="numeric">
-              </div>
             </div>
             <label class="dash-check"><input type="checkbox" id="barber-active" checked> <span>Disponible para recibir turnos</span></label>
 
@@ -348,7 +344,7 @@
             </div>
             <p class="field-error" id="barber-error" role="alert" aria-live="polite"></p>
           </form>
-        </article>
+        </dialog>
 
         <article class="dash-card dash-table-card">
           <div class="dash-table-wrap">
@@ -357,8 +353,6 @@
               <thead>
                 <tr>
                   <th scope="col">Barbero</th>
-                  <th scope="col">Modalidad</th>
-                  <th scope="col">Comisión por servicio</th>
                   <th scope="col">Servicios realizados</th>
                   <th scope="col">Pendiente</th>
                   <th scope="col">Estado</th>
@@ -512,7 +506,6 @@
             <div><span>Total</span><strong id="report-total">$0</strong></div>
             <div><span>Turnos</span><strong id="report-count">0</strong></div>
             <div><span>Promedio</span><strong id="report-average">$0</strong></div>
-            <div><span>Comisión estimada</span><strong id="report-commission">$0</strong></div>
           </div>
           <div class="dash-table-wrap">
             <table class="dash-table">
