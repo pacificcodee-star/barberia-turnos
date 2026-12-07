@@ -17,7 +17,8 @@ const DEFAULT_CONFIG = {
     { id: 'corte-barba', name: 'Corte y barba', description: 'Corte completo + barba', price: 35000, duration: 35 },
     { id: 'barba', name: 'Barba', description: 'Arreglo y perfilado', price: 15000, duration: 15 },
     { id: 'cejas', name: 'Cejas / perfilado', description: 'Detalle y acabado', price: 10000, duration: 10 }
-  ]
+  ],
+  schedule: { open: '09:00', close: '20:00', closedDays: [] }
 };
 
 function toInt(v, fallback = 0) {
@@ -48,6 +49,23 @@ function normalizeBarber(b) {
   };
 }
 
+function cleanTime(v, fallback) {
+  const s = String(v || '').trim();
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(s) ? s : fallback;
+}
+
+function normalizeSchedule(s) {
+  const src = s && typeof s === 'object' ? s : {};
+  const closedDays = Array.isArray(src.closedDays)
+    ? Array.from(new Set(src.closedDays.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6)))
+    : [];
+  return {
+    open: cleanTime(src.open, '09:00'),
+    close: cleanTime(src.close, '20:00'),
+    closedDays
+  };
+}
+
 function normalizeService(s) {
   if (!s || typeof s !== 'object') return null;
   const name = cleanText(s.name, 40);
@@ -72,7 +90,8 @@ function normalizeConfig(c) {
     logo: /^(https?:\/\/|\/|data:image\/)/i.test(String(src.logo || '')) ? cleanText(src.logo, 120000) : DEFAULT_CONFIG.logo,
     currency: 'COP',
     barbers: barbers.length ? barbers : DEFAULT_CONFIG.barbers.map(normalizeBarber),
-    services: services.length ? services : DEFAULT_CONFIG.services.map(normalizeService)
+    services: services.length ? services : DEFAULT_CONFIG.services.map(normalizeService),
+    schedule: normalizeSchedule(src.schedule)
   };
 }
 
@@ -88,4 +107,4 @@ async function writeConfig(env, config) {
   return clean;
 }
 
-export { CONFIG_KEY, DEFAULT_CONFIG, normalizeConfig, readConfig, writeConfig };
+export { CONFIG_KEY, DEFAULT_CONFIG, normalizeConfig, normalizeSchedule, readConfig, writeConfig };

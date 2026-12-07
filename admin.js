@@ -13,7 +13,7 @@
   var POLL_MS = 5000;
 
   var session = null;
-  var config = { businessName: 'Turniqo', barbers: [], services: [] };
+  var config = { businessName: 'Turniqo', barbers: [], services: [], schedule: { open: '09:00', close: '20:00', closedDays: [] } };
   var state = { lastNumber: 0, barbers: {}, sales: [] };
   var users = [];
   var selectedBarberId = '';
@@ -617,6 +617,12 @@
     $('config-address').value = config.address || '';
     $('config-logo').value = config.logo || '/logo.png';
     $('config-currency').value = 'COP';
+    var schedule = config.schedule || { open: '09:00', close: '20:00', closedDays: [] };
+    $('config-open').value = schedule.open || '09:00';
+    $('config-close').value = schedule.close || '20:00';
+    var closed = Array.isArray(schedule.closedDays) ? schedule.closedDays.map(Number) : [];
+    var boxes = document.querySelectorAll('input[name="closed-day"]');
+    for (var i = 0; i < boxes.length; i++) boxes[i].checked = closed.indexOf(toInt(boxes[i].value)) >= 0;
   }
 
   function renderUserTable() {
@@ -723,6 +729,8 @@
     var business = isBusiness();
     var hiddenSections = document.querySelectorAll('[data-role="business"]');
     for (var i = 0; i < hiddenSections.length; i++) hiddenSections[i].hidden = !business;
+    var barberSections = document.querySelectorAll('[data-role="barber"]');
+    for (var j = 0; j < barberSections.length; j++) barberSections[j].hidden = business;
 
     $('dash-user-name').textContent = currentUser().name || currentUser().username || 'Usuario';
     $('dash-user-role').textContent = business ? 'Negocio' : 'Barbero';
@@ -749,7 +757,7 @@
       else navs[j].removeAttribute('aria-current');
     }
     var titles = {
-      inicio: ['Inicio', 'Resumen', isBusiness() ? 'Ganancias, filas y desempeño de todos los barberos.' : 'Tus ganancias, tu fila y tus reportes.'],
+      inicio: ['Dashboard', 'Resumen', isBusiness() ? 'Ganancias y desempeño del negocio.' : 'Tus ganancias, tu fila y tus reportes.'],
       barberos: ['Barberos', 'Equipo', 'Registra barberos, fotos y accesos al panel.'],
       servicios: ['Servicios', 'Catálogo', 'Precios y duraciones usados al sacar un turno.'],
       configuracion: ['Configuración', 'Negocio', 'Datos públicos y preferencias de Turniqo.'],
@@ -823,6 +831,21 @@
 
   function stopPolling() {
     if (pollTimer) { window.clearInterval(pollTimer); pollTimer = null; }
+  }
+
+  function configPayload(overrides) {
+    var base = {
+      businessName: config.businessName,
+      phone: config.phone,
+      address: config.address,
+      logo: config.logo,
+      currency: 'COP',
+      barbers: configBarbers(),
+      services: config.services || [],
+      schedule: config.schedule || { open: '09:00', close: '20:00', closedDays: [] }
+    };
+    if (overrides) Object.keys(overrides).forEach(function (key) { base[key] = overrides[key]; });
+    return base;
   }
 
   async function saveConfig(next) {
@@ -1044,7 +1067,7 @@
       else next.push(barber);
       setBusy($('barber-save'), true);
       try {
-        await saveConfig({ businessName: config.businessName, phone: config.phone, address: config.address, logo: config.logo, currency: 'COP', barbers: next, services: config.services || [] });
+        await saveConfig(configPayload({ barbers: next }));
         resetBarberForm();
         toast(existing ? 'Barbero actualizado.' : 'Barbero registrado.');
       } catch (err) { handleError(err, 'No se pudo guardar el barbero.'); }
@@ -1080,7 +1103,7 @@
         if (!b || !window.confirm('¿Eliminar a ' + b.name + ' del catálogo?')) return;
         var next = configBarbers().filter(function (item) { return item.id !== id; });
         try {
-          await saveConfig({ businessName: config.businessName, phone: config.phone, address: config.address, logo: config.logo, currency: 'COP', barbers: next, services: config.services || [] });
+          await saveConfig(configPayload({ barbers: next }));
           ensureSelection();
           renderAll();
           toast('Barbero eliminado.');
@@ -1104,7 +1127,7 @@
       else list.push(service);
       setBusy($('service-save'), true);
       try {
-        await saveConfig({ businessName: config.businessName, phone: config.phone, address: config.address, logo: config.logo, currency: 'COP', barbers: configBarbers(), services: list });
+        await saveConfig(configPayload({ services: list }));
         resetServiceForm();
         toast(existing ? 'Servicio actualizado.' : 'Servicio registrado.');
       } catch (err) { handleError(err, 'No se pudo guardar el servicio.'); }
@@ -1123,7 +1146,7 @@
         if (!s || !window.confirm('¿Eliminar el servicio ' + s.name + '?')) return;
         var next = (config.services || []).filter(function (item) { return item.id !== id; });
         try {
-          await saveConfig({ businessName: config.businessName, phone: config.phone, address: config.address, logo: config.logo, currency: 'COP', barbers: configBarbers(), services: next });
+          await saveConfig(configPayload({ services: next }));
           toast('Servicio eliminado.');
         } catch (err) { handleError(err, 'No se pudo eliminar el servicio.'); }
       }
@@ -1136,15 +1159,17 @@
       if (!name) { $('config-error').textContent = 'Escribe el nombre visible del negocio.'; $('config-name').focus(); return; }
       setBusy($('config-save'), true);
       try {
-        await saveConfig({
+        await saveConfig(configPayload({
           businessName: name,
           phone: $('config-phone').value.trim(),
           address: $('config-address').value.trim(),
           logo: $('config-logo').value.trim() || '/logo.png',
-          currency: 'COP',
-          barbers: configBarbers(),
-          services: config.services || []
-        });
+          schedule: {
+            open: $('config-open').value || '09:00',
+            close: $('config-close').value || '20:00',
+            closedDays: Array.prototype.slice.call(document.querySelectorAll('input[name="closed-day"]:checked')).map(function (cb) { return toInt(cb.value); })
+          }
+        }));
         toast('Configuración guardada.');
       } catch (err) {
         $('config-error').textContent = err.message || 'No se pudo guardar la configuración.';

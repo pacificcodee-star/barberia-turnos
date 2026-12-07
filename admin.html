@@ -79,7 +79,7 @@
       <nav class="dash-nav" aria-label="Módulos del panel">
         <button type="button" class="dash-nav-item is-active" data-module="inicio" aria-current="page">
           <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><path d="M3 8.5 10 3l7 5.5V16a1 1 0 0 1-1 1h-4v-5H8v5H4a1 1 0 0 1-1-1V8.5Z" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          <span>Inicio</span>
+          <span>Dashboard</span>
         </button>
         <button type="button" class="dash-nav-item" data-module="barberos" data-role="business">
           <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><circle cx="10" cy="7" r="3" stroke="currentColor" stroke-width="1.5"/><path d="M4 17c0-3 2.7-5 6-5s6 2 6 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
@@ -115,8 +115,8 @@
       <header class="dash-topbar">
         <div>
           <p class="section-kicker" id="dash-kicker">Resumen</p>
-          <h1 class="dash-topbar-title" id="dash-title">Inicio</h1>
-          <p class="dash-topbar-sub" id="dash-subtitle">Ganancias, filas y desempeño del negocio.</p>
+          <h1 class="dash-topbar-title" id="dash-title">Dashboard</h1>
+          <p class="dash-topbar-sub" id="dash-subtitle">Ganancias y desempeño del negocio.</p>
         </div>
         <div class="dash-topbar-actions">
           <span class="dash-live"><span class="dot dot-live" aria-hidden="true"></span> En vivo</span>
@@ -166,7 +166,7 @@
             </details>
           </article>
 
-          <article class="dash-card" id="operations-card">
+          <article class="dash-card" id="operations-card" data-role="barber">
             <div class="dash-card-head">
               <div>
                 <h2 class="dash-card-title">Atención en vivo</h2>
@@ -394,6 +394,32 @@
                   <input class="input" id="config-currency" value="COP" disabled>
                 </div>
               </div>
+
+              <fieldset class="dash-fieldset">
+                <legend class="field-label">Horario de atención</legend>
+                <div class="dash-hours">
+                  <div class="field">
+                    <label class="field-label" for="config-open">Abre</label>
+                    <input class="input" id="config-open" type="time" value="09:00" required>
+                  </div>
+                  <div class="field">
+                    <label class="field-label" for="config-close">Cierra</label>
+                    <input class="input" id="config-close" type="time" value="20:00" required>
+                  </div>
+                </div>
+                <p class="field-label" id="closed-days-label">Días cerrados</p>
+                <div class="dash-days" role="group" aria-labelledby="closed-days-label">
+                  <label class="dash-day"><input type="checkbox" name="closed-day" value="1"> <span>Lun</span></label>
+                  <label class="dash-day"><input type="checkbox" name="closed-day" value="2"> <span>Mar</span></label>
+                  <label class="dash-day"><input type="checkbox" name="closed-day" value="3"> <span>Mié</span></label>
+                  <label class="dash-day"><input type="checkbox" name="closed-day" value="4"> <span>Jue</span></label>
+                  <label class="dash-day"><input type="checkbox" name="closed-day" value="5"> <span>Vie</span></label>
+                  <label class="dash-day"><input type="checkbox" name="closed-day" value="6"> <span>Sáb</span></label>
+                  <label class="dash-day"><input type="checkbox" name="closed-day" value="0"> <span>Dom</span></label>
+                </div>
+                <p class="dash-note">El horario se muestra en la página pública.</p>
+              </fieldset>
+
               <button type="submit" class="btn btn-primary" id="config-save">Guardar configuración</button>
               <p class="field-error" id="config-error" role="alert" aria-live="polite"></p>
             </form>

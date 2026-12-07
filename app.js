@@ -22,7 +22,8 @@
       { id: 'corte-barba', name: 'Corte y barba', description: 'Corte completo + barba', price: 35000, duration: 35 },
       { id: 'barba', name: 'Barba', description: 'Arreglo y perfilado', price: 15000, duration: 15 },
       { id: 'cejas', name: 'Cejas / perfilado', description: 'Detalle y acabado', price: 10000, duration: 10 }
-    ]
+    ],
+    schedule: { open: '09:00', close: '20:00', closedDays: [] }
   };
   var BARBERS = CONFIG.barbers.filter(function (b) { return b.active !== false; });
 
@@ -218,9 +219,31 @@
       CONFIG = data;
       BARBERS = data.barbers.filter(function (b) { return b.active !== false; });
       renderServices();
+      renderSchedule();
     } catch (e) {
       renderServices();
+      renderSchedule();
     }
+  }
+
+  function renderSchedule() {
+    var el = document.getElementById('hero-schedule');
+    if (!el) return;
+    var s = CONFIG.schedule || {};
+    var open = String(s.open || '').trim();
+    var close = String(s.close || '').trim();
+    if (!open || !close) { el.hidden = true; return; }
+    var days = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+    var closed = Array.isArray(s.closedDays) ? s.closedDays.map(Number) : [];
+    var text = 'Atención de ' + open + ' a ' + close;
+    if (closed.length) {
+      text += ' · Cerrado ' + closed.slice().sort().map(function (d) { return days[d]; }).filter(Boolean).join(', ');
+      if (closed.indexOf(new Date().getDay()) >= 0) text += ' · Hoy cerrado';
+    } else {
+      text += ' · Abierto todos los días';
+    }
+    el.textContent = text;
+    el.hidden = false;
   }
 
   function renderServices() {

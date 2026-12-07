@@ -27,6 +27,7 @@ Para rotar la contraseña de `root`, regenera `salt` + `hash` con PBKDF2-SHA-256
 - Consulta del estado del turno y cancelación/reasignación con el código.
 - Numeración independiente por barbero.
 - Actualización en vivo de la fila.
+- Horario de atención y días cerrados visibles en la portada.
 - Aviso push automático 15 minutos antes del turno (en iOS requiere instalar la PWA en pantalla de inicio).
 
 ### Panel `/acceso`
@@ -34,7 +35,7 @@ Para rotar la contraseña de `root`, regenera `salt` + `hash` con PBKDF2-SHA-256
 - **Inicio:** ganancias de hoy/mes, turnos atendidos, ticket promedio, gráfica lineal de 7 días con puntas redondeadas y atención en vivo.
 - **Barberos:** alta, edición, foto, estado, eliminación y creación de accesos de barbero.
 - **Servicios:** alta, edición, precio, duración y eliminación.
-- **Configuración:** nombre visible, teléfono, dirección y logo.
+- **Configuración:** nombre visible, teléfono, dirección, logo, horario de atención y días cerrados.
 - **Reportes:** ventas por periodo y barbero, totales, promedio y exportación CSV.
 
 El acceso de negocio ve todos los módulos. El acceso de barbero ve **Inicio** y **Reportes**, limitados a su propio `barberId`.
