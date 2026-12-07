@@ -262,12 +262,12 @@
 
   function renderSummary() {
     var b = getBarber(selectedBarberId);
-    summaryBarber.textContent = b ? b.name : '—';
+    if (summaryBarber) summaryBarber.textContent = b ? b.name : '—';
     var price = '';
     for (var i = 0; i < serviceOptionBtns.length; i++) {
       if (serviceOptionBtns[i].dataset.service === serviceInput.value) { price = serviceOptionBtns[i].dataset.price || ''; break; }
     }
-    summaryService.textContent = serviceInput.value ? (serviceInput.value + (price ? ' (' + price + ')' : '')) : '—';
+    if (summaryService) summaryService.textContent = serviceInput.value ? (serviceInput.value + (price ? ' (' + price + ')' : '')) : '—';
   }
 
   function setService(value) {
