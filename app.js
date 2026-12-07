@@ -137,8 +137,14 @@
       return p;
     } catch (e) { return null; }
   }
-  function setMyTurn(info) { localStorage.setItem(MY_TURN_KEY, JSON.stringify(info)); }
-  function clearMyTurn() { localStorage.removeItem(MY_TURN_KEY); }
+  function setMyTurn(info) {
+    localStorage.setItem(MY_TURN_KEY, JSON.stringify(info));
+    window.dispatchEvent(new CustomEvent('barberia-turno', { detail: info }));
+  }
+  function clearMyTurn() {
+    localStorage.removeItem(MY_TURN_KEY);
+    window.dispatchEvent(new CustomEvent('barberia-turno', { detail: null }));
+  }
 
   function setBusy(btn, busy) {
     if (!btn) return;

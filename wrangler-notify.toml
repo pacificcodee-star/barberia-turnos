@@ -1,0 +1,11 @@
+name = "barberia-turnos-notify"
+main = "notify-worker.js"
+compatibility_date = "2026-03-01"
+
+[[kv_namespaces]]
+binding = "TURNOS_KV"
+id = "f22d58a2465140e59c7621493ed8bbf1"
+preview_id = "f22d58a2465140e59c7621493ed8bbf1"
+
+[triggers]
+crons = ["*/1 * * * *"]
