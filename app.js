@@ -708,9 +708,9 @@
       var mine = getMyTurn();
       if (!mine) return;
       openConfirm({
-        title: '¿Tomar el último turno + 1?',
+        title: '¿Renovar tu turno?',
         message: 'Tu turno actual se cancelará y quedarás al final de la fila con un número nuevo.',
-        confirmLabel: 'Sí, moverme',
+        confirmLabel: 'Sí, renovar',
         onConfirm: reassignMyTurn
       });
     });

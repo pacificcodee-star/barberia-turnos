@@ -738,18 +738,30 @@ input:focus-visible, select:focus-visible { outline: var(--focus-ring-width) sol
 .ticket-result-layout-stacked { grid-template-columns: 1fr; gap: calc(var(--spacing) * 5); }
 .ticket-result-code-last {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  flex-wrap: wrap;
-  text-align: left;
+  gap: 12px;
+  width: 100%;
+  max-width: 320px;
+  margin: 0 auto;
+  text-align: center;
 }
+.ticket-result-code-last .qr-box { width: 180px; height: 180px; margin: 0; }
 .ticket-code-block { min-width: 0; }
-.ticket-result-code-last .qr-box { margin: 0; margin-left: auto; }
-.ticket-result-code-last .ticket-code { margin-bottom: 10px; }
+.ticket-result-code-last .ticket-code { margin: 0; }
+
+.ticket-actions { flex-direction: column; align-items: stretch; }
+.ticket-hint { max-width: none; }
+.ticket-actions-right {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ticket-actions-right .btn { width: auto; }
 @media (max-width: 520px) {
-  .ticket-result-code-last { flex-direction: column; align-items: flex-start; }
-  .ticket-result-code-last .qr-box { margin-left: 0; }
+  .ticket-actions-right { flex-direction: column; }
+  .ticket-actions-right .btn { width: 100%; }
 }
 /* Confirmación para cancelar o mover el turno */
 .modal-backdrop {
