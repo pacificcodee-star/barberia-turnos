@@ -211,7 +211,11 @@
 
             <div class="ticket-actions">
               <p class="ticket-hint">Guarda este código. Puedes escribirlo en <strong>“Mi turno”</strong> (arriba) para consultar tu estado.</p>
-              <button type="button" class="btn btn-ghost btn-small" id="btn-otro-turno">Sacar otro turno</button>
+              <div class="ticket-actions-right">
+                <button type="button" class="btn btn-ghost btn-small" id="btn-reasignar-turno">Último turno + 1</button>
+                <button type="button" class="btn btn-danger-ghost btn-small" id="btn-cancelar-turno">Cancelar turno</button>
+                <button type="button" class="btn btn-ghost btn-small" id="btn-otro-turno">Sacar otro turno</button>
+              </div>
             </div>
           </div>
         </div>
@@ -242,6 +246,19 @@
       <p class="footer-admin"><a class="footer-link" href="admin.html">Acceso barbero</a></p>
     </div>
   </footer>
+
+  <div class="modal-backdrop" id="confirm-modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+      <p class="section-kicker">Confirma tu acción</p>
+      <h2 class="section-title modal-title" id="confirm-title">¿Continuar?</h2>
+      <p class="modal-message" id="confirm-message"></p>
+      <p class="modal-error" id="confirm-error" role="alert" hidden></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost btn-small" id="confirm-no">No, volver</button>
+        <button type="button" class="btn btn-primary btn-small" id="confirm-yes">Sí, continuar</button>
+      </div>
+    </div>
+  </div>
 
   <noscript>
     <p class="noscript-banner">Necesitas activar JavaScript para sacar tu turno.</p>

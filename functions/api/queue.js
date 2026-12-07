@@ -151,6 +151,35 @@ function ensureBarber(state, barberId) {
   return state.barbers[barberId];
 }
 
+// Quita un turno por código (en espera o siendo atendido) y devuelve sus datos.
+function removeTurn(state, barberId, code) {
+  const barber = state.barbers[barberId];
+  if (!barber) return null;
+
+  const index = barber.waiting.findIndex((item) => cleanCode(item.code) === code);
+  if (index >= 0) return { item: barber.waiting.splice(index, 1)[0] };
+
+  if (cleanCode(barber.currentCode) === code && barber.currentNumber > 0) {
+    const item = {
+      number: barber.currentNumber,
+      name: barber.currentName,
+      lastName: barber.currentLastName,
+      phone: barber.currentPhone,
+      service: barber.currentService,
+      code: barber.currentCode,
+      joinedAt: ''
+    };
+    barber.currentNumber = 0;
+    barber.currentName = '';
+    barber.currentLastName = '';
+    barber.currentPhone = '';
+    barber.currentService = '';
+    barber.currentCode = '';
+    return { item };
+  }
+  return null;
+}
+
 function requirePin(body, env) {
   const expected = String(env.ADMIN_PIN || '1234');
   const got = String((body && body.pin) || '');
@@ -202,6 +231,38 @@ export async function onRequestPost(context) {
     state.lastNumber = nextNumber;
     await writeState(env, state);
     return json(state, 200);
+  }
+
+  // El cliente puede cancelar o mover su propio turno usando su código.
+  if (action === 'cancel' || action === 'reassign') {
+    if (!barberId) return json({ error: 'Falta el barbero.' }, 400);
+    const oldCode = cleanCode(body.code);
+    if (!oldCode) return json({ error: 'Falta el código del turno.' }, 400);
+
+    const found = removeTurn(state, barberId, oldCode);
+    if (!found) return json({ error: 'No encontramos ese turno.' }, 404);
+
+    if (action === 'cancel') {
+      await writeState(env, state);
+      return json(state, 200);
+    }
+
+    const barber = ensureBarber(state, barberId);
+    const nextNumber = state.lastNumber + 1;
+    const newCode = cleanCode(body.newCode) || makeCode(barberId, nextNumber);
+    const item = found.item;
+    barber.waiting.push({
+      number: nextNumber,
+      name: item.name || 'Cliente',
+      lastName: item.lastName || '',
+      phone: item.phone || '',
+      service: item.service || '',
+      code: newCode,
+      joinedAt: new Date().toISOString()
+    });
+    state.lastNumber = nextNumber;
+    await writeState(env, state);
+    return json({ state: state, number: nextNumber, code: newCode }, 200);
   }
 
   if (action === 'next' || action === 'done' || action === 'reset') {

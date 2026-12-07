@@ -21,6 +21,7 @@
   var pollTimer = null;
   var isSubmitting = false;
   var lastAnnouncedKey = '';
+  var pendingConfirm = null;
 
   // DOM
   var barberGrid = document.getElementById('barber-grid');
@@ -58,6 +59,14 @@
   var myCodeEl = document.getElementById('mi-codigo');
   var btnCopyCode = document.getElementById('btn-copiar-codigo');
   var btnAnother = document.getElementById('btn-otro-turno');
+  var btnCancelTurn = document.getElementById('btn-cancelar-turno');
+  var btnReassignTurn = document.getElementById('btn-reasignar-turno');
+  var confirmModal = document.getElementById('confirm-modal');
+  var confirmTitle = document.getElementById('confirm-title');
+  var confirmMessage = document.getElementById('confirm-message');
+  var confirmError = document.getElementById('confirm-error');
+  var confirmYes = document.getElementById('confirm-yes');
+  var confirmNo = document.getElementById('confirm-no');
 
   var lookupForm = document.getElementById('lookup-form');
   var lookupCodeInput = document.getElementById('lookup-code');
@@ -159,12 +168,13 @@
     if (!res.ok) throw new Error('API error');
     return normalizeState(await res.json());
   }
-  async function apiPost(payload) {
+  async function apiPostRaw(payload) {
     var res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(payload) });
     var data = await res.json().catch(function () { return {}; });
     if (!res.ok) { var err = new Error(data && data.error ? data.error : 'No se pudo completar la acción.'); err.status = res.status; throw err; }
-    return normalizeState(data);
+    return data;
   }
+  async function apiPost(payload) { return normalizeState(await apiPostRaw(payload)); }
   async function fetchState() {
     try { state = await apiGet(); return state; } catch (e) { state = loadLocal(); return state; }
   }
@@ -184,6 +194,122 @@
       saveLocal(state);
       return state;
     }
+  }
+
+  function removeTurnFromState(s, barberId, code) {
+    var b = s.barbers[barberId] || defaultBarberState();
+    var needle = cleanCode(code);
+    for (var i = 0; i < b.waiting.length; i++) {
+      if (cleanCode(b.waiting[i].code) === needle) return b.waiting.splice(i, 1)[0];
+    }
+    if (cleanCode(b.currentCode) === needle && b.currentNumber > 0) {
+      var item = {
+        number: b.currentNumber, name: b.currentName, lastName: b.currentLastName,
+        phone: b.currentPhone, service: b.currentService, code: b.currentCode
+      };
+      b.currentNumber = 0;
+      b.currentName = '';
+      b.currentLastName = '';
+      b.currentPhone = '';
+      b.currentService = '';
+      b.currentCode = '';
+      return item;
+    }
+    s.barbers[barberId] = b;
+    return null;
+  }
+
+  async function cancelMyTurn() {
+    var mine = getMyTurn();
+    if (!mine) return;
+    setBusy(btnCancelTurn, true);
+    try {
+      state = await apiPost({ action: 'cancel', barberId: mine.barberId, code: mine.code });
+      saveLocal(state);
+    } catch (e) {
+      if (e && e.status) { showConfirmError(e.message); setBusy(btnCancelTurn, false); return; }
+      var local = loadLocal();
+      if (!removeTurnFromState(local, mine.barberId, mine.code)) {
+        showConfirmError('No se pudo cancelar el turno. Intenta de nuevo.');
+        setBusy(btnCancelTurn, false);
+        return;
+      }
+      state = local;
+      saveLocal(local);
+    }
+    clearMyTurn();
+    closeConfirm();
+    setBusy(btnCancelTurn, false);
+    render();
+  }
+
+  async function reassignMyTurn() {
+    var mine = getMyTurn();
+    if (!mine) return;
+    setBusy(btnReassignTurn, true);
+    var newCode = makeClientCode(mine.barberId, state.lastNumber + 1);
+    try {
+      var data = await apiPostRaw({
+        action: 'reassign', barberId: mine.barberId, code: mine.code, newCode: newCode
+      });
+      state = normalizeState(data.state || data);
+      saveLocal(state);
+      setMyTurn({
+        number: toInt(data.number), name: mine.name, lastName: mine.lastName,
+        phone: mine.phone, service: mine.service, barberId: mine.barberId,
+        code: cleanCode(data.code) || newCode
+      });
+    } catch (e) {
+      if (e && e.status) { showConfirmError(e.message); setBusy(btnReassignTurn, false); return; }
+      var local = loadLocal();
+      var item = removeTurnFromState(local, mine.barberId, mine.code);
+      if (!item) {
+        showConfirmError('No se pudo mover el turno. Intenta de nuevo.');
+        setBusy(btnReassignTurn, false);
+        return;
+      }
+      var next = local.lastNumber + 1;
+      var b = local.barbers[mine.barberId] || defaultBarberState();
+      b.waiting.push({
+        number: next, name: item.name || mine.name, lastName: item.lastName || mine.lastName,
+        phone: item.phone || mine.phone, service: item.service || mine.service,
+        code: newCode, joinedAt: new Date().toISOString()
+      });
+      local.barbers[mine.barberId] = b;
+      local.lastNumber = next;
+      state = local;
+      saveLocal(local);
+      setMyTurn({
+        number: next, name: item.name || mine.name, lastName: item.lastName || mine.lastName,
+        phone: item.phone || mine.phone, service: item.service || mine.service,
+        barberId: mine.barberId, code: newCode
+      });
+    }
+    closeConfirm();
+    setBusy(btnReassignTurn, false);
+    render();
+  }
+
+  function showConfirmError(msg) {
+    if (!confirmError) return;
+    confirmError.textContent = msg;
+    confirmError.hidden = false;
+  }
+  function openConfirm(opts) {
+    if (!confirmModal) return;
+    pendingConfirm = opts.onConfirm;
+    confirmTitle.textContent = opts.title;
+    confirmMessage.textContent = opts.message;
+    confirmYes.textContent = opts.confirmLabel || 'Sí, continuar';
+    confirmError.hidden = true;
+    confirmModal.hidden = false;
+    confirmNo.focus();
+  }
+  function closeConfirm() {
+    if (!confirmModal) return;
+    confirmModal.hidden = true;
+    pendingConfirm = null;
+    confirmError.hidden = true;
   }
 
   // --- render ---
@@ -572,6 +698,37 @@
     else { selectedBarberId = ''; }
     render();
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  if (btnCancelTurn) {
+    btnCancelTurn.addEventListener('click', function () {
+      var mine = getMyTurn();
+      if (!mine) return;
+      openConfirm({
+        title: '¿Cancelar tu turno?',
+        message: 'Tu turno se quitará de la fila. Si aún necesitas atención, saca uno nuevo desde el paso 1.',
+        confirmLabel: 'Sí, cancelar',
+        onConfirm: cancelMyTurn
+      });
+    });
+  }
+  if (btnReassignTurn) {
+    btnReassignTurn.addEventListener('click', function () {
+      var mine = getMyTurn();
+      if (!mine) return;
+      openConfirm({
+        title: '¿Tomar el último turno + 1?',
+        message: 'Tu turno actual se cancelará y quedarás al final de la fila con un número nuevo.',
+        confirmLabel: 'Sí, moverme',
+        onConfirm: reassignMyTurn
+      });
+    });
+  }
+  if (confirmYes) confirmYes.addEventListener('click', function () { if (pendingConfirm) pendingConfirm(); });
+  if (confirmNo) confirmNo.addEventListener('click', closeConfirm);
+  if (confirmModal) confirmModal.addEventListener('click', function (e) { if (e.target === confirmModal) closeConfirm(); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && confirmModal && !confirmModal.hidden) closeConfirm();
   });
 
   if (btnCopyCode) {
