@@ -422,7 +422,7 @@ export async function onRequestPost(context) {
     if (called) {
       const calledClient = String((called.name || '') + ' ' + (called.lastName || '')).trim();
       await addStaffNotice(env, { type: 'call', actor: 'equipo', barberId, number: barber.currentNumber, code: barber.currentCode, client: calledClient, service: called.service || '' });
-      await recordStaffEvent(env, { type: 'call', barberId, number: barber.currentNumber, code: barber.currentCode, name: calledClient, service: called.service || '', notifyStaff: false, notifyClient: true });
+      await recordStaffEvent(env, { type: 'call', barberId, number: barber.currentNumber, code: barber.currentCode, name: calledClient, service: called.service || '', notifyStaff: true, notifyClient: true });
       wakeNotifier(context, env);
     }
     return json(state, 200);

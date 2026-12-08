@@ -1,5 +1,5 @@
 /* Service worker: app shell + notificaciones push */
-const CACHE_NAME = 'barberia-turnos-v24';
+const CACHE_NAME = 'barberia-turnos-v25';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -41,16 +41,35 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return;
 
+  // Páginas: siempre lo último de la red; sin internet, la copia guardada.
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(req).then((hit) => hit || caches.match('/index.html')))
+    );
+    return;
+  }
+
+  // CSS, JS, imágenes y manifest: se sirven al instante desde caché y se
+  // actualizan en segundo plano. Así la PWA abre sin esperar a la red.
   event.respondWith(
-    fetch(req)
-      .then((res) => {
-        if (res.ok && res.type === 'basic') {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
-        }
-        return res;
-      })
-      .catch(() => caches.match(req).then((hit) => hit || caches.match('/index.html')))
+    caches.open(CACHE_NAME).then(async (cache) => {
+      const cached = await cache.match(req);
+      const network = fetch(req)
+        .then((res) => {
+          if (res.ok && res.type === 'basic') cache.put(req, res.clone());
+          return res;
+        })
+        .catch(() => null);
+      return cached || (await network) || new Response('', { status: 504, statusText: 'Sin conexión' });
+    })
   );
 });
 

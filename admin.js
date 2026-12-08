@@ -1418,20 +1418,23 @@
     showGlobalError(err.message || fallback || 'No se pudo completar la acción.');
   }
 
+  function applyStaffNotices(data) {
+    var notices = (data.notifications || []).map(function (notice) {
+      var copy = Object.assign({}, notice);
+      var owner = getBarber(notice.barberId);
+      copy.barberName = owner ? owner.name : '';
+      return copy;
+    });
+    lastStaffNotices = notices;
+    if (window.staffPush && window.staffPush.setNotices) {
+      window.staffPush.setNotices(notices, data.unread || 0);
+    }
+  }
+
   async function loadStaffNotices() {
     if (!session) return;
     try {
-      var data = await request(STAFF_NOTIFY_URL, { headers: authHeaders() });
-      var notices = (data.notifications || []).map(function (notice) {
-        var copy = Object.assign({}, notice);
-        var owner = getBarber(notice.barberId);
-        copy.barberName = owner ? owner.name : '';
-        return copy;
-      });
-      lastStaffNotices = notices;
-      if (window.staffPush && window.staffPush.setNotices) {
-        window.staffPush.setNotices(notices, data.unread || 0);
-      }
+      applyStaffNotices(await request(STAFF_NOTIFY_URL, { headers: authHeaders() }));
       if (currentModule === 'turnos') renderTurnos();
     } catch (e) { /* los avisos no bloquean el panel */ }
   }
@@ -1441,13 +1444,16 @@
     showGlobalError('');
     try {
       config = await request(CONFIG_URL);
-      state = normalizeState(await request(QUEUE_URL));
-      users = isBusiness()
-        ? ((await request(USERS_URL, { headers: authHeaders() })).users || [])
-        : [];
+      var fetched = await Promise.all([
+        request(QUEUE_URL),
+        request(STAFF_NOTIFY_URL, { headers: authHeaders() }).catch(function () { return null; }),
+        isBusiness() ? request(USERS_URL, { headers: authHeaders() }).catch(function () { return { users: [] }; }) : Promise.resolve({ users: [] })
+      ]);
+      state = normalizeState(fetched[0]);
+      if (fetched[1]) applyStaffNotices(fetched[1]);
+      users = fetched[2].users || [];
       ensureSelection();
       renderAll();
-      await loadStaffNotices();
       startPolling();
     } finally {
       $('dash-loading').hidden = true;
@@ -1459,9 +1465,13 @@
     pollTimer = window.setInterval(async function () {
       if (document.hidden) return;
       try {
-        state = normalizeState(await request(QUEUE_URL));
+        var fetched = await Promise.all([
+          request(QUEUE_URL),
+          request(STAFF_NOTIFY_URL, { headers: authHeaders() }).catch(function () { return null; })
+        ]);
+        state = normalizeState(fetched[0]);
+        if (fetched[1]) applyStaffNotices(fetched[1]);
         renderDynamic();
-        loadStaffNotices();
       } catch (e) {
         if (e && e.status === 401) showLogin('Tu sesión terminó. Ingresa de nuevo.');
       }

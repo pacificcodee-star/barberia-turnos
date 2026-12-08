@@ -46,7 +46,8 @@ async function listStaffNotices(env) {
   if (!env || !env.TURNOS_KV) return [];
   const list = await env.TURNOS_KV.list({ prefix: PREFIX });
   const notices = [];
-  for (const key of list.keys) {
+  // Las claves ordenan por fecha: basta leer las últimas para la campana.
+  for (const key of list.keys.slice(-20)) {
     const raw = await env.TURNOS_KV.get(key.name);
     if (!raw) continue;
     try { notices.push(JSON.parse(raw)); } catch { /* ignorar aviso inválido */ }
