@@ -38,11 +38,16 @@ export async function onRequestPost(context) {
   const current = await readUnavailability(env);
 
   if (action === 'save') {
-    const entry = normalizeEntry(body.entry);
-    if (!entry) return json({ error: 'Revisa la fecha y las horas: la salida debe ser mayor que la entrada.' }, 400);
-    if (isBarber && entry.barberId !== session.barberId) return json({ error: 'Solo puedes bloquearte a ti mismo.' }, 403);
-    const entries = current.entries.filter((item) => item.id !== entry.id && !(item.barberId === entry.barberId && item.date === entry.date && item.start === entry.start));
-    entries.push(entry);
+    const input = Array.isArray(body.entries) ? body.entries : [body.entry];
+    const cleaned = input.map(normalizeEntry).filter(Boolean);
+    if (!cleaned.length) return json({ error: 'Revisa la fecha y las horas: la salida debe ser mayor que la entrada.' }, 400);
+    if (isBarber && cleaned.some((entry) => entry.barberId !== session.barberId)) {
+      return json({ error: 'Solo puedes bloquearte a ti mismo.' }, 403);
+    }
+    const entries = current.entries.filter((item) => !cleaned.some((entry) =>
+      item.id === entry.id || (item.barberId === entry.barberId && item.date === entry.date && item.start === entry.start)
+    ));
+    entries.push(...cleaned);
     const saved = await writeUnavailability(env, { entries });
     return json({ entries: saved.entries }, 200);
   }

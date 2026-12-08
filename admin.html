@@ -542,8 +542,12 @@
                     <select class="input" id="unavailability-barber"></select>
                   </div>
                   <div class="field">
-                    <label class="field-label" for="unavailability-date">Día</label>
+                    <label class="field-label" for="unavailability-date">Día inicial</label>
                     <input class="input" id="unavailability-date" type="date" required>
+                  </div>
+                  <div class="field">
+                    <label class="field-label" for="unavailability-end-date">Día final <span class="field-optional">Opcional</span></label>
+                    <input class="input" id="unavailability-end-date" type="date">
                   </div>
                   <div class="field">
                     <label class="field-label" for="unavailability-start">Desde</label>
@@ -552,6 +556,9 @@
                   <div class="field">
                     <label class="field-label" for="unavailability-end">Hasta</label>
                     <input class="input" id="unavailability-end" type="time" value="12:00" required>
+                  </div>
+                  <div class="field dash-field-full">
+                    <label class="dash-check"><input type="checkbox" id="unavailability-full-day"> <span>Todo el día</span></label>
                   </div>
                   <div class="field dash-field-full">
                     <label class="field-label" for="unavailability-note">Motivo <span class="field-optional">Opcional</span></label>

@@ -1300,7 +1300,7 @@
       var owner = getBarber(entry.barberId);
       tr.appendChild(textCell(owner ? owner.name : entry.barberId));
       tr.appendChild(textCell(unavailabilityDateLabel(entry.date)));
-      tr.appendChild(textCell(entry.start + ' – ' + entry.end));
+      tr.appendChild(textCell(entry.start === '00:00' && entry.end === '23:59' ? 'Todo el día' : entry.start + ' – ' + entry.end));
       tr.appendChild(textCell(entry.note || '—'));
       var actions = document.createElement('td');
       actions.className = 'dash-row-actions';
@@ -1323,6 +1323,16 @@
     });
   }
 
+  function syncUnavailabilityFullDay() {
+    var full = $('unavailability-full-day').checked;
+    $('unavailability-start').disabled = full;
+    $('unavailability-end').disabled = full;
+    if (full) {
+      $('unavailability-start').value = '00:00';
+      $('unavailability-end').value = '23:59';
+    }
+  }
+
   function editUnavailability(id) {
     var entry = unavailabilityEntries.filter(function (item) { return item.id === id; })[0];
     if (!entry) return;
@@ -1330,8 +1340,11 @@
     $('unavailability-id').value = id;
     $('unavailability-barber').value = entry.barberId;
     $('unavailability-date').value = entry.date;
+    $('unavailability-end-date').value = entry.date;
     $('unavailability-start').value = entry.start;
     $('unavailability-end').value = entry.end;
+    $('unavailability-full-day').checked = entry.start === '00:00' && entry.end === '23:59';
+    syncUnavailabilityFullDay();
     $('unavailability-note').value = entry.note || '';
     $('unavailability-cancel').hidden = false;
     $('unavailability-form-title').textContent = 'Editar bloqueo';
@@ -1345,6 +1358,8 @@
     $('unavailability-id').value = '';
     $('unavailability-start').value = '09:00';
     $('unavailability-end').value = '12:00';
+    $('unavailability-full-day').checked = false;
+    syncUnavailabilityFullDay();
     $('unavailability-cancel').hidden = true;
     $('unavailability-form-title').textContent = 'Nuevo bloqueo';
     $('unavailability-save').querySelector('.btn-label').textContent = 'Guardar bloqueo';
@@ -2413,16 +2428,24 @@
     });
 
     $('unavailability-cancel').addEventListener('click', resetUnavailabilityForm);
+    $('unavailability-full-day').addEventListener('change', syncUnavailabilityFullDay);
     $('unavailability-form').addEventListener('submit', async function (e) {
       e.preventDefault();
       $('unavailability-error').textContent = '';
       var barberId = isBusiness() ? $('unavailability-barber').value : (currentUser().barberId || '');
-      var date = $('unavailability-date').value;
-      var start = $('unavailability-start').value;
-      var end = $('unavailability-end').value;
+      var startDate = $('unavailability-date').value;
+      var endDate = $('unavailability-end-date').value || startDate;
+      var fullDay = $('unavailability-full-day').checked;
+      var start = fullDay ? '00:00' : $('unavailability-start').value;
+      var end = fullDay ? '23:59' : $('unavailability-end').value;
       var note = $('unavailability-note').value.trim();
-      if (!barberId || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !start || !end) {
+      if (!barberId || !/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !start || !end) {
         $('unavailability-error').textContent = 'Completa barbero, día y horas.';
+        return;
+      }
+      if (endDate < startDate) {
+        $('unavailability-error').textContent = 'El día final no puede ser menor que el inicial.';
+        $('unavailability-end-date').focus();
         return;
       }
       if (end <= start) {
@@ -2430,12 +2453,29 @@
         $('unavailability-end').focus();
         return;
       }
-      var id = editingUnavailabilityId || (barberId + '-' + date + '-' + start.replace(':', ''));
+      var first = new Date(startDate + 'T12:00:00Z');
+      var last = new Date(endDate + 'T12:00:00Z');
+      if ((last - first) / 86400000 > 60) {
+        $('unavailability-error').textContent = 'Puedes bloquear máximo 61 días a la vez.';
+        return;
+      }
+      var dates = [];
+      var cursor = new Date(first);
+      while (cursor <= last) {
+        dates.push(cursor.toISOString().slice(0, 10));
+        cursor.setUTCDate(cursor.getUTCDate() + 1);
+      }
+      var entries = dates.map(function (date, index) {
+        return {
+          id: index === 0 && editingUnavailabilityId ? editingUnavailabilityId : (barberId + '-' + date + '-' + start.replace(':', '')),
+          barberId: barberId, date: date, start: start, end: end, note: note
+        };
+      });
       setBusy($('unavailability-save'), true);
       try {
         var data = await request('/api/unavailability', {
           method: 'POST',
-          body: { token: session.token, action: 'save', entry: { id: id, barberId: barberId, date: date, start: start, end: end, note: note } }
+          body: { token: session.token, action: 'save', entries: entries }
         });
         unavailabilityEntries = Array.isArray(data.entries) ? data.entries : [];
         resetUnavailabilityForm();
