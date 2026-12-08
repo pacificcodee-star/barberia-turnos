@@ -36,7 +36,7 @@ Para rotar la contraseña de `root`, regenera `salt` + `hash` con PBKDF2-SHA-256
 - **Turnos:** filtros por barbero, estado y búsqueda; contadores de pendientes, llamados, atendiendo, atendidos y cancelados; alta manual de turnos; y tabla con acciones para llamar, atender, terminar, cancelar o marcar que el cliente no asistió.
 - **Barberos:** tabla de equipo con foto, especialidad, servicios realizados, pendiente en fila, estado y acciones; alta y edición en ventana emergente, activar/inactivar conservando el acceso y gestión del acceso al panel (usuario y contraseña).
 - **Servicios:** alta, edición, precio, duración, eliminación y precios especiales por fecha (aumento porcentual aplicado al turno y a la venta).
-- **Configuración:** nombre visible, teléfono, dirección, logo subido desde el panel y horario personalizado por día (apertura, cierre o cerrado).
+- **Configuración:** nombre visible, teléfono, dirección, logo subido desde el panel y horario personalizado por día (apertura, cierre o cerrado). Los horarios se interpretan siempre en hora de Colombia (`America/Bogota`), sin importar la hora del dispositivo o del servidor.
 - **Reportes:** ventas por periodo y barbero, totales, promedio y exportación CSV.
 
 El acceso de negocio ve todos los módulos. El acceso de barbero ve **Dashboard** y **Reportes**, limitados a su propio `barberId`.

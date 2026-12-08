@@ -256,17 +256,38 @@
     return h * 60 + m;
   }
 
+  function businessParts(value) {
+    var date = value instanceof Date ? value : new Date(value || Date.now());
+    if (Number.isNaN(date.getTime())) return { day: 0, minutes: 0, dateKey: '' };
+    var parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/Bogota', weekday: 'short', year: 'numeric', month: '2-digit',
+      day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false
+    }).formatToParts(date);
+    var get = function (type) {
+      var found = parts.filter(function (part) { return part.type === type; })[0];
+      return found ? found.value : '';
+    };
+    var weekdays = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+    var hour = Number(get('hour'));
+    if (hour === 24) hour = 0;
+    return {
+      day: weekdays[get('weekday')],
+      minutes: hour * 60 + Number(get('minute')),
+      dateKey: get('year') + '-' + get('month') + '-' + get('day')
+    };
+  }
+
   function minutesUntilClose() {
-    var entry = scheduleEntry(new Date().getDay());
+    var now = businessParts(new Date());
+    var entry = scheduleEntry(now.day);
     if (!entry) return Infinity;
     if (entry.closed) return 0;
     var open = timeToMinutes(entry.open);
     var close = timeToMinutes(entry.close);
-    var now = new Date().getHours() * 60 + new Date().getMinutes();
     if (open === close) return 0;
-    if (open < close) return now >= open && now < close ? close - now : 0;
-    if (now >= open) return close + 1440 - now;
-    if (now < close) return close - now;
+    if (open < close) return now.minutes >= open && now.minutes < close ? close - now.minutes : 0;
+    if (now.minutes >= open) return close + 1440 - now.minutes;
+    if (now.minutes < close) return close - now.minutes;
     return 0;
   }
 
@@ -304,9 +325,7 @@
   }
 
   function dateKey(value) {
-    var date = value instanceof Date ? value : new Date(value);
-    if (Number.isNaN(date.getTime())) return '';
-    return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
+    return businessParts(value).dateKey;
   }
 
   function specialRule() {

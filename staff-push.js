@@ -165,7 +165,7 @@
   function timeLabel(value) {
     var date = new Date(value || '');
     if (Number.isNaN(date.getTime())) return '';
-    return new Intl.DateTimeFormat('es-CO', { hour: '2-digit', minute: '2-digit' }).format(date);
+    return new Intl.DateTimeFormat('es-CO', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Bogota' }).format(date);
   }
 
   function dayLabel(value) {
@@ -176,7 +176,7 @@
     var yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
     if (date.toDateString() === yesterday.toDateString()) return 'Ayer';
-    return new Intl.DateTimeFormat('es-CO', { day: '2-digit', month: 'short' }).format(date);
+    return new Intl.DateTimeFormat('es-CO', { day: '2-digit', month: 'short', timeZone: 'America/Bogota' }).format(date);
   }
 
   function moneyLabel(value) {

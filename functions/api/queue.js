@@ -8,6 +8,7 @@
 import { verifySession } from '../auth-token.js';
 import { readConfig } from '../config-store.js';
 import { addStaffNotice } from '../staff-notices.js';
+import { businessParts } from '../business-time.js';
 
 const STATE_KEY = 'queue_state_v2';
 const SERVICE_MINUTES = {
@@ -81,23 +82,21 @@ function timeToMinutes(value) {
 
 function minutesUntilClose(config, date) {
   const days = config && config.schedule && Array.isArray(config.schedule.days) ? config.schedule.days : [];
-  const entry = days.find((item) => Number(item.day) === date.getDay());
+  const now = businessParts(date || new Date());
+  const entry = days.find((item) => Number(item.day) === now.day);
   if (!entry) return Infinity;
   if (entry.closed) return 0;
   const open = timeToMinutes(entry.open);
   const close = timeToMinutes(entry.close);
-  const now = date.getHours() * 60 + date.getMinutes();
   if (open === close) return 0;
-  if (open < close) return now >= open && now < close ? close - now : 0;
-  if (now >= open) return close + 1440 - now;
-  if (now < close) return close - now;
+  if (open < close) return now.minutes >= open && now.minutes < close ? close - now.minutes : 0;
+  if (now.minutes >= open) return close + 1440 - now.minutes;
+  if (now.minutes < close) return close - now.minutes;
   return 0;
 }
 
 function dateKey(value) {
-  const date = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
-  return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
+  return businessParts(value || new Date()).dateKey;
 }
 
 function specialPercent(config, date) {

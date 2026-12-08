@@ -101,14 +101,14 @@
   }
 
   function isBusinessOpenNow() {
-    var entry = scheduleDay(new Date().getDay());
+    var now = businessParts(new Date());
+    var entry = scheduleDay(now.day);
     if (!entry) return true;
     if (entry.closed) return false;
     var open = timeToMinutes(entry.open);
     var close = timeToMinutes(entry.close);
     if (open === close) return false;
-    var now = new Date().getHours() * 60 + new Date().getMinutes();
-    return open < close ? (now >= open && now < close) : (now >= open || now < close);
+    return open < close ? (now.minutes >= open && now.minutes < close) : (now.minutes >= open || now.minutes < close);
   }
 
   function setBusy(btn, on) {
@@ -338,18 +338,34 @@
 
   function isSameDay(value, date) {
     var d = new Date(value);
-    return !Number.isNaN(d.getTime()) && d.toDateString() === date.toDateString();
+    return !Number.isNaN(d.getTime()) && dateKey(d) === dateKey(date);
   }
 
   function isSameMonth(value, date) {
     var d = new Date(value);
-    return !Number.isNaN(d.getTime()) && d.getFullYear() === date.getFullYear() && d.getMonth() === date.getMonth();
+    return !Number.isNaN(d.getTime()) && dateKey(d).slice(0, 7) === dateKey(date).slice(0, 7);
+  }
+
+  function businessParts(value) {
+    var date = value instanceof Date ? value : new Date(value || Date.now());
+    if (Number.isNaN(date.getTime())) return { day: 0, minutes: 0, dateKey: '' };
+    var parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/Bogota', weekday: 'short', year: 'numeric', month: '2-digit',
+      day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false
+    }).formatToParts(date);
+    var get = function (type) { var found = parts.filter(function (part) { return part.type === type; })[0]; return found ? found.value : ''; };
+    var weekdays = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+    var hour = Number(get('hour'));
+    if (hour === 24) hour = 0;
+    return {
+      day: weekdays[get('weekday')],
+      minutes: hour * 60 + Number(get('minute')),
+      dateKey: get('year') + '-' + get('month') + '-' + get('day')
+    };
   }
 
   function dateKey(value) {
-    var date = value instanceof Date ? value : new Date(value);
-    if (Number.isNaN(date.getTime())) return '';
-    return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
+    return businessParts(value).dateKey;
   }
 
   function specialDates() {
@@ -477,7 +493,7 @@
       body.innerHTML = '<tr><td colspan="4" class="dash-empty-row">Aún no hay ventas registradas.</td></tr>';
       return;
     }
-    var timeFmt = new Intl.DateTimeFormat('es-CO', { hour: '2-digit', minute: '2-digit' });
+    var timeFmt = new Intl.DateTimeFormat('es-CO', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Bogota' });
     sales.forEach(function (s) {
       var tr = document.createElement('tr');
       var at = new Date(s.at);
@@ -1014,7 +1030,7 @@
   function turnTimeLabel(value) {
     var date = new Date(value || '');
     if (Number.isNaN(date.getTime())) return '—';
-    return new Intl.DateTimeFormat('es-CO', { hour: '2-digit', minute: '2-digit' }).format(date);
+    return new Intl.DateTimeFormat('es-CO', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Bogota' }).format(date);
   }
 
   function turnRows() {
@@ -1219,7 +1235,7 @@
     filtered.forEach(function (s) {
       var tr = document.createElement('tr');
       [
-        s.at ? new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(s.at)) : '—',
+        s.at ? new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Bogota' }).format(new Date(s.at)) : '—',
         (getBarber(s.barberId) || {}).name || s.barberName || 'Barbero',
         s.client || 'Cliente',
         s.service || '—',
@@ -1746,9 +1762,9 @@
   }
 
   function formatSpecialDate(value) {
-    var date = new Date(String(value) + 'T00:00:00');
+    var date = new Date(String(value) + 'T12:00:00Z');
     if (Number.isNaN(date.getTime())) return value || '—';
-    return new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium' }).format(date);
+    return new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeZone: 'America/Bogota' }).format(date);
   }
 
   function renderSpecialDates() {
@@ -2270,7 +2286,7 @@
     applySidebarState(isSidebarCollapsed(), false);
     var dateEl = $('dash-date');
     if (dateEl) {
-      dateEl.textContent = new Intl.DateTimeFormat('es-CO', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }).format(new Date());
+      dateEl.textContent = new Intl.DateTimeFormat('es-CO', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric', timeZone: 'America/Bogota' }).format(new Date());
     }
     var saved = readSession();
     if (!saved) { showLogin(''); return; }
