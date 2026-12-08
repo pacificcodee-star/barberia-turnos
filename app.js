@@ -75,6 +75,10 @@
   var confirmError = document.getElementById('confirm-error');
   var confirmYes = document.getElementById('confirm-yes');
   var confirmNo = document.getElementById('confirm-no');
+  var specialModal = document.getElementById('special-modal');
+  var specialMessage = document.getElementById('special-message');
+  var specialClose = document.getElementById('special-close');
+  var specialShown = false;
 
   var lookupForm = document.getElementById('lookup-form');
   var lookupCodeInput = document.getElementById('lookup-code');
@@ -222,6 +226,7 @@
       applyLogo();
       renderServices();
       renderSchedule();
+      showSpecialNotice();
     } catch (e) {
       renderServices();
       renderSchedule();
@@ -292,11 +297,37 @@
     return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0');
   }
 
-  function specialPercent() {
+  function specialRule() {
     var rules = Array.isArray(CONFIG.specialDates) ? CONFIG.specialDates : [];
     var key = dateKey(new Date());
-    var rule = rules.filter(function (item) { return item && item.date === key; })[0];
+    return rules.filter(function (item) { return item && item.date === key; })[0] || null;
+  }
+
+  function specialPercent() {
+    var rule = specialRule();
     return rule ? Math.min(Number(rule.percent) || 0, 200) : 0;
+  }
+
+  function showSpecialNotice() {
+    if (specialShown || !specialModal) return;
+    var rule = specialRule();
+    var percent = rule ? Math.min(Number(rule.percent) || 0, 200) : 0;
+    if (!rule || !percent) return;
+    specialShown = true;
+    var date = new Date(rule.date + 'T00:00:00');
+    var formatted = Number.isNaN(date.getTime())
+      ? rule.date
+      : new Intl.DateTimeFormat('es-CO', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }).format(date);
+    if (specialMessage) {
+      specialMessage.textContent = 'Hoy es ' + formatted + (rule.label ? ' (' + rule.label + ')' : '') +
+        '. Los precios de los cortes suben un ' + percent + '% por ser fecha especial.';
+    }
+    specialModal.hidden = false;
+    if (specialClose) specialClose.focus();
+  }
+
+  function closeSpecialNotice() {
+    if (specialModal) specialModal.hidden = true;
   }
 
   function effectivePrice(base) {
@@ -314,7 +345,6 @@
   function renderServices() {
     if (!serviceOptionsWrap) return;
     var previous = serviceInput.value;
-    var percent = specialPercent();
     serviceOptionsWrap.innerHTML = '';
     CONFIG.services.forEach(function (item) {
       var finalPrice = effectivePrice(item.price);
@@ -330,7 +360,7 @@
       btn.innerHTML =
         '<span class="service-option-main">' +
           '<span class="service-option-name">' + escapeHtml(item.name) + '</span>' +
-          '<span class="service-option-desc">' + escapeHtml(item.description || '') + (percent ? ' · Precio especial +' + percent + '%' : '') + '</span>' +
+          '<span class="service-option-desc">' + escapeHtml(item.description || '') + '</span>' +
         '</span>' +
         '<span class="service-option-meta">' +
           '<span class="service-option-time">' + (item.duration || 15) + ' min</span>' +
@@ -911,7 +941,10 @@
   if (confirmModal) confirmModal.addEventListener('click', function (e) { if (e.target === confirmModal) closeConfirm(); });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && confirmModal && !confirmModal.hidden) closeConfirm();
+    if (e.key === 'Escape' && specialModal && !specialModal.hidden) closeSpecialNotice();
   });
+  if (specialClose) specialClose.addEventListener('click', closeSpecialNotice);
+  if (specialModal) specialModal.addEventListener('click', function (e) { if (e.target === specialModal) closeSpecialNotice(); });
 
   if (btnCopyCode) {
     btnCopyCode.addEventListener('click', async function () {
