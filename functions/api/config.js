@@ -14,9 +14,24 @@ function json(data, status = 200) {
 }
 
 export async function onRequestGet(context) {
-  const { env } = context;
+  const { request, env } = context;
   if (!env.TURNOS_KV) return json({ error: 'Falta el binding TURNOS_KV.' }, 500);
-  return json(await readConfig(env), 200);
+  const config = await readConfig(env);
+  const header = String(request.headers.get('Authorization') || '');
+  const token = /^Bearer\s+/i.test(header)
+    ? header.replace(/^Bearer\s+/i, '').trim()
+    : new URL(request.url).searchParams.get('token') || '';
+  const session = token ? await verifyToken(token, env) : null;
+  if (session) return json(config, 200);
+  // Público: sin números de WhatsApp ni instancias internas del equipo.
+  return json(Object.assign({}, config, {
+    barbers: (config.barbers || []).map((barber) => {
+      const copy = Object.assign({}, barber);
+      delete copy.whatsapp;
+      delete copy.whatsappInstance;
+      return copy;
+    })
+  }), 200);
 }
 
 export async function onRequestPost(context) {

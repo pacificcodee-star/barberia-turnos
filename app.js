@@ -206,8 +206,9 @@
   }
 
   // --- API ---
-  async function apiGet() {
-    var res = await fetch(API_URL, { method: 'GET', headers: { 'Accept': 'application/json' }, cache: 'no-store' });
+  async function apiGet(code) {
+    var url = API_URL + (code ? '?code=' + encodeURIComponent(code) : '');
+    var res = await fetch(url, { method: 'GET', headers: { 'Accept': 'application/json' }, cache: 'no-store' });
     if (!res.ok) throw new Error('API error');
     return normalizeState(await res.json());
   }
@@ -427,8 +428,10 @@
     setService(previous);
   }
 
-  async function fetchState() {
-    try { state = await apiGet(); return state; } catch (e) { state = loadLocal(); return state; }
+  async function fetchState(code) {
+    var mine = getMyTurn();
+    var own = code || (mine && mine.code) || '';
+    try { state = await apiGet(own); return state; } catch (e) { state = loadLocal(); return state; }
   }
   async function joinQueue(barberId, name, lastName, phone, service, code) {
     try {
@@ -1060,7 +1063,7 @@
       e.preventDefault();
       var code = cleanCode(lookupCodeInput.value);
       if (!code) { lookupCodeInput.focus(); return; }
-      await fetchState();
+      await fetchState(code);
       renderLookupResult(code);
       lookupResult.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });

@@ -1483,7 +1483,6 @@
       renderKpis();
       renderChart();
       if (isBusiness()) { renderQueueStatus(); renderTodayTurns(); }
-      else renderOperations();
       renderLastSales();
       renderTopServices();
     } catch (err) {
@@ -1539,7 +1538,6 @@
       renderKpis();
       renderChart();
       if (isBusiness()) { renderQueueStatus(); renderTodayTurns(); }
-      else renderOperations();
       renderLastSales();
       renderTopServices();
     } else if (currentModule === 'turnos') {
@@ -1691,9 +1689,9 @@
     $('dash-loading').hidden = false;
     showGlobalError('');
     try {
-      config = await request(CONFIG_URL);
+      config = await request(CONFIG_URL, { headers: authHeaders() });
       var fetched = await Promise.all([
-        request(QUEUE_URL),
+        request(QUEUE_URL, { headers: authHeaders() }),
         request(STAFF_NOTIFY_URL, { headers: authHeaders() }).catch(function () { return null; }),
         isBusiness() ? request(USERS_URL, { headers: authHeaders() }).catch(function () { return { users: [] }; }) : Promise.resolve({ users: [] }),
         request('/api/unavailability', { headers: authHeaders() }).catch(function () { return { entries: [] }; })
@@ -1716,7 +1714,7 @@
       if (document.hidden) return;
       try {
         var fetched = await Promise.all([
-          request(QUEUE_URL),
+          request(QUEUE_URL, { headers: authHeaders() }),
           request(STAFF_NOTIFY_URL, { headers: authHeaders() }).catch(function () { return null; })
         ]);
         state = normalizeState(fetched[0]);
@@ -2614,7 +2612,7 @@
       if (!session) return;
       if (document.hidden) stopPolling();
       else {
-        request(QUEUE_URL).then(function (data) {
+        request(QUEUE_URL, { headers: authHeaders() }).then(function (data) {
           state = normalizeState(data);
           renderDynamic();
         }).catch(function () {});

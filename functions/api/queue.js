@@ -10,7 +10,7 @@ import { readConfig } from '../config-store.js';
 import { addStaffNotice } from '../staff-notices.js';
 import { businessParts } from '../business-time.js';
 import { readUnavailability } from '../unavailability-store.js';
-import { notifyWhatsApp, turnJoinedMessage, turnCancelledMessage, turnRenewedMessage, turnThanksMessage } from '../whatsapp.js';
+import { notifyWhatsApp, turnJoinedMessage, turnCancelledMessage, turnRenewedMessage, turnApproachMessage, turnThanksMessage } from '../whatsapp.js';
 import { addStaffEvent, readClientSubs, writeClientSubs } from '../push-store.js';
 
 const STATE_KEY = 'queue_state_v2';
@@ -39,7 +39,8 @@ const DEFAULT_BARBER = () => ({
 const DEFAULT_STATE = {
   lastNumber: 0,
   barbers: {},
-  sales: []
+  sales: [],
+  businessDay: ''
 };
 
 function json(data, status = 200) {
@@ -188,9 +189,10 @@ function normalizeBarber(b) {
 }
 
 function normalizeState(s) {
-  const base = { lastNumber: 0, barbers: {}, sales: [] };
+  const base = { lastNumber: 0, barbers: {}, sales: [], businessDay: '' };
   if (!s || typeof s !== 'object') return base;
   base.lastNumber = toInt(s.lastNumber);
+  base.businessDay = typeof s.businessDay === 'string' ? s.businessDay.slice(0, 10) : '';
   base.sales = Array.isArray(s.sales) ? s.sales.slice(0, 5000).map((item) => ({
     id: typeof (item && item.id) === 'string' ? item.id.slice(0, 40) : '',
     barberId: cleanId(item && item.barberId),
@@ -224,21 +226,47 @@ function normalizeState(s) {
   return base;
 }
 
+function businessDayKey(value) {
+  const now = businessParts(value || new Date());
+  if (now.minutes >= 300) return now.dateKey;
+  const date = new Date(now.dateKey + 'T12:00:00Z');
+  date.setUTCDate(date.getUTCDate() - 1);
+  return date.toISOString().slice(0, 10);
+}
+
+function applyBusinessDay(state) {
+  const key = businessDayKey(new Date());
+  if (!state.businessDay) { state.businessDay = key; return state; }
+  if (state.businessDay === key) return state;
+  state.businessDay = key;
+  state.lastNumber = 0;
+  Object.keys(state.barbers || {}).forEach((id) => {
+    const barber = state.barbers[id];
+    if (!barber) return;
+    barber.servedCount = 0;
+    const numbers = [barber.currentNumber]
+      .concat((barber.waiting || []).map((item) => item.number))
+      .filter((number) => number > 0);
+    barber.lastNumber = numbers.length ? Math.max.apply(null, numbers) : 0;
+  });
+  return state;
+}
+
 async function readState(env) {
   // Leer v2; si no existe, intentar migrar v1
   const raw = await env.TURNOS_KV.get(STATE_KEY);
   if (raw) {
-    try { return normalizeState(JSON.parse(raw)); } catch { return { lastNumber: 0, barbers: {}, sales: [] }; }
+    try { return applyBusinessDay(normalizeState(JSON.parse(raw))); } catch { return applyBusinessDay({ lastNumber: 0, barbers: {}, sales: [], businessDay: '' }); }
   }
   const legacy = await env.TURNOS_KV.get('queue_state');
   if (legacy) {
     try {
       const migrated = normalizeState(JSON.parse(legacy));
       await env.TURNOS_KV.put(STATE_KEY, JSON.stringify(migrated));
-      return migrated;
+      return applyBusinessDay(migrated);
     } catch { /* ignore */ }
   }
-  return { lastNumber: 0, barbers: {}, sales: [] };
+  return applyBusinessDay({ lastNumber: 0, barbers: {}, sales: [], businessDay: '' });
 }
 
 async function writeState(env, state) {
@@ -308,6 +336,17 @@ function wakeNotifier(context, env) {
   if (context && typeof context.waitUntil === 'function') context.waitUntil(task);
 }
 
+function tokenFrom(request) {
+  const header = String(request.headers.get('Authorization') || '');
+  if (/^Bearer\s+/i.test(header)) return header.replace(/^Bearer\s+/i, '').trim();
+  return new URL(request.url).searchParams.get('token') || '';
+}
+
+async function staffSession(token, env) {
+  if (!token) return null;
+  try { return await verifySession(String(token), String(env.AUTH_SECRET || env.ADMIN_PIN || '1234')); } catch { return null; }
+}
+
 async function requireAuth(body, env) {
   const token = String((body && body.token) || '');
   if (!token) return false;
@@ -320,10 +359,50 @@ async function requireAuth(body, env) {
 }
 
 export async function onRequestGet(context) {
-  const { env } = context;
+  const { request, env } = context;
   if (!env.TURNOS_KV) return json({ error: 'Falta el binding TURNOS_KV.' }, 500);
   const state = await readState(env);
-  return json(state, 200);
+  const session = await staffSession(tokenFrom(request), env);
+  if (session) return json(state, 200);
+
+  // Vista pública: sin ventas, teléfonos ni códigos de otros clientes.
+  const code = cleanCode(new URL(request.url).searchParams.get('code'));
+  const publicState = { lastNumber: state.lastNumber, businessDay: state.businessDay, sales: [], barbers: {} };
+  Object.keys(state.barbers || {}).forEach((id) => {
+    const barber = state.barbers[id];
+    const mine = code && cleanCode(barber.currentCode) === code;
+    const clean = {
+      lastNumber: barber.lastNumber,
+      currentNumber: barber.currentNumber,
+      currentStatus: barber.currentStatus,
+      currentService: barber.currentService,
+      currentDuration: barber.currentDuration,
+      currentStartedAt: barber.currentStartedAt,
+      servedCount: barber.servedCount,
+      waiting: (barber.waiting || []).map((item) => {
+        const own = code && cleanCode(item.code) === code;
+        return {
+          number: item.number,
+          name: item.name,
+          lastName: own ? item.lastName : '',
+          phone: own ? item.phone : '',
+          service: item.service,
+          duration: item.duration,
+          code: own ? item.code : '',
+          confirmed: item.confirmed === true,
+          joinedAt: item.joinedAt
+        };
+      })
+    };
+    if (mine) {
+      clean.currentCode = barber.currentCode;
+      clean.currentName = barber.currentName;
+      clean.currentLastName = barber.currentLastName;
+      clean.currentPhone = barber.currentPhone;
+    }
+    publicState.barbers[id] = clean;
+  });
+  return json(publicState, 200);
 }
 
 export async function onRequestPost(context) {
@@ -402,21 +481,38 @@ export async function onRequestPost(context) {
     const code = cleanCode(body.code);
     if (!code) return json({ error: 'Falta el código del turno.' }, 400);
     const barber = ensureBarber(state, barberId);
+    const config = await readConfig(env);
     const waiting = barber.waiting.find((item) => cleanCode(item.code) === code);
     let number = 0;
     let client = '';
     let service = '';
+    let phone = '';
     if (waiting) {
       waiting.confirmed = true;
       waiting.confirmedAt = new Date().toISOString();
       number = waiting.number;
       client = String((waiting.name || '') + ' ' + (waiting.lastName || '')).trim();
       service = waiting.service || '';
+      phone = waiting.phone || '';
+      // Si es el primero de la fila y no hay nadie en la silla, pasa de una vez a atendiendo.
+      if (barber.waiting[0] === waiting && barber.currentNumber === 0) {
+        barber.waiting.shift();
+        barber.currentNumber = waiting.number;
+        barber.currentName = waiting.name || '';
+        barber.currentLastName = waiting.lastName || '';
+        barber.currentPhone = waiting.phone || '';
+        barber.currentService = waiting.service || '';
+        barber.currentDuration = serviceDuration(waiting.service, waiting.duration);
+        barber.currentStartedAt = new Date().toISOString();
+        barber.currentCode = waiting.code || '';
+        barber.currentStatus = 'atendiendo';
+      }
     } else if (cleanCode(barber.currentCode) === code && barber.currentNumber > 0) {
       barber.currentStatus = 'atendiendo';
       number = barber.currentNumber;
       client = String((barber.currentName || '') + ' ' + (barber.currentLastName || '')).trim();
       service = barber.currentService || '';
+      phone = barber.currentPhone || '';
     } else {
       return json({ error: 'No encontramos ese turno.' }, 404);
     }
@@ -424,6 +520,13 @@ export async function onRequestPost(context) {
     await addStaffNotice(env, { type: 'confirm', actor: 'cliente', barberId, number, code, client, service });
     await recordStaffEvent(env, { type: 'confirm', barberId, number, code, name: client, service, notifyStaff: true, notifyClient: false });
     wakeNotifier(context, env);
+    const barberMeta = (config.barbers || []).find((item) => item.id === barberId) || {};
+    await sendWhatsApp(context, env, phone, turnApproachMessage({
+      businessName: config.businessName,
+      address: config.address,
+      barber: barberMeta.name || '',
+      service: service
+    }), { type: 'approach', code, instance: barberMeta.whatsappInstance || '' });
     return json(state, 200);
   }
 

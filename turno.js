@@ -128,7 +128,8 @@
 
   async function fetchState() {
     try {
-      var res = await fetch(API_URL, { method: 'GET', headers: { 'Accept': 'application/json' }, cache: 'no-store' });
+      var url = API_URL + (currentCode ? '?code=' + encodeURIComponent(currentCode) : '');
+      var res = await fetch(url, { method: 'GET', headers: { 'Accept': 'application/json' }, cache: 'no-store' });
       if (!res.ok) throw new Error('API');
       state = normalizeState(await res.json());
     } catch (e) {

@@ -56,37 +56,48 @@ async function notifyWhatsApp(env, to, message, meta) {
 }
 
 function turnJoinedMessage(data) {
-  return 'Hola, ' + (data.name || 'cliente') + '.\n\n' +
-    'Tu turno *#' + data.number + '* en ' + (data.businessName || 'Turniqo') + ' quedó registrado correctamente.\n' +
-    'Tiempo estimado de espera: *~' + data.wait + ' minutos*.\n\n' +
-    'Te enviaremos un aviso 15 minutos antes de tu turno.';
+  return '💈 ¡Hola, ' + (data.name || 'cliente') + '!\n\n' +
+    '✅ Tu turno *#' + data.number + '* en *' + (data.businessName || 'URBAN AFRO STYLES BARBERSHOP') + '* quedó registrado.\n' +
+    '⏱️ Tiempo estimado de espera: *~' + data.wait + ' minutos*.\n\n' +
+    '📲 Te avisaremos 15 minutos antes de tu turno.';
 }
 
 function turnCancelledMessage(data) {
-  return 'Hola, ' + (data.name || 'cliente') + '.\n\n' +
+  return '❌ Hola, ' + (data.name || 'cliente') + '.\n\n' +
     'Tu turno *#' + data.number + '* fue cancelado correctamente.\n' +
     'Si aún necesitas atención, puedes sacar un turno nuevo desde la página de la barbería.';
 }
 
 function turnRenewedMessage(data) {
-  return 'Hola, ' + (data.name || 'cliente') + '.\n\n' +
-    'Tu turno fue renovado correctamente.\n' +
-    'Nuevo número: *#' + data.newNumber + '*\n' +
-    'Tiempo estimado de espera: *~' + data.wait + ' minutos*.\n\n' +
-    'Te avisaremos cuando falten 15 minutos.';
+  return '🔄 Hola, ' + (data.name || 'cliente') + '.\n\n' +
+    '✅ Tu turno fue renovado correctamente.\n' +
+    '🔢 Nuevo número: *#' + data.newNumber + '*\n' +
+    '⏱️ Tiempo estimado de espera: *~' + data.wait + ' minutos*.\n\n' +
+    '📲 Te avisaremos cuando falten 15 minutos.';
 }
 
 function turnReminderMessage(data) {
-  return 'Hola, ' + (data.name || 'cliente') + '.\n\n' +
-    'Faltan *15 minutos* para tu turno *#' + data.number + '*.\n' +
-    'Confirma tu asistencia aquí:\n' + data.url + '\n\n' +
+  return '⏰ Hola, ' + (data.name || 'cliente') + '.\n\n' +
+    'Faltan *15 minutos* para tu turno *#' + data.number + '*.\n\n' +
+    '📍 Acércate a: *' + (data.address || 'la barbería') + '*\n' +
+    (data.barber ? '💈 Te atenderá: *' + data.barber + '*\n' : '') +
+    '\n✅ Confirma tu asistencia aquí:\n' + data.url + '\n\n' +
     'Así el barbero sabrá que estás en camino.';
 }
 
+function turnApproachMessage(data) {
+  return '✅ ¡Asistencia confirmada!\n\n' +
+    '📍 Ya puedes acercarte a *' + (data.businessName || 'URBAN AFRO STYLES BARBERSHOP') + '*:\n' +
+    (data.address || 'la barbería') + '\n\n' +
+    '💈 Te atenderá: *' + (data.barber || 'tu barbero') + '*\n' +
+    '✂️ Servicio: *' + (data.service || 'por definir') + '*\n\n' +
+    '¡Te esperamos! 🙌';
+}
+
 function turnThanksMessage(data) {
-  return 'Hola, ' + (data.name || 'cliente') + '.\n\n' +
-    'Muchas gracias por asistir a ' + (data.businessName || 'Turniqo') + '.\n' +
-    'Esperamos que haya sido una gran experiencia. ¡Te esperamos pronto!';
+  return '¡Muchas gracias por visitarnos! 💈\n\n' +
+    'En *' + String(data.businessName || 'URBAN AFRO STYLES BARBERSHOP').toUpperCase() + '* agradecemos tu confianza y preferencia. Fue un placer atenderte.\n\n' +
+    'Esperamos que hayas disfrutado de tu experiencia. ¡Te esperamos pronto para seguir dándote el mejor estilo! 🔥✂️';
 }
 
 function evolutionConfig(env) {
@@ -177,5 +188,6 @@ export {
   turnCancelledMessage,
   turnRenewedMessage,
   turnReminderMessage,
+  turnApproachMessage,
   turnThanksMessage
 };

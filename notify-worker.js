@@ -3,7 +3,8 @@
  * cuando faltan 15 minutos (o cuando ya llegó el turno).
  */
 import { addStaffNotice } from './functions/staff-notices.js';
-import { notifyWhatsApp, turnReminderMessage } from './functions/whatsapp.js';
+import { notifyWhatsApp, turnReminderMessage, turnThanksMessage } from './functions/whatsapp.js';
+import { businessParts } from './functions/business-time.js';
 import { readClientSubs, writeClientSubs, readStaffSubs, writeStaffSubs, readStaffEvents, writeStaffEvents } from './functions/push-store.js';
 
 const STATE_KEY = 'queue_state_v2';
@@ -24,6 +25,7 @@ export default {
     ctx.waitUntil((async () => {
       try { await runStaffEvents(env); } catch (error) { console.error('Avisos del equipo', error); }
       try { await run(env); } catch (error) { console.error('Avisos de turnos', error); }
+      try { await runAutoDone(env); } catch (error) { console.error('Cierre automático de turnos', error); }
     })());
   },
   async fetch(request, env, ctx) {
@@ -163,7 +165,7 @@ function findTurn(state, code) {
   return null;
 }
 
-export { encryptPayload, vapidToken, findTurn, estimatedMinutesLeft, runStaffEvents, runMilestones };
+export { encryptPayload, vapidToken, findTurn, estimatedMinutesLeft, runStaffEvents, runMilestones, runAutoDone };
 
 async function run(env) {
   if (!env.TURNOS_KV) return;
@@ -225,13 +227,15 @@ async function runMilestones(env, state) {
 
   let barberNames = {};
   let barberInstances = {};
+  let businessAddress = '';
   try {
     const cfg = JSON.parse((await env.TURNOS_KV.get(CONFIG_KEY)) || '{}');
+    businessAddress = cfg.address || '';
     (cfg.barbers || []).forEach((barber) => {
       barberNames[barber.id] = barber.name;
       barberInstances[barber.id] = barber.whatsappInstance || '';
     });
-  } catch { barberNames = {}; barberInstances = {}; }
+  } catch { barberNames = {}; barberInstances = {}; businessAddress = ''; }
 
   let changed = false;
   for (const entry of upcoming) {
@@ -251,9 +255,93 @@ async function runMilestones(env, state) {
       url: '/acceso'
     }, entry.barberId);
     const confirmUrl = String(env.APP_URL || 'https://barberia-turnos.pages.dev').replace(/\/+$/, '') + '/turno?code=' + encodeURIComponent(code);
-    await notifyWhatsApp(env, entry.item.phone, turnReminderMessage({ name: entry.item.name, number: entry.item.number, url: confirmUrl }), { type: 'reminder', code, instance: barberInstances[entry.barberId] || '' });
+    await notifyWhatsApp(env, entry.item.phone, turnReminderMessage({
+      name: entry.item.name,
+      number: entry.item.number,
+      url: confirmUrl,
+      address: businessAddress,
+      barber: barberNames[entry.barberId] || ''
+    }), { type: 'reminder', code, instance: barberInstances[entry.barberId] || '' });
   }
   if (changed) await env.TURNOS_KV.put(MILESTONE_KEY, JSON.stringify(seen));
+}
+
+function specialPercentFor(config, date) {
+  const key = businessParts(date).dateKey;
+  const rule = (config.specialDates || []).find((item) => item && item.date === key);
+  return rule ? Math.min(Number(rule.percent) || 0, 200) : 0;
+}
+
+/** Cierra los turnos cuyo tiempo de servicio ya terminó y envía el agradecimiento. */
+async function runAutoDone(env) {
+  if (!env.TURNOS_KV) return;
+  const raw = await env.TURNOS_KV.get(STATE_KEY);
+  if (!raw) return;
+  let state;
+  try { state = JSON.parse(raw); } catch { return; }
+  const config = JSON.parse((await env.TURNOS_KV.get(CONFIG_KEY)) || '{}');
+  const now = Date.now();
+  let changed = false;
+
+  for (const [barberId, barber] of Object.entries(state.barbers || {})) {
+    if (!barber || barber.currentNumber <= 0 || barber.currentStatus !== 'atendiendo') continue;
+    const started = Date.parse(barber.currentStartedAt || '');
+    const duration = (Number(barber.currentDuration) || 15) * 60000;
+    if (!Number.isFinite(started) || now - started < duration) continue;
+
+    const service = (config.services || []).find((item) => item.name === barber.currentService);
+    const barberMeta = (config.barbers || []).find((item) => item.id === barberId) || {};
+    const percent = specialPercentFor(config, new Date());
+    const price = service ? Math.round((Number(service.price) || 0) * (1 + percent / 100)) : 0;
+    const client = String((barber.currentName || '') + ' ' + (barber.currentLastName || '')).replace(/\s+/g, ' ').trim();
+
+    if (!Array.isArray(state.sales)) state.sales = [];
+    state.sales.unshift({
+      id: 's_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+      barberId,
+      barberName: barberMeta.name || barberId,
+      service: barber.currentService,
+      price,
+      duration: barber.currentDuration || (service ? service.duration : 0),
+      number: barber.currentNumber,
+      code: barber.currentCode,
+      client,
+      at: new Date().toISOString()
+    });
+    state.sales = state.sales.slice(0, 5000);
+
+    if (barber.currentPhone) {
+      await notifyWhatsApp(env, barber.currentPhone, turnThanksMessage({
+        businessName: config.businessName,
+        name: client
+      }), { type: 'thanks', code: barber.currentCode, instance: barberMeta.whatsappInstance || '' });
+    }
+    await addStaffNotice(env, {
+      type: 'done', actor: 'equipo', barberId,
+      number: barber.currentNumber, code: barber.currentCode,
+      client, service: barber.currentService, price
+    });
+    await pushStaff(env, {
+      title: 'Turno atendido',
+      body: '#' + barber.currentNumber + ' ' + (client || 'Cliente') + (price ? ' · $' + price.toLocaleString('es-CO') : ''),
+      tag: 'staff-done-' + (barber.currentCode || Date.now()),
+      url: '/acceso'
+    }, barberId);
+
+    barber.servedCount += 1;
+    barber.currentNumber = 0;
+    barber.currentName = '';
+    barber.currentLastName = '';
+    barber.currentPhone = '';
+    barber.currentService = '';
+    barber.currentDuration = 0;
+    barber.currentStartedAt = '';
+    barber.currentCode = '';
+    barber.currentStatus = '';
+    changed = true;
+  }
+
+  if (changed) await env.TURNOS_KV.put(STATE_KEY, JSON.stringify(state));
 }
 
 async function pushStaff(env, payload, barberId) {
