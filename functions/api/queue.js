@@ -110,18 +110,6 @@ function specialPercent(config, date) {
   return rule ? Math.min(toInt(rule.percent), 200) : 0;
 }
 
-function estimatedWaitMinutes(barber) {
-  let minutes = 0;
-  if (barber.currentNumber > 0) {
-    const duration = toInt(barber.currentDuration) || 15;
-    const started = Date.parse(barber.currentStartedAt || '');
-    const elapsed = Number.isFinite(started) ? Math.max(0, Math.floor((Date.now() - started) / 60000)) : 0;
-    minutes += Math.max(0, duration - elapsed);
-  }
-  (barber.waiting || []).forEach((item) => { minutes += toInt(item.duration) || 15; });
-  return minutes;
-}
-
 async function sendWhatsApp(context, env, to, message, meta) {
   if (!to || !message) return;
   const task = notifyWhatsApp(env, to, message, meta);
@@ -452,7 +440,6 @@ export async function onRequestPost(context) {
     }
 
     const barber = ensureBarber(state, barberId);
-    const wait = estimatedWaitMinutes(barber);
     const nextNumber = nextBarberNumber(state, barber);
     const code = cleanCode(body.code) || makeCode(barberId, nextNumber);
     barber.waiting.push({
@@ -471,7 +458,7 @@ export async function onRequestPost(context) {
     await recordStaffEvent(env, { type: 'join', barberId, number: nextNumber, code, name: String(name + ' ' + lastName).trim(), service, notifyStaff: !staff, notifyClient: false });
     wakeNotifier(context, env);
     const joinInstance = ((config.barbers || []).find((item) => item.id === barberId) || {}).whatsappInstance || '';
-    await sendWhatsApp(context, env, phone, turnJoinedMessage({ name, number: nextNumber, businessName: config.businessName, wait }), { type: 'join', code, instance: joinInstance });
+    await sendWhatsApp(context, env, phone, turnJoinedMessage({ name, number: nextNumber, businessName: config.businessName, service, code }), { type: 'join', code, instance: joinInstance });
     return json(state, 200);
   }
 
@@ -553,7 +540,6 @@ export async function onRequestPost(context) {
     }
 
     const barber = ensureBarber(state, barberId);
-    const wait = estimatedWaitMinutes(barber);
     const nextNumber = nextBarberNumber(state, barber);
     const newCode = cleanCode(body.newCode) || makeCode(barberId, nextNumber);
     const item = found.item;
@@ -585,7 +571,7 @@ export async function onRequestPost(context) {
     wakeNotifier(context, env);
     const renewConfig = await readConfig(env);
     const renewInstance = ((renewConfig.barbers || []).find((entry) => entry.id === barberId) || {}).whatsappInstance || '';
-    await sendWhatsApp(context, env, item.phone, turnRenewedMessage({ name: item.name || 'Cliente', newNumber: nextNumber, wait: wait }), { type: 'renew', code: newCode, instance: renewInstance });
+    await sendWhatsApp(context, env, item.phone, turnRenewedMessage({ name: item.name || 'Cliente', newNumber: nextNumber, code: newCode }), { type: 'renew', code: newCode, instance: renewInstance });
     return json({ state: state, number: nextNumber, code: newCode }, 200);
   }
 

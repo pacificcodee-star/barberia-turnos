@@ -58,7 +58,8 @@ async function notifyWhatsApp(env, to, message, meta) {
 function turnJoinedMessage(data) {
   return '💈 ¡Hola, ' + (data.name || 'cliente') + '!\n\n' +
     '✅ Tu turno *#' + data.number + '* en *' + (data.businessName || 'URBAN AFRO STYLES BARBERSHOP') + '* quedó registrado.\n' +
-    '⏱️ Tiempo estimado de espera: *~' + data.wait + ' minutos*.\n\n' +
+    '✂️ Servicio: *' + (data.service || 'Por definir') + '*\n' +
+    '🔑 Código del turno: *' + (data.code || '') + '*\n\n' +
     '📲 Te avisaremos 15 minutos antes de tu turno.';
 }
 
@@ -72,7 +73,7 @@ function turnRenewedMessage(data) {
   return '🔄 Hola, ' + (data.name || 'cliente') + '.\n\n' +
     '✅ Tu turno fue renovado correctamente.\n' +
     '🔢 Nuevo número: *#' + data.newNumber + '*\n' +
-    '⏱️ Tiempo estimado de espera: *~' + data.wait + ' minutos*.\n\n' +
+    '🔑 Código del turno: *' + (data.code || '') + '*\n\n' +
     '📲 Te avisaremos cuando falten 15 minutos.';
 }
 

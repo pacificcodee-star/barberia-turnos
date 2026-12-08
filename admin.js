@@ -27,6 +27,7 @@
   var turnsStatus = 'all';
   var turnsSearch = '';
   var lastStaffNotices = [];
+  var lastTurnFocus = '';
   var unavailabilityEntries = [];
   var editingUnavailabilityId = '';
   var waBarberId = '';
@@ -1122,11 +1123,9 @@
         service: notice.service || 'Servicio por definir', code: notice.code || '', at: notice.at || ''
       });
     });
-    var weight = { current: 0, waiting: 1, cancelled: 2, sale: 3 };
     rows.sort(function (a, b) {
-      if (weight[a.kind] !== weight[b.kind]) return weight[a.kind] - weight[b.kind];
-      if (a.kind === 'waiting') return a.number - b.number;
-      return String(b.at).localeCompare(String(a.at));
+      if (toInt(a.number) !== toInt(b.number)) return toInt(a.number) - toInt(b.number);
+      return String(a.at).localeCompare(String(b.at));
     });
     return rows;
   }
@@ -1169,6 +1168,7 @@
     }
     list.forEach(function (row) {
       var tr = document.createElement('tr');
+      tr.dataset.turnKey = row.kind + '-' + row.number + '-' + (row.code || '');
       var turn = document.createElement('td');
       turn.innerHTML = '<span class="agenda-time">#' + toInt(row.number) + '</span>';
       tr.appendChild(turn);
@@ -1229,6 +1229,17 @@
       tr.appendChild(actions);
       body.appendChild(tr);
     });
+
+    var active = list.filter(function (row) { return row.kind === 'waiting' || row.kind === 'current'; });
+    var newest = (active.length ? active : list).slice().sort(function (a, b) { return toInt(b.number) - toInt(a.number); })[0];
+    if (newest) {
+      var focusKey = newest.kind + '-' + newest.number + '-' + (newest.code || '');
+      if (focusKey !== lastTurnFocus) {
+        lastTurnFocus = focusKey;
+        var focusRow = body.querySelector('tr[data-turn-key="' + focusKey + '"]');
+        if (focusRow) focusRow.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+    }
   }
 
   function turnActionButton(action, row, label, variant) {
@@ -1629,6 +1640,7 @@
     };
     var info = titles[name] || titles.inicio;
     currentModule = name;
+    if (name === 'turnos') lastTurnFocus = '';
     if (name !== 'barberos') closeBarberForm();
     ['barber-error', 'service-error', 'config-error'].forEach(function (id) {
       var el = $(id);
