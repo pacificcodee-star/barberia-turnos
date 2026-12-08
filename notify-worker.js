@@ -224,10 +224,14 @@ async function runMilestones(env, state) {
   Object.keys(seen).forEach((key) => { if (Number(seen[key]) < cutoff) delete seen[key]; });
 
   let barberNames = {};
+  let barberInstances = {};
   try {
     const cfg = JSON.parse((await env.TURNOS_KV.get(CONFIG_KEY)) || '{}');
-    (cfg.barbers || []).forEach((barber) => { barberNames[barber.id] = barber.name; });
-  } catch { barberNames = {}; }
+    (cfg.barbers || []).forEach((barber) => {
+      barberNames[barber.id] = barber.name;
+      barberInstances[barber.id] = barber.whatsappInstance || '';
+    });
+  } catch { barberNames = {}; barberInstances = {}; }
 
   let changed = false;
   for (const entry of upcoming) {
@@ -247,7 +251,7 @@ async function runMilestones(env, state) {
       url: '/acceso'
     }, entry.barberId);
     const confirmUrl = String(env.APP_URL || 'https://barberia-turnos.pages.dev').replace(/\/+$/, '') + '/turno?code=' + encodeURIComponent(code);
-    await notifyWhatsApp(env, entry.item.phone, turnReminderMessage({ number: entry.item.number, url: confirmUrl }), { type: 'reminder', code });
+    await notifyWhatsApp(env, entry.item.phone, turnReminderMessage({ number: entry.item.number, url: confirmUrl }), { type: 'reminder', code, instance: barberInstances[entry.barberId] || '' });
   }
   if (changed) await env.TURNOS_KV.put(MILESTONE_KEY, JSON.stringify(seen));
 }

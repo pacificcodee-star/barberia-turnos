@@ -1160,6 +1160,11 @@ body.modal-open { overflow: hidden; }
 .team-access { max-inline-size: 100%; margin-top: 2px; font-size: var(--text-xs); font-weight: 600; color: var(--color-accent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wa-link { display: inline-flex; align-items: center; gap: 3px; color: var(--color-success); font-size: var(--text-xs); font-weight: 700; text-decoration: none; }
 .wa-link:hover { text-decoration: underline; }
+.wa-qr-box { display: grid; justify-items: center; gap: 8px; margin-top: 12px; padding: 16px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface-2); }
+.wa-qr-box[hidden] { display: none; }
+.wa-qr-box img { width: min(240px, 100%); height: auto; border-radius: 10px; background: #fff; }
+.dash-body textarea.input { min-height: 110px; padding: 10px 12px; resize: vertical; }
+.wa-log-message { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .team-actions { display: flex; gap: 6px; flex: 0 0 auto; }
 .dash-icon-btn { display: inline-grid; place-items: center; inline-size: 36px; block-size: 36px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-fg-muted); cursor: pointer; transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out); }
 @media (hover: hover) {

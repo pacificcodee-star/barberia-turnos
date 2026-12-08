@@ -391,7 +391,8 @@ export async function onRequestPost(context) {
     await addStaffNotice(env, { type: 'join', actor: staff ? 'equipo' : 'cliente', barberId, number: nextNumber, code, client: String(name + ' ' + lastName).trim(), service });
     await recordStaffEvent(env, { type: 'join', barberId, number: nextNumber, code, name: String(name + ' ' + lastName).trim(), service, notifyStaff: !staff, notifyClient: false });
     wakeNotifier(context, env);
-    await sendWhatsApp(context, env, phone, turnJoinedMessage({ name, number: nextNumber, businessName: config.businessName, wait }), { type: 'join', code });
+    const joinInstance = ((config.barbers || []).find((item) => item.id === barberId) || {}).whatsappInstance || '';
+    await sendWhatsApp(context, env, phone, turnJoinedMessage({ name, number: nextNumber, businessName: config.businessName, wait }), { type: 'join', code, instance: joinInstance });
     return json(state, 200);
   }
 
@@ -442,7 +443,9 @@ export async function onRequestPost(context) {
       await addStaffNotice(env, { type: 'cancel', actor: staff ? 'equipo' : 'cliente', barberId, number: found.item.number, code: oldCode, client, service: found.item.service || '' });
       await recordStaffEvent(env, { type: 'cancel', barberId, number: found.item.number, code: oldCode, name: client, service: found.item.service || '', notifyStaff: true, notifyClient: !!staff });
       wakeNotifier(context, env);
-      await sendWhatsApp(context, env, found.item.phone, turnCancelledMessage({ name: found.item.name || 'Cliente', number: found.item.number }), { type: 'cancel', code: oldCode });
+      const cancelConfig = await readConfig(env);
+      const cancelInstance = ((cancelConfig.barbers || []).find((item) => item.id === barberId) || {}).whatsappInstance || '';
+      await sendWhatsApp(context, env, found.item.phone, turnCancelledMessage({ name: found.item.name || 'Cliente', number: found.item.number }), { type: 'cancel', code: oldCode, instance: cancelInstance });
       return json(state, 200);
     }
 
@@ -477,7 +480,9 @@ export async function onRequestPost(context) {
     await addStaffNotice(env, { type: 'renew', actor: staff ? 'equipo' : 'cliente', barberId, number: found.item.number, newNumber: nextNumber, code: newCode, client: renewClient, service: found.item.service || '' });
     await recordStaffEvent(env, { type: 'renew', barberId, number: found.item.number, newNumber: nextNumber, code: newCode, name: renewClient, service: found.item.service || '', notifyStaff: !staff, notifyClient: false });
     wakeNotifier(context, env);
-    await sendWhatsApp(context, env, item.phone, turnRenewedMessage({ name: item.name || 'Cliente', newNumber: nextNumber, wait: wait }), { type: 'renew', code: newCode });
+    const renewConfig = await readConfig(env);
+    const renewInstance = ((renewConfig.barbers || []).find((entry) => entry.id === barberId) || {}).whatsappInstance || '';
+    await sendWhatsApp(context, env, item.phone, turnRenewedMessage({ name: item.name || 'Cliente', newNumber: nextNumber, wait: wait }), { type: 'renew', code: newCode, instance: renewInstance });
     return json({ state: state, number: nextNumber, code: newCode }, 200);
   }
 
@@ -603,7 +608,7 @@ export async function onRequestPost(context) {
         service: barber.currentService,
         price: finalPrice
       };
-      thanks = { phone: barber.currentPhone, name: doneNotice.client, code: doneNotice.code, businessName: config.businessName };
+      thanks = { phone: barber.currentPhone, name: doneNotice.client, code: doneNotice.code, businessName: config.businessName, instance: (barberMeta && barberMeta.whatsappInstance) || '' };
       barber.servedCount += 1;
       barber.currentNumber = 0;
       barber.currentName = '';
@@ -621,7 +626,7 @@ export async function onRequestPost(context) {
       await recordStaffEvent(env, Object.assign({ type: 'done', barberId, name: doneNotice.client, notifyStaff: true, notifyClient: false }, doneNotice));
       wakeNotifier(context, env);
     }
-    if (thanks) await sendWhatsApp(context, env, thanks.phone, turnThanksMessage({ businessName: thanks.businessName, name: thanks.name }), { type: 'thanks', code: thanks.code });
+    if (thanks) await sendWhatsApp(context, env, thanks.phone, turnThanksMessage({ businessName: thanks.businessName, name: thanks.name }), { type: 'thanks', code: thanks.code, instance: thanks.instance });
     return json(state, 200);
   }
 

@@ -29,6 +29,7 @@
   var lastStaffNotices = [];
   var unavailabilityEntries = [];
   var editingUnavailabilityId = '';
+  var waBarberId = '';
   var pollTimer = null;
   var busy = false;
   var knownWaiting = null;
@@ -282,6 +283,18 @@
 
   function configBarbers() {
     return Array.isArray(config.barbers) ? config.barbers : [];
+  }
+
+  function nextWhatsAppInstance(currentId) {
+    var used = configBarbers()
+      .filter(function (b) { return b.id !== currentId; })
+      .map(function (b) { return b.whatsappInstance; })
+      .filter(Boolean);
+    for (var i = 2; i < 50; i++) {
+      var name = 'barberia_' + i;
+      if (used.indexOf(name) < 0) return name;
+    }
+    return '';
   }
 
   function visibleBarbers() {
@@ -864,6 +877,12 @@
         wa.textContent = 'WhatsApp +' + b.whatsapp;
         info.appendChild(wa);
       }
+      if (b.whatsappInstance) {
+        var instanceLine = document.createElement('span');
+        instanceLine.className = 'team-role';
+        instanceLine.textContent = 'Instancia: ' + b.whatsappInstance;
+        info.appendChild(instanceLine);
+      }
       cell.appendChild(avatar);
       cell.appendChild(info);
       person.appendChild(cell);
@@ -1332,6 +1351,83 @@
     $('unavailability-error').textContent = '';
   }
 
+  function whatsappStateLabel(state) {
+    if (state === 'open') return 'Conectado';
+    if (state === 'connecting') return 'Conectando';
+    if (state === 'close') return 'Desconectado';
+    return 'Sin conexión';
+  }
+
+  async function loadWhatsAppStatus() {
+    var select = $('wa-barber');
+    if (!select) return;
+    waBarberId = isBusiness() ? (select.value || '') : (currentUser().barberId || '');
+    if (!waBarberId && isBusiness()) {
+      select.value = waBarberId = (turnBarbers()[0] || {}).id || '';
+    }
+    $('wa-barber-field').hidden = !isBusiness();
+    try {
+      var data = await request('/api/whatsapp-instance?barberId=' + encodeURIComponent(waBarberId), { headers: authHeaders() });
+      setText('wa-instance', data.instance || 'Sin instancia');
+      var label = whatsappStateLabel(data.state);
+      setText('wa-state-badge', label);
+      var badge = $('wa-state-badge');
+      if (badge) badge.className = 'badge-soft ' + (data.state === 'open' ? 'green' : (data.state === 'connecting' ? 'amber' : ''));
+      $('wa-connect').disabled = !data.configured || !data.instance;
+      $('wa-webhook').disabled = !data.configured || !data.instance;
+      $('wa-send').disabled = !data.configured || !data.instance;
+      setText('wa-status', !data.configured
+        ? 'Falta configurar Evolution API en Cloudflare.'
+        : (!data.instance
+          ? 'Asigna una instancia de WhatsApp a este barbero en el módulo Barberos.'
+          : (data.state === 'open' ? 'WhatsApp conectado para este barbero.' : 'Listo para vincular el WhatsApp del barbero.')));
+    } catch (err) {
+      setText('wa-status', err.message || 'No se pudo consultar WhatsApp.');
+    }
+  }
+
+  async function loadWhatsAppLog() {
+    var body = $('wa-log-rows');
+    if (!body) return;
+    try {
+      var data = await request('/api/whatsapp-send', { headers: authHeaders() });
+      var list = Array.isArray(data.messages) ? data.messages : [];
+      body.innerHTML = '';
+      if (!list.length) {
+        body.innerHTML = '<tr><td colspan="5" class="dash-empty-row">Todavía no hay mensajes enviados.</td></tr>';
+        return;
+      }
+      var formatter = new Intl.DateTimeFormat('es-CO', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Bogota' });
+      list.forEach(function (item) {
+        var tr = document.createElement('tr');
+        tr.appendChild(textCell(item.at ? formatter.format(new Date(item.at)) : '—'));
+        var owner = getBarber(item.barberId);
+        tr.appendChild(textCell(owner ? owner.name : item.barberId || '—'));
+        tr.appendChild(textCell('+' + item.to));
+        var message = textCell(item.message);
+        message.className = 'wa-log-message';
+        tr.appendChild(message);
+        var status = document.createElement('td');
+        var badge = document.createElement('span');
+        badge.className = 'badge-soft ' + (item.ok ? 'green' : 'red');
+        badge.textContent = item.ok ? 'Enviado' : 'No enviado';
+        status.appendChild(badge);
+        tr.appendChild(status);
+        body.appendChild(tr);
+      });
+    } catch (err) {
+      body.innerHTML = '<tr><td colspan="5" class="dash-empty-row">No se pudieron cargar los mensajes.</td></tr>';
+    }
+  }
+
+  function renderWhatsApp() {
+    var select = $('wa-barber');
+    if (!select) return;
+    fillSelect(select, turnBarbers().map(function (b) { return { value: b.id, label: b.name }; }), select.value || waBarberId);
+    loadWhatsAppStatus();
+    loadWhatsAppLog();
+  }
+
   function renderReports() {
     var sales = scopedSales();
     var range = $('report-range') ? $('report-range').value : '7';
@@ -1379,6 +1475,7 @@
     try {
       if (name === 'turnos') { renderTurnos(); return; }
       if (name === 'indisponibilidad') { renderUnavailability(); return; }
+      if (name === 'whatsapp') { renderWhatsApp(); return; }
       if (name === 'barberos') { renderBarberTable(); return; }
       if (name === 'servicios') { renderServiceTable(); renderSpecialDates(); return; }
       if (name === 'configuracion') { renderConfigForm(); return; }
@@ -1511,6 +1608,7 @@
       inicio: ['Panel', 'Resumen', isBusiness() ? 'Ganancias y desempeño del negocio.' : 'Tus ganancias, tu fila y tus reportes.'],
       turnos: ['Turnos', 'Fila', 'Gestiona los turnos del día.'],
       indisponibilidad: ['Indisponibilidad', 'Disponibilidad', 'Bloquea días u horas en que un barbero no atiende.'],
+      whatsapp: ['WhatsApp', 'Conexión', 'Vincula el WhatsApp de cada barbero y envía mensajes a los clientes.'],
       barberos: ['Barberos', 'Equipo', 'Registra barberos, fotos y accesos al panel.'],
       servicios: ['Servicios', 'Catálogo', 'Precios y duraciones usados al sacar un turno.'],
       configuracion: ['Configuración', 'Negocio', 'Datos públicos y preferencias de Turniqo.'],
@@ -1832,6 +1930,7 @@
     $('barber-name').value = b.name || '';
     $('barber-role').value = b.role || '';
     $('barber-whatsapp').value = b.whatsapp || '';
+    $('barber-whatsapp-instance').value = b.whatsappInstance || '';
     setBarberPhoto(b.photo || '');
     $('barber-active').checked = b.active !== false;
     var access = userForBarber(id);
@@ -1856,6 +1955,7 @@
     setBarberPhoto('');
     $('barber-active').checked = true;
     $('barber-whatsapp').value = '';
+    $('barber-whatsapp-instance').value = '';
     $('barber-username').value = '';
     $('barber-password').value = '';
     $('barber-password').placeholder = 'Mínimo 6 caracteres';
@@ -2114,6 +2214,7 @@
       if (!name) { $('barber-error').textContent = 'Escribe el nombre del barbero.'; $('barber-name').focus(); return; }
       var id = editingBarberId || slug(name) || ('b_' + Date.now().toString(36));
       var whatsapp = $('barber-whatsapp').value.replace(/\D/g, '');
+      var whatsappInstance = $('barber-whatsapp-instance').value.trim().toLowerCase() || nextWhatsAppInstance(id);
       var accessUser = $('barber-username').value.trim().toLowerCase() || whatsapp;
       var accessPass = $('barber-password').value;
       var existingAccess = userForBarber(id);
@@ -2133,6 +2234,7 @@
         role: $('barber-role').value.trim(),
         photo: $('barber-photo').value.trim(),
         whatsapp: whatsapp,
+        whatsappInstance: whatsappInstance,
         active: $('barber-active').checked
       };
       if (existing) next[next.indexOf(existing)] = barber;
@@ -2360,6 +2462,60 @@
           toast('Bloqueo eliminado.');
         } catch (err) { handleError(err, 'No se pudo eliminar el bloqueo.'); }
       }
+    });
+
+    $('wa-barber').addEventListener('change', function () {
+      waBarberId = this.value;
+      loadWhatsAppStatus();
+      loadWhatsAppLog();
+    });
+    $('wa-refresh').addEventListener('click', function () { loadWhatsAppStatus(); });
+    $('wa-connect').addEventListener('click', async function () {
+      var btn = this;
+      $('wa-connect-error').textContent = '';
+      setBusy(btn, true);
+      try {
+        var data = await request('/api/whatsapp-instance', { method: 'POST', body: { token: session.token, barberId: waBarberId, action: 'connect' } });
+        if (data.qr) {
+          $('wa-qr').src = String(data.qr).indexOf('data:') === 0 ? data.qr : 'data:image/png;base64,' + data.qr;
+          $('wa-qr-box').hidden = false;
+        }
+        $('wa-pairing').textContent = data.pairingCode ? 'Código de vinculación: ' + data.pairingCode : '';
+        setText('wa-status', 'Escanea el QR desde el WhatsApp del barbero.');
+        loadWhatsAppStatus();
+      } catch (err) {
+        $('wa-connect-error').textContent = err.message || 'No se pudo conectar WhatsApp.';
+      } finally { setBusy(btn, false); }
+    });
+    $('wa-webhook').addEventListener('click', async function () {
+      var btn = this;
+      setBusy(btn, true);
+      try {
+        var data = await request('/api/whatsapp-instance', { method: 'POST', body: { token: session.token, barberId: waBarberId, action: 'webhook' } });
+        toast('Webhook configurado en ' + (data.webhookUrl || 'la instancia.'));
+      } catch (err) {
+        $('wa-connect-error').textContent = err.message || 'No se pudo configurar el webhook.';
+      } finally { setBusy(btn, false); }
+    });
+    $('wa-send-form').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      $('wa-error').textContent = '';
+      var to = $('wa-to').value.trim();
+      var message = $('wa-message').value.trim();
+      if (!to || !message) { $('wa-error').textContent = 'Completa el número y el mensaje.'; return; }
+      setBusy($('wa-send'), true);
+      try {
+        await request('/api/whatsapp-send', { method: 'POST', body: { token: session.token, barberId: waBarberId, to: to, message: message } });
+        $('wa-message').value = '';
+        toast('WhatsApp enviado.');
+        loadWhatsAppLog();
+      } catch (err) {
+        $('wa-error').textContent = err.message || 'No se pudo enviar el WhatsApp.';
+        loadWhatsAppLog();
+      } finally { setBusy($('wa-send'), false); }
+    });
+    $('wa-to').addEventListener('input', function () {
+      this.value = this.value.replace(/[^\d+\s-]/g, '');
     });
 
     $('config-logo-file').addEventListener('change', async function () {

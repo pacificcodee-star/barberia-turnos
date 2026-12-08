@@ -8,20 +8,20 @@ function normalizePhone(value, country) {
   return digits;
 }
 
-async function sendWhatsApp(env, phone, message) {
+async function sendWhatsApp(env, phone, message, options) {
   const driver = String(env.WHATSAPP_DRIVER || (env.WHATSAPP_API_URL ? 'evolution' : (env.WHATSAPP_CLOUD_TOKEN ? 'cloud' : 'outbox')));
 
   if (driver === 'evolution') {
     const url = String(env.WHATSAPP_API_URL || '').replace(/\/+$/, '');
     const key = String(env.WHATSAPP_API_KEY || '');
-    const instance = String(env.WHATSAPP_INSTANCE || 'barberia');
+    const instance = String((options && options.instance) || env.WHATSAPP_INSTANCE || 'barberia');
     if (!url || !key) return { ok: false, reason: 'not-configured' };
     const res = await fetch(url + '/message/sendText/' + encodeURIComponent(instance), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'apikey': key },
       body: JSON.stringify({ number: phone, text: message })
     });
-    return { ok: res.ok, status: res.status };
+    return { ok: res.ok, status: res.status, instance };
   }
 
   if (driver === 'cloud') {
@@ -44,7 +44,7 @@ async function notifyWhatsApp(env, to, message, meta) {
   const phone = normalizePhone(to, env.WHATSAPP_DEFAULT_COUNTRY);
   if (!phone || !message) return { ok: false, reason: 'empty' };
   let result;
-  try { result = await sendWhatsApp(env, phone, message); } catch (error) { result = { ok: false, error: error.message }; }
+  try { result = await sendWhatsApp(env, phone, message, { instance: meta && meta.instance }); } catch (error) { result = { ok: false, error: error.message }; }
   if (!result.ok && env.TURNOS_KV) {
     const key = 'whatsapp_pending_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
     await env.TURNOS_KV.put(key, JSON.stringify({
@@ -77,9 +77,89 @@ function turnThanksMessage(data) {
   return 'Muchas gracias por asistir a ' + (data.businessName || 'Turniqo') + (data.name ? ', ' + data.name : '') + '. ¡Te esperamos pronto!';
 }
 
+function evolutionConfig(env) {
+  return {
+    url: String(env.WHATSAPP_API_URL || '').replace(/\/+$/, ''),
+    key: String(env.WHATSAPP_API_KEY || '')
+  };
+}
+
+function isEvolutionConfigured(env) {
+  const cfg = evolutionConfig(env);
+  return !!(cfg.url && cfg.key);
+}
+
+async function evolutionRequest(env, method, path, body) {
+  const cfg = evolutionConfig(env);
+  if (!cfg.url || !cfg.key) return { ok: false, reason: 'not-configured' };
+  const res = await fetch(cfg.url + path, {
+    method: method,
+    headers: { 'Content-Type': 'application/json', 'apikey': cfg.key },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const data = await res.json().catch(() => null);
+  return { ok: res.ok, status: res.status, data: data };
+}
+
+async function ensureInstance(env, instance) {
+  const list = await evolutionRequest(env, 'GET', '/instance/fetchInstances');
+  if (list.ok && Array.isArray(list.data) && list.data.some((item) => (item.name || item.instanceName) === instance)) {
+    return { ok: true, created: false };
+  }
+  const created = await evolutionRequest(env, 'POST', '/instance/create', {
+    instanceName: instance,
+    integration: 'WHATSAPP-BAILEYS',
+    qrcode: true
+  });
+  return { ok: created.ok || created.status === 409, created: true, data: created.data };
+}
+
+async function instanceState(env, instance) {
+  const response = await evolutionRequest(env, 'GET', '/instance/connectionState/' + encodeURIComponent(instance));
+  if (!response.ok) return null;
+  return (response.data && response.data.instance && response.data.instance.state) || 'unknown';
+}
+
+async function connectInstance(env, instance) {
+  const ensured = await ensureInstance(env, instance);
+  if (!ensured.ok) return { ok: false, reason: 'instance', state: null, qr: null };
+  const response = await evolutionRequest(env, 'GET', '/instance/connect/' + encodeURIComponent(instance));
+  if (!response.ok) return { ok: false, reason: 'connect', state: null, qr: null };
+  const data = response.data || {};
+  return {
+    ok: true,
+    state: (data.instance && data.instance.state) || 'connecting',
+    qr: data.base64 || null,
+    pairingCode: data.pairingCode || null
+  };
+}
+
+async function setInstanceWebhook(env, instance, url) {
+  const cfg = evolutionConfig(env);
+  const headers = { apikey: cfg.key };
+  if (env.WHATSAPP_WEBHOOK_SECRET) headers['x-webhook-secret'] = String(env.WHATSAPP_WEBHOOK_SECRET);
+  return evolutionRequest(env, 'POST', '/webhook/set/' + encodeURIComponent(instance), {
+    webhook: {
+      enabled: true,
+      url: url,
+      events: ['MESSAGES_UPSERT', 'CONNECTION_UPDATE', 'QRCODE_UPDATED', 'SEND_MESSAGE'],
+      byEvents: false,
+      base64: false,
+      headers: headers
+    }
+  });
+}
+
 export {
   normalizePhone,
   sendWhatsApp,
+  evolutionConfig,
+  isEvolutionConfigured,
+  evolutionRequest,
+  ensureInstance,
+  instanceState,
+  connectInstance,
+  setInstanceWebhook,
   notifyWhatsApp,
   turnJoinedMessage,
   turnCancelledMessage,

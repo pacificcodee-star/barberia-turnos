@@ -94,6 +94,9 @@ Binding: `TURNOS_KV` (namespace `barberia-turnos-kv`).
 | `staff_read_state_v1` | Última lectura de avisos por negocio o barbero. |
 | `barber_unavailability_v1` | Bloqueos de día y horas por barbero. |
 | `whatsapp_pending_<id>` | Mensajes de WhatsApp que no se pudieron enviar (7 días). |
+| `whatsapp_log_v1` | Últimos mensajes manuales enviados por barbero. |
+| `whatsapp_webhook_v1` | Últimos eventos recibidos del webhook de Evolution. |
+| `whatsapp_connection_v1` | Estado de conexión por instancia de WhatsApp. |
 
 ## APIs
 
@@ -115,6 +118,10 @@ Binding: `TURNOS_KV` (namespace `barberia-turnos-kv`).
 | `POST /api/staff-notifications` | Marca los avisos como leídos o los limpia. |
 | `GET /api/unavailability` | Bloqueos de disponibilidad por barbero. |
 | `POST /api/unavailability` | Guarda o elimina un bloqueo (requiere sesión). |
+| `GET /api/whatsapp-instance` | Estado de la instancia de WhatsApp de un barbero. |
+| `POST /api/whatsapp-instance` | Conecta el QR o configura el webhook de la instancia. |
+| `GET/POST /api/whatsapp-send` | Historial y envío de mensajes manuales de WhatsApp. |
+| `POST /api/whatsapp-webhook` | Eventos de Evolution API por instancia. |
 
 El token se envía como `Authorization: Bearer <token>` (o en `token` para las rutas que lo aceptan). Las acciones `next`, `done` y `reset` validan sesión; un barbero solo puede actuar sobre su `barberId`.
 
@@ -143,9 +150,11 @@ Configura `AUTH_SECRET` (recomendado) o `ADMIN_PIN` como variable/secreto del pr
 
 Los mensajes (turno nuevo, cancelado, renovado, espera estimada, aviso de 15 minutos y agradecimiento) se envían con **Evolution API** o **Meta Cloud API** si están configuradas en Cloudflare:
 
-- Evolution: `WHATSAPP_API_URL`, `WHATSAPP_API_KEY`, `WHATSAPP_INSTANCE`.
+- Evolution: `WHATSAPP_API_URL`, `WHATSAPP_API_KEY`.
 - Meta Cloud: `WHATSAPP_CLOUD_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`.
-- Opcional: `WHATSAPP_DEFAULT_COUNTRY=57`.
+- Opcional: `WHATSAPP_DEFAULT_COUNTRY=57`, `WHATSAPP_WEBHOOK_SECRET`.
+
+Cada barbero usa su propia instancia (`barberia_2`, `barberia_3`, etc.) y su webhook `/api/whatsapp-webhook?instance=<instancia>`, así no choca con otras instancias del mismo Evolution API. El módulo **WhatsApp** del panel permite vincular el número por QR, configurar el webhook y enviar mensajes manuales.
 
 Sin canal configurado, el mensaje no se envía y queda guardado en KV como pendiente. El barbero también puede iniciar sesión con el número de WhatsApp de su ficha.
 
