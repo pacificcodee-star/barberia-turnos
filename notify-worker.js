@@ -3,7 +3,7 @@
  * cuando faltan 15 minutos (o cuando ya llegó el turno).
  */
 import { addStaffNotice } from './functions/staff-notices.js';
-import { notifyWhatsApp, turnReminderMessage, turnThanksMessage } from './functions/whatsapp.js';
+import { notifyWhatsApp, turnReminderMessage, turnThanksMessage, turnApproachNextMessage } from './functions/whatsapp.js';
 import { businessParts } from './functions/business-time.js';
 import { readClientSubs, writeClientSubs, readStaffSubs, writeStaffSubs, readStaffEvents, writeStaffEvents } from './functions/push-store.js';
 
@@ -114,17 +114,23 @@ async function sendPush(sub, payload, env) {
   const audience = new URL(sub.endpoint).origin;
   const token = await vapidToken(audience, env.VAPID_PRIVATE_KEY);
   const body = await encryptPayload(sub, payload);
-  const res = await fetch(sub.endpoint, {
-    method: 'POST',
-    headers: {
-      'Authorization': 'vapid t=' + token + ', k=' + VAPID_PUBLIC_KEY,
-      'Content-Type': 'application/octet-stream',
-      'Content-Encoding': 'aes128gcm',
-      'TTL': '86400',
-      'Urgency': 'high'
-    },
-    body
-  });
+  let res;
+  try {
+    res = await fetch(sub.endpoint, {
+      method: 'POST',
+      headers: {
+        'Authorization': 'vapid t=' + token + ', k=' + VAPID_PUBLIC_KEY,
+        'Content-Type': 'application/octet-stream',
+        'Content-Encoding': 'aes128gcm',
+        'TTL': '86400',
+        'Urgency': 'high'
+      },
+      body
+    });
+  } catch (error) {
+    console.error('Push error', error.message);
+    return 'error';
+  }
   if (res.status === 404 || res.status === 410) return 'gone';
   if (!res.ok) { console.error('Push fallido', res.status, await res.text()); return 'error'; }
   return 'sent';
@@ -323,7 +329,7 @@ async function runAutoDone(env) {
       client, service: barber.currentService, price
     });
     await pushStaff(env, {
-      title: 'Turno atendido',
+      title: 'Turno finalizado',
       body: '#' + barber.currentNumber + ' ' + (client || 'Cliente') + (price ? ' · $' + price.toLocaleString('es-CO') : ''),
       tag: 'staff-done-' + (barber.currentCode || Date.now()),
       url: '/acceso'
@@ -352,6 +358,8 @@ async function runAutoAttend(env) {
   if (!raw) return;
   let state;
   try { state = JSON.parse(raw); } catch { return; }
+  let config = {};
+  try { config = JSON.parse((await env.TURNOS_KV.get(CONFIG_KEY)) || '{}'); } catch { config = {}; }
   let changed = false;
   for (const [barberId, barber] of Object.entries(state.barbers || {})) {
     if (!barber || barber.currentNumber > 0) continue;
@@ -373,6 +381,22 @@ async function runAutoAttend(env) {
       number: first.number, code: first.code,
       client: String((first.name || '') + ' ' + (first.lastName || '')).trim(),
       service: first.service || ''
+    });
+    const barberMeta = (config.barbers || []).find((item) => item.id === barberId) || {};
+    const clientName = String((first.name || '') + ' ' + (first.lastName || '')).trim();
+    await notifyWhatsApp(env, first.phone, turnApproachNextMessage({
+      name: clientName,
+      businessName: config.businessName,
+      address: config.address,
+      barber: barberMeta.name || '',
+      service: first.service,
+      number: first.number,
+      code: first.code
+    }), { type: 'approach', code: first.code, instance: barberMeta.whatsappInstance || '' });
+    await pushClient(env, {
+      type: 'approach',
+      code: first.code,
+      message: 'Ya puedes acercarte a ' + (config.businessName || 'la barbería') + '.'
     });
   }
   if (changed) await env.TURNOS_KV.put(STATE_KEY, JSON.stringify(state));
@@ -434,7 +458,7 @@ async function runStaffEvents(env) {
       if (eventData.type === 'attend') title = 'Cliente en atención';
       if (eventData.type === 'noshow') title = 'Cliente no asistió';
       if (eventData.type === 'done') {
-        title = 'Turno atendido';
+        title = 'Turno finalizado';
         body = '#' + eventData.number + ' ' + (eventData.name || 'Cliente') + (eventData.price ? ' · $' + Number(eventData.price).toLocaleString('es-CO') : '');
       }
       if (eventData.type === 'renew') {

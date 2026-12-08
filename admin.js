@@ -1101,7 +1101,7 @@
     scopedSales().filter(function (s) { return isSameDay(s.at, today); }).forEach(function (s) {
       var owner = getBarber(s.barberId);
       rows.push({
-        kind: 'sale', status: 'done', statusLabel: 'Atendido',
+        kind: 'sale', status: 'done', statusLabel: 'Finalizado',
         barberId: s.barberId, barberName: (owner && owner.name) || s.barberName || 'Barbero',
         number: s.number, name: s.client || 'Cliente', phone: '',
         service: s.service || 'Servicio por definir', code: s.code || '', at: s.at || '',

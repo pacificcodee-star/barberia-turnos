@@ -786,8 +786,8 @@
       if (myPositionEl) myPositionEl.textContent = 'Si aún necesitas atención, saca un turno nuevo.';
     } else if (mine.number <= bs.lastNumber) {
       if (myStatusEl) myStatusEl.classList.add('is-done');
-      if (myStatusText) myStatusText.textContent = 'Este turno ya fue atendido.';
-      if (myPositionEl) myPositionEl.textContent = 'Este turno ya fue atendido. Gracias por tu visita.';
+      if (myStatusText) myStatusText.textContent = 'Este turno ya fue finalizado.';
+      if (myPositionEl) myPositionEl.textContent = 'Este turno ya fue finalizado. Gracias por tu visita.';
     } else {
       if (myStatusText) myStatusText.textContent = 'Tu turno ya no está en la fila.';
       if (myPositionEl) myPositionEl.textContent = 'Tu turno ya no está en la fila. Si aún necesitas atención, saca un turno nuevo.';

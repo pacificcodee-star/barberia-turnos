@@ -117,33 +117,38 @@ async function sendWhatsApp(context, env, to, message, meta) {
   await task;
 }
 
-async function notifyNextTurn(context, env, barberId, barber, config, excludeCode) {
-  const next = barber && Array.isArray(barber.waiting) ? barber.waiting[0] : null;
-  if (!next || !next.phone) return;
-  if (excludeCode && cleanCode(next.code) === cleanCode(excludeCode)) return;
+async function notifyApproach(context, env, barberId, config, turn) {
+  if (!turn || !turn.phone) return;
   const barberMeta = (config.barbers || []).find((item) => item.id === barberId) || {};
-  const name = String((next.name || '') + ' ' + (next.lastName || '')).trim();
-  await sendWhatsApp(context, env, next.phone, turnApproachNextMessage({
+  const name = String((turn.name || '') + ' ' + (turn.lastName || '')).trim();
+  await sendWhatsApp(context, env, turn.phone, turnApproachNextMessage({
     name: name,
     businessName: config.businessName,
     address: config.address,
     barber: barberMeta.name || '',
-    service: next.service,
-    number: next.number,
-    code: next.code
-  }), { type: 'approach', code: next.code, instance: barberMeta.whatsappInstance || '' });
+    service: turn.service,
+    number: turn.number,
+    code: turn.code
+  }), { type: 'approach', code: turn.code, instance: barberMeta.whatsappInstance || '' });
   await recordStaffEvent(env, {
-    type: 'approach', barberId, code: next.code, number: next.number,
-    name: name, service: next.service, notifyStaff: false, notifyClient: true,
+    type: 'approach', barberId, code: turn.code, number: turn.number,
+    name: name, service: turn.service, notifyStaff: false, notifyClient: true,
     message: 'Ya puedes acercarte a ' + (config.businessName || 'la barbería') + '.'
   });
   wakeNotifier(context, env);
 }
 
+async function notifyNextTurn(context, env, barberId, barber, config, excludeCode) {
+  const next = barber && Array.isArray(barber.waiting) ? barber.waiting[0] : null;
+  if (!next) return;
+  if (excludeCode && cleanCode(next.code) === cleanCode(excludeCode)) return;
+  await notifyApproach(context, env, barberId, config, next);
+}
+
 function promoteConfirmed(barber) {
-  if (!barber || barber.currentNumber > 0) return false;
+  if (!barber || barber.currentNumber > 0) return null;
   const first = (barber.waiting || [])[0];
-  if (!first || first.confirmed !== true) return false;
+  if (!first || first.confirmed !== true) return null;
   barber.waiting.shift();
   barber.currentNumber = first.number;
   barber.currentName = first.name || '';
@@ -154,7 +159,7 @@ function promoteConfirmed(barber) {
   barber.currentStartedAt = new Date().toISOString();
   barber.currentCode = first.code || '';
   barber.currentStatus = 'atendiendo';
-  return true;
+  return first;
 }
 
 function cleanService(service) {
@@ -579,7 +584,8 @@ export async function onRequestPost(context) {
       const cancelConfig = await readConfig(env);
       const cancelInstance = ((cancelConfig.barbers || []).find((item) => item.id === barberId) || {}).whatsappInstance || '';
       await sendWhatsApp(context, env, found.item.phone, turnCancelledMessage({ name: String((found.item.name || 'Cliente') + ' ' + (found.item.lastName || '')).trim(), number: found.item.number }), { type: 'cancel', code: oldCode, instance: cancelInstance });
-      if (!promoted) await notifyNextTurn(context, env, barberId, state.barbers[barberId], cancelConfig, oldCode);
+      if (promoted) await notifyApproach(context, env, barberId, cancelConfig, promoted);
+      else await notifyNextTurn(context, env, barberId, state.barbers[barberId], cancelConfig, oldCode);
       return json(state, 200);
     }
 
@@ -616,7 +622,8 @@ export async function onRequestPost(context) {
     const renewConfig = await readConfig(env);
     const renewInstance = ((renewConfig.barbers || []).find((entry) => entry.id === barberId) || {}).whatsappInstance || '';
     await sendWhatsApp(context, env, item.phone, turnRenewedMessage({ name: item.name || 'Cliente', newNumber: nextNumber, code: newCode }), { type: 'renew', code: newCode, instance: renewInstance });
-    if (!promoted) await notifyNextTurn(context, env, barberId, state.barbers[barberId], renewConfig, newCode);
+    if (promoted) await notifyApproach(context, env, barberId, renewConfig, promoted);
+    else await notifyNextTurn(context, env, barberId, state.barbers[barberId], renewConfig, newCode);
     return json({ state: state, number: nextNumber, code: newCode }, 200);
   }
 
@@ -781,6 +788,7 @@ export async function onRequestPost(context) {
     const barber = ensureBarber(state, barberId);
     let doneNotice = null;
     let thanks = null;
+    let approach = null;
     if (barber.currentNumber > 0) {
       const config = await readConfig(env);
       const priced = config.services.find((item) => item.name === barber.currentService);
@@ -819,7 +827,8 @@ export async function onRequestPost(context) {
       barber.currentStartedAt = '';
       barber.currentCode = '';
       barber.currentStatus = '';
-      promoteConfirmed(barber);
+      const promoted = promoteConfirmed(barber);
+      if (promoted) approach = { turn: promoted, config: config };
     }
     await writeState(env, state);
     if (doneNotice) {
@@ -828,6 +837,7 @@ export async function onRequestPost(context) {
       wakeNotifier(context, env);
     }
     if (thanks) await sendWhatsApp(context, env, thanks.phone, turnThanksMessage({ businessName: thanks.businessName, name: thanks.name }), { type: 'thanks', code: thanks.code, instance: thanks.instance });
+    if (approach) await notifyApproach(context, env, barberId, approach.config, approach.turn);
     return json(state, 200);
   }
 
