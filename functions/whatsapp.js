@@ -91,8 +91,20 @@ function turnApproachMessage(data) {
     '📍 Ya puedes acercarte a *' + (data.businessName || 'URBAN AFRO STYLES BARBERSHOP') + '*:\n' +
     (data.address || 'la barbería') + '\n\n' +
     '💈 Te atenderá: *' + (data.barber || 'tu barbero') + '*\n' +
-    '✂️ Servicio: *' + (data.service || 'por definir') + '*\n\n' +
-    '¡Te esperamos! 🙌';
+    '✂️ Servicio: *' + (data.service || 'por definir') + '*\n' +
+    (data.number ? '🔢 Turno: *#' + data.number + '*\n' : '') +
+    (data.code ? '🔑 Código: *' + data.code + '*\n' : '') +
+    '\n¡Te esperamos! 🙌';
+}
+
+function turnApproachNextMessage(data) {
+  return '🔔 ¡Hola, ' + (data.name || 'cliente') + '!\n\n' +
+    'Ya puedes acercarte a *' + (data.businessName || 'URBAN AFRO STYLES BARBERSHOP') + '*.\n' +
+    '📍 ' + (data.address || 'la barbería') + '\n\n' +
+    '💈 Te atenderá: *' + (data.barber || 'tu barbero') + '*\n' +
+    '✂️ Servicio: *' + (data.service || 'por definir') + '*\n' +
+    '🔢 Turno: *#' + data.number + '*\n' +
+    '🔑 Código: *' + (data.code || '') + '*';
 }
 
 function turnThanksMessage(data) {
@@ -190,5 +202,6 @@ export {
   turnRenewedMessage,
   turnReminderMessage,
   turnApproachMessage,
+  turnApproachNextMessage,
   turnThanksMessage
 };

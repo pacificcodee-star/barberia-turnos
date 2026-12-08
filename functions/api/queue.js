@@ -10,7 +10,7 @@ import { readConfig } from '../config-store.js';
 import { addStaffNotice, removeStaffNotices } from '../staff-notices.js';
 import { businessParts } from '../business-time.js';
 import { readUnavailability } from '../unavailability-store.js';
-import { notifyWhatsApp, turnJoinedMessage, turnCancelledMessage, turnRenewedMessage, turnApproachMessage, turnThanksMessage } from '../whatsapp.js';
+import { notifyWhatsApp, turnJoinedMessage, turnCancelledMessage, turnRenewedMessage, turnApproachMessage, turnApproachNextMessage, turnThanksMessage } from '../whatsapp.js';
 import { addStaffEvent, readClientSubs, writeClientSubs } from '../push-store.js';
 
 const STATE_KEY = 'queue_state_v2';
@@ -115,6 +115,29 @@ async function sendWhatsApp(context, env, to, message, meta) {
   const task = notifyWhatsApp(env, to, message, meta);
   if (context && typeof context.waitUntil === 'function') { context.waitUntil(task); return; }
   await task;
+}
+
+async function notifyNextTurn(context, env, barberId, barber, config, excludeCode) {
+  const next = barber && Array.isArray(barber.waiting) ? barber.waiting[0] : null;
+  if (!next || !next.phone) return;
+  if (excludeCode && cleanCode(next.code) === cleanCode(excludeCode)) return;
+  const barberMeta = (config.barbers || []).find((item) => item.id === barberId) || {};
+  const name = String((next.name || '') + ' ' + (next.lastName || '')).trim();
+  await sendWhatsApp(context, env, next.phone, turnApproachNextMessage({
+    name: name,
+    businessName: config.businessName,
+    address: config.address,
+    barber: barberMeta.name || '',
+    service: next.service,
+    number: next.number,
+    code: next.code
+  }), { type: 'approach', code: next.code, instance: barberMeta.whatsappInstance || '' });
+  await recordStaffEvent(env, {
+    type: 'approach', barberId, code: next.code, number: next.number,
+    name: name, service: next.service, notifyStaff: false, notifyClient: true,
+    message: 'Ya puedes acercarte a ' + (config.businessName || 'la barbería') + '.'
+  });
+  wakeNotifier(context, env);
 }
 
 function promoteConfirmed(barber) {
@@ -529,7 +552,9 @@ export async function onRequestPost(context) {
       businessName: config.businessName,
       address: config.address,
       barber: barberMeta.name || '',
-      service: service
+      service: service,
+      number: number,
+      code: code
     }), { type: 'approach', code, instance: barberMeta.whatsappInstance || '' });
     return json(state, 200);
   }
@@ -543,7 +568,7 @@ export async function onRequestPost(context) {
 
     const found = removeTurn(state, barberId, oldCode);
     if (!found) return json({ error: 'No encontramos ese turno.' }, 404);
-    promoteConfirmed(state.barbers[barberId]);
+    const promoted = promoteConfirmed(state.barbers[barberId]);
 
     if (action === 'cancel') {
       await writeState(env, state);
@@ -554,6 +579,7 @@ export async function onRequestPost(context) {
       const cancelConfig = await readConfig(env);
       const cancelInstance = ((cancelConfig.barbers || []).find((item) => item.id === barberId) || {}).whatsappInstance || '';
       await sendWhatsApp(context, env, found.item.phone, turnCancelledMessage({ name: String((found.item.name || 'Cliente') + ' ' + (found.item.lastName || '')).trim(), number: found.item.number }), { type: 'cancel', code: oldCode, instance: cancelInstance });
+      if (!promoted) await notifyNextTurn(context, env, barberId, state.barbers[barberId], cancelConfig, oldCode);
       return json(state, 200);
     }
 
@@ -590,6 +616,7 @@ export async function onRequestPost(context) {
     const renewConfig = await readConfig(env);
     const renewInstance = ((renewConfig.barbers || []).find((entry) => entry.id === barberId) || {}).whatsappInstance || '';
     await sendWhatsApp(context, env, item.phone, turnRenewedMessage({ name: item.name || 'Cliente', newNumber: nextNumber, code: newCode }), { type: 'renew', code: newCode, instance: renewInstance });
+    if (!promoted) await notifyNextTurn(context, env, barberId, state.barbers[barberId], renewConfig, newCode);
     return json({ state: state, number: nextNumber, code: newCode }, 200);
   }
 

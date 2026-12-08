@@ -400,6 +400,7 @@ async function pushClient(env, eventData) {
   if (eventData.type === 'call') payload = { title: '¡Es tu turno!', body: 'Pasa con tu barbero.', tag: 'turno-' + code, url: '/turno?code=' + code };
   if (eventData.type === 'cancel') payload = { title: 'Tu turno fue cancelado', body: 'El negocio canceló tu turno.', tag: 'turno-' + code, url: '/turno?code=' + code };
   if (eventData.type === 'delete') payload = { title: 'Tu turno fue eliminado', body: 'El negocio eliminó tu turno.', tag: 'turno-' + code, url: '/turno?code=' + code };
+  if (eventData.type === 'approach') payload = { title: 'Ya puedes acercarte', body: eventData.message || 'Acércate al negocio.', tag: 'turno-' + code, url: '/turno?code=' + code };
   if (!payload) return;
   const result = await sendPush(sub, payload, env);
   if (result === 'gone') { delete subs[code]; await writeClientSubs(env, subs); return; }
