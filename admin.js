@@ -1105,7 +1105,7 @@
         barberId: s.barberId, barberName: (owner && owner.name) || s.barberName || 'Barbero',
         number: s.number, name: s.client || 'Cliente', phone: '',
         service: s.service || 'Servicio por definir', code: s.code || '', at: s.at || '',
-        price: toInt(s.price), barberWhatsapp: (owner && owner.whatsapp) || ''
+        price: toInt(s.price), barberWhatsapp: (owner && owner.whatsapp) || '', saleId: s.id || ''
       });
     });
     var todayKey = dateKey(today);
@@ -1217,7 +1217,6 @@
       if (row.kind === 'waiting') {
         if (row.first && !row.hasCurrent) actions.appendChild(turnActionButton('call', row, 'Llamar', 'btn-ghost'));
         actions.appendChild(turnActionButton('cancel', row, 'Cancelar', 'btn-danger-ghost'));
-        actions.appendChild(turnDeleteButton(row));
       } else if (row.kind === 'current') {
         if (row.status === 'called') {
           actions.appendChild(turnActionButton('attend', row, 'Atender', 'btn-ghost'));
@@ -1226,8 +1225,8 @@
           actions.appendChild(turnActionButton('finish', row, 'Terminar', 'btn-ghost'));
         }
         actions.appendChild(turnActionButton('cancel', row, 'Cancelar', 'btn-danger-ghost'));
-        actions.appendChild(turnDeleteButton(row));
       }
+      actions.appendChild(turnDeleteButton(row));
       tr.appendChild(actions);
       body.appendChild(tr);
     });
@@ -1262,6 +1261,8 @@
     btn.dataset.turnAction = 'delete';
     btn.dataset.barber = row.barberId;
     btn.dataset.code = row.code || '';
+    btn.dataset.number = String(row.number || '');
+    btn.dataset.saleId = row.saleId || '';
     btn.setAttribute('aria-label', 'Eliminar turno #' + row.number);
     btn.title = 'Eliminar turno';
     btn.innerHTML = ICON_TRASH;
@@ -1276,6 +1277,8 @@
     try {
       var payload = { action: action, barberId: barberId, token: session.token };
       if (code) payload.code = code;
+      if (btn.dataset.number) payload.number = toInt(btn.dataset.number);
+      if (btn.dataset.saleId) payload.saleId = btn.dataset.saleId;
       var data = await request(QUEUE_URL, { method: 'POST', body: payload });
       state = normalizeState(data.state || data);
       renderAll();

@@ -74,6 +74,13 @@ async function clearStaffNotices(env) {
   await env.TURNOS_KV.delete(NOTICES_KEY);
 }
 
+async function removeStaffNotices(env, matcher) {
+  const notices = await readNotices(env);
+  const next = notices.filter((notice) => !matcher(notice));
+  if (next.length !== notices.length) await env.TURNOS_KV.put(NOTICES_KEY, JSON.stringify(next));
+  return notices.length - next.length;
+}
+
 export {
   NOTICES_KEY as STAFF_NOTICE_KEY,
   READ_KEY as STAFF_READ_KEY,
@@ -81,5 +88,6 @@ export {
   listStaffNotices,
   readSeenState,
   markStaffSeen,
-  clearStaffNotices
+  clearStaffNotices,
+  removeStaffNotices
 };

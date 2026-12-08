@@ -7,7 +7,7 @@
 
 import { verifySession } from '../auth-token.js';
 import { readConfig } from '../config-store.js';
-import { addStaffNotice } from '../staff-notices.js';
+import { addStaffNotice, removeStaffNotices } from '../staff-notices.js';
 import { businessParts } from '../business-time.js';
 import { readUnavailability } from '../unavailability-store.js';
 import { notifyWhatsApp, turnJoinedMessage, turnCancelledMessage, turnRenewedMessage, turnApproachMessage, turnThanksMessage } from '../whatsapp.js';
@@ -685,20 +685,67 @@ export async function onRequestPost(context) {
   }
 
   if (action === 'delete') {
-    if (!barberId) return json({ error: 'Falta el barbero.' }, 400);
     const code = cleanCode(body.code);
-    if (!code) return json({ error: 'Falta el código del turno.' }, 400);
-    const barber = ensureBarber(state, barberId);
-    const found = removeTurn(state, barberId, code);
-    if (!found) return json({ error: 'No encontramos ese turno.' }, 404);
-    promoteConfirmed(barber);
-    await writeState(env, state);
-    await recordStaffEvent(env, {
-      type: 'delete', barberId, number: found.item.number, code,
-      name: String((found.item.name || '') + ' ' + (found.item.lastName || '')).trim(),
-      service: found.item.service || '', notifyStaff: false, notifyClient: true
+    const number = toInt(body.number);
+    const saleId = String(body.saleId || '').slice(0, 40);
+    if (!code && !number && !saleId) return json({ error: 'Falta el turno a eliminar.' }, 400);
+
+    const barber = state.barbers[barberId] || null;
+    let removedInfo = null;
+
+    if (barber && code) {
+      const found = removeTurn(state, barberId, code);
+      if (found) {
+        removedInfo = {
+          number: found.item.number,
+          code,
+          name: String((found.item.name || '') + ' ' + (found.item.lastName || '')).trim(),
+          service: found.item.service || ''
+        };
+        promoteConfirmed(barber);
+      }
+    }
+
+    const salesBefore = Array.isArray(state.sales) ? state.sales.slice() : [];
+    state.sales = salesBefore.filter((sale) => {
+      if (!sale) return false;
+      if (saleId && sale.id === saleId) return false;
+      if (code && cleanCode(sale.code) === code) return false;
+      if (number && toInt(sale.number) === number && (!barberId || sale.barberId === barberId)) return false;
+      return true;
     });
-    wakeNotifier(context, env);
+    const removedSales = salesBefore.filter((sale) => state.sales.indexOf(sale) < 0);
+    removedSales.forEach((sale) => {
+      const owner = state.barbers[sale.barberId];
+      if (owner) owner.servedCount = Math.max(0, toInt(owner.servedCount) - 1);
+      if (!removedInfo) {
+        removedInfo = { number: sale.number, code: sale.code || '', name: sale.client || '', service: sale.service || '' };
+      }
+    });
+
+    if (removedInfo) await writeState(env, state);
+
+    const noticesRemoved = await removeStaffNotices(env, (notice) => {
+      if (!notice) return false;
+      if (code && cleanCode(notice.code) === code) return true;
+      if (number && toInt(notice.number) === number && (!barberId || notice.barberId === barberId)) return true;
+      return false;
+    });
+
+    if (removedInfo) {
+      await recordStaffEvent(env, {
+        type: 'delete', barberId,
+        number: removedInfo.number,
+        code: removedInfo.code,
+        name: removedInfo.name,
+        service: removedInfo.service,
+        notifyStaff: false,
+        notifyClient: true
+      });
+      wakeNotifier(context, env);
+    }
+
+    if (!removedInfo && !noticesRemoved) return json({ error: 'No encontramos ese turno.' }, 404);
     return json(state, 200);
   }
 
