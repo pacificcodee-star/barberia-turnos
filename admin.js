@@ -1586,7 +1586,7 @@
 
   function applyBusinessLogo() {
     var logo = (config && config.logo) || '/logo.png';
-    var imgs = document.querySelectorAll('.dash-sidebar-brand img, .dash-login-art-logo');
+    var imgs = document.querySelectorAll('.dash-sidebar-brand img, .dash-login-brand img');
     for (var i = 0; i < imgs.length; i++) {
       if (imgs[i].getAttribute('src') !== logo) imgs[i].src = logo;
     }
