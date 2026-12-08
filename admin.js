@@ -1056,13 +1056,13 @@
     var todayKey = dateKey(today);
     var seenCancelled = {};
     lastStaffNotices.filter(function (notice) {
-      return notice.type === 'cancel' && dateKey(notice.at) === todayKey;
+      return (notice.type === 'cancel' || notice.type === 'noshow') && dateKey(notice.at) === todayKey;
     }).forEach(function (notice) {
       var key = notice.code || (notice.barberId + '-' + notice.number);
       if (seenCancelled[key]) return;
       seenCancelled[key] = true;
       rows.push({
-        kind: 'cancelled', status: 'cancelled', statusLabel: 'Cancelado',
+        kind: 'cancelled', status: 'cancelled', statusLabel: notice.type === 'noshow' ? 'No asistió' : 'Cancelado',
         barberId: notice.barberId, barberName: notice.barberName || '',
         number: notice.number, name: notice.client || 'Cliente', phone: '',
         service: notice.service || 'Servicio por definir', code: notice.code || '', at: notice.at || ''
@@ -1142,8 +1142,12 @@
         if (row.first && !row.hasCurrent) actions.appendChild(turnActionButton('call', row, 'Llamar', 'btn-ghost'));
         actions.appendChild(turnActionButton('cancel', row, 'Cancelar', 'btn-danger-ghost'));
       } else if (row.kind === 'current') {
-        if (row.status === 'called') actions.appendChild(turnActionButton('attend', row, 'Atender', 'btn-ghost'));
-        else actions.appendChild(turnActionButton('finish', row, 'Terminar', 'btn-ghost'));
+        if (row.status === 'called') {
+          actions.appendChild(turnActionButton('attend', row, 'Atender', 'btn-ghost'));
+          actions.appendChild(turnActionButton('noshow', row, 'No asistió', 'btn-danger-ghost'));
+        } else {
+          actions.appendChild(turnActionButton('finish', row, 'Terminar', 'btn-ghost'));
+        }
         actions.appendChild(turnActionButton('cancel', row, 'Cancelar', 'btn-danger-ghost'));
       }
       tr.appendChild(actions);
@@ -1174,7 +1178,10 @@
       state = normalizeState(data.state || data);
       renderAll();
       loadStaffNotices();
-      toast(action === 'done' ? 'Turno terminado y venta registrada.' : (action === 'next' ? 'Turno llamado.' : (action === 'attend' ? 'Turno en atención.' : 'Turno cancelado.')));
+      toast(action === 'done' ? 'Turno terminado y venta registrada.'
+        : (action === 'next' ? 'Turno llamado.'
+          : (action === 'attend' ? 'Turno en atención.'
+            : (action === 'noshow' ? 'Turno marcado como no asistió.' : 'Turno cancelado.'))));
     } catch (err) {
       setText('turns-error', err.message || 'No se pudo completar la acción.');
       if (err && err.status === 401) showLogin('Tu sesión terminó. Ingresa de nuevo.');
@@ -1915,7 +1922,11 @@
       if (!btn) return;
       var action = btn.dataset.turnAction;
       if (action === 'cancel' && !window.confirm('¿Cancelar este turno?')) return;
-      var queueAction = action === 'call' ? 'next' : (action === 'finish' ? 'done' : (action === 'attend' ? 'attend' : 'cancel'));
+      if (action === 'noshow' && !window.confirm('¿Marcar que el cliente no asistió?')) return;
+      var queueAction = action === 'call' ? 'next'
+        : (action === 'finish' ? 'done'
+          : (action === 'attend' ? 'attend'
+            : (action === 'noshow' ? 'noshow' : 'cancel')));
       handleTurnAction(queueAction, btn.dataset.barber, btn.dataset.code, btn);
     });
 

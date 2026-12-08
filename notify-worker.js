@@ -310,6 +310,13 @@ async function runStaffEvents(env) {
       let title = 'Nuevo turno en la fila';
       let body = '#' + eventData.number + ' ' + (eventData.name || 'Cliente') + ' · ' + (eventData.service || 'Servicio');
       if (eventData.type === 'cancel') title = 'Turno cancelado';
+      if (eventData.type === 'call') title = 'Turno llamado';
+      if (eventData.type === 'attend') title = 'Cliente en atención';
+      if (eventData.type === 'noshow') title = 'Cliente no asistió';
+      if (eventData.type === 'done') {
+        title = 'Turno atendido';
+        body = '#' + eventData.number + ' ' + (eventData.name || 'Cliente') + (eventData.price ? ' · $' + Number(eventData.price).toLocaleString('es-CO') : '');
+      }
       if (eventData.type === 'renew') {
         title = 'Turno renovado';
         body = '#' + eventData.number + ' → #' + eventData.newNumber + ' ' + (eventData.name || 'Cliente');

@@ -256,15 +256,27 @@
     return h * 60 + m;
   }
 
-  function isOpenNow() {
+  function minutesUntilClose() {
     var entry = scheduleEntry(new Date().getDay());
-    if (!entry) return true;
-    if (entry.closed) return false;
+    if (!entry) return Infinity;
+    if (entry.closed) return 0;
     var open = timeToMinutes(entry.open);
     var close = timeToMinutes(entry.close);
-    if (open === close) return false;
     var now = new Date().getHours() * 60 + new Date().getMinutes();
-    return open < close ? (now >= open && now < close) : (now >= open || now < close);
+    if (open === close) return 0;
+    if (open < close) return now >= open && now < close ? close - now : 0;
+    if (now >= open) return close + 1440 - now;
+    if (now < close) return close - now;
+    return 0;
+  }
+
+  function isOpenNow() {
+    return minutesUntilClose() > 0;
+  }
+
+  function serviceTooLong(duration) {
+    var remaining = minutesUntilClose();
+    return remaining !== Infinity && Number(duration || 15) > remaining;
   }
 
   function renderSchedule() {
@@ -348,6 +360,7 @@
     serviceOptionsWrap.innerHTML = '';
     CONFIG.services.forEach(function (item) {
       var finalPrice = effectivePrice(item.price);
+      var tooLong = serviceTooLong(item.duration || 15);
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'service-option';
@@ -356,11 +369,11 @@
       btn.dataset.duration = String(item.duration || 15);
       btn.setAttribute('role', 'radio');
       btn.setAttribute('aria-checked', 'false');
-      btn.disabled = !selectedBarberId;
+      btn.disabled = !selectedBarberId || tooLong;
       btn.innerHTML =
         '<span class="service-option-main">' +
           '<span class="service-option-name">' + escapeHtml(item.name) + '</span>' +
-          '<span class="service-option-desc">' + escapeHtml(item.description || '') + '</span>' +
+          '<span class="service-option-desc">' + escapeHtml(item.description || '') + (tooLong ? ' · No alcanza hoy' : '') + '</span>' +
         '</span>' +
         '<span class="service-option-meta">' +
           '<span class="service-option-time">' + (item.duration || 15) + ' min</span>' +
@@ -630,10 +643,19 @@
 
   function syncFormState() {
     var hasBarber = !!selectedBarberId;
+    var selectedBtn = null;
+    for (var k = 0; k < serviceOptionBtns.length; k++) {
+      if (serviceOptionBtns[k].dataset.service === serviceInput.value) { selectedBtn = serviceOptionBtns[k]; break; }
+    }
+    if (selectedBtn && serviceTooLong(selectedBtn.dataset.duration)) {
+      clearServiceSelection();
+      serviceError.textContent = 'Ese servicio ya no alcanza antes del cierre.';
+      selectedBtn = null;
+    }
     var hasService = !!serviceInput.value;
     var ready = hasBarber && hasService;
     for (var i = 0; i < serviceOptionBtns.length; i++) {
-      serviceOptionBtns[i].disabled = !hasBarber;
+      serviceOptionBtns[i].disabled = !hasBarber || serviceTooLong(serviceOptionBtns[i].dataset.duration);
     }
     nameInput.disabled = !ready;
     lastNameInput.disabled = !ready;
@@ -809,6 +831,11 @@
     }
     if (!service) {
       serviceError.textContent = 'Selecciona un servicio (paso 2).';
+      serviceInput.setAttribute('aria-invalid', 'true');
+      if (ok) serviceInput.focus();
+      ok = false;
+    } else if (serviceTooLong(serviceDuration(service))) {
+      serviceError.textContent = 'Ese servicio no alcanza antes del cierre. Elige uno más corto.';
       serviceInput.setAttribute('aria-invalid', 'true');
       if (ok) serviceInput.focus();
       ok = false;

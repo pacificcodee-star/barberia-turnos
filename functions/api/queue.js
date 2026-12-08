@@ -72,6 +72,28 @@ function serviceDuration(service, explicit, config) {
   return SERVICE_MINUTES[String(service || '').trim()] || 15;
 }
 
+function timeToMinutes(value) {
+  const parts = String(value || '').split(':');
+  const hours = Number(parts[0]);
+  const minutes = Number(parts[1]);
+  return Number.isFinite(hours) && Number.isFinite(minutes) ? hours * 60 + minutes : 0;
+}
+
+function minutesUntilClose(config, date) {
+  const days = config && config.schedule && Array.isArray(config.schedule.days) ? config.schedule.days : [];
+  const entry = days.find((item) => Number(item.day) === date.getDay());
+  if (!entry) return Infinity;
+  if (entry.closed) return 0;
+  const open = timeToMinutes(entry.open);
+  const close = timeToMinutes(entry.close);
+  const now = date.getHours() * 60 + date.getMinutes();
+  if (open === close) return 0;
+  if (open < close) return now >= open && now < close ? close - now : 0;
+  if (now >= open) return close + 1440 - now;
+  if (now < close) return close - now;
+  return 0;
+}
+
 function dateKey(value) {
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return '';
@@ -308,6 +330,17 @@ export async function onRequestPost(context) {
     if (!staff && lastName.length < 2) return json({ error: 'El apellido es muy corto.' }, 400);
     if (!staff && (!phone || !isValidCoPhone(phone))) return json({ error: 'Escribe un WhatsApp válido (10 dígitos). Se guardará con +57.' }, 400);
 
+    const configured = config.services.find((item) => item.name === service) || {};
+    const duration = serviceDuration(service, body.duration || configured.duration);
+    const remaining = minutesUntilClose(config, new Date());
+    if (!staff && duration > remaining) {
+      return json({
+        error: remaining <= 0
+          ? 'El negocio ya cerró por hoy.'
+          : 'Faltan ' + remaining + ' minutos para cerrar y este servicio dura ' + duration + '. Elige un servicio más corto.'
+      }, 400);
+    }
+
     const barber = ensureBarber(state, barberId);
     const nextNumber = nextBarberNumber(state, barber);
     const code = cleanCode(body.code) || makeCode(barberId, nextNumber);
@@ -317,7 +350,7 @@ export async function onRequestPost(context) {
       lastName,
       phone,
       service,
-      duration: serviceDuration(service, body.duration || (config.services.find((item) => item.name === service) || {}).duration),
+      duration,
       code,
       joinedAt: new Date().toISOString()
     });
@@ -342,7 +375,7 @@ export async function onRequestPost(context) {
       await writeState(env, state);
       const client = String((found.item.name || '') + ' ' + (found.item.lastName || '')).trim();
       await addStaffNotice(env, { type: 'cancel', actor: staff ? 'equipo' : 'cliente', barberId, number: found.item.number, code: oldCode, client, service: found.item.service || '' });
-      await recordStaffEvent(env, { type: 'cancel', barberId, number: found.item.number, code: oldCode, name: client, service: found.item.service || '', notifyStaff: !staff, notifyClient: !!staff });
+      await recordStaffEvent(env, { type: 'cancel', barberId, number: found.item.number, code: oldCode, name: client, service: found.item.service || '', notifyStaff: true, notifyClient: !!staff });
       wakeNotifier(context, env);
       return json(state, 200);
     }
@@ -382,7 +415,7 @@ export async function onRequestPost(context) {
     return json({ state: state, number: nextNumber, code: newCode }, 200);
   }
 
-  if (action === 'next' || action === 'attend' || action === 'done' || action === 'reset') {
+  if (action === 'next' || action === 'attend' || action === 'done' || action === 'noshow' || action === 'reset') {
     if (!(await requireAuth(body, env))) return json({ error: 'Inicia sesión en /acceso para gestionar la fila.' }, 401);
     if (action === 'reset' && body && body.barberId === 'all') {
       const tokenSession = await verifySession(String(body.token || ''), String(env.AUTH_SECRET || env.ADMIN_PIN || '1234')).catch(() => null);
@@ -435,12 +468,40 @@ export async function onRequestPost(context) {
     barber.currentStatus = 'atendiendo';
     barber.currentStartedAt = new Date().toISOString();
     await writeState(env, state);
+    const attendingClient = String(barber.currentName + ' ' + barber.currentLastName).replace(/\s+/g, ' ').trim();
     await addStaffNotice(env, {
       type: 'attend', actor: 'equipo', barberId,
       number: barber.currentNumber, code: barber.currentCode,
+      client: attendingClient, service: barber.currentService
+    });
+    await recordStaffEvent(env, { type: 'attend', barberId, number: barber.currentNumber, code: barber.currentCode, name: attendingClient, service: barber.currentService, notifyStaff: true, notifyClient: false });
+    wakeNotifier(context, env);
+    return json(state, 200);
+  }
+
+  if (action === 'noshow') {
+    if (!barberId) return json({ error: 'Falta el barbero.' }, 400);
+    const barber = ensureBarber(state, barberId);
+    if (barber.currentNumber <= 0) return json({ error: 'No hay un turno en atención.' }, 400);
+    const missed = {
+      number: barber.currentNumber,
+      code: barber.currentCode,
       client: String(barber.currentName + ' ' + barber.currentLastName).replace(/\s+/g, ' ').trim(),
       service: barber.currentService
-    });
+    };
+    barber.currentNumber = 0;
+    barber.currentName = '';
+    barber.currentLastName = '';
+    barber.currentPhone = '';
+    barber.currentService = '';
+    barber.currentDuration = 0;
+    barber.currentStartedAt = '';
+    barber.currentCode = '';
+    barber.currentStatus = '';
+    await writeState(env, state);
+    await addStaffNotice(env, Object.assign({ type: 'noshow', actor: 'equipo', barberId }, missed));
+    await recordStaffEvent(env, Object.assign({ type: 'noshow', barberId, name: missed.client, notifyStaff: true, notifyClient: false }, missed));
+    wakeNotifier(context, env);
     return json(state, 200);
   }
 
@@ -487,7 +548,11 @@ export async function onRequestPost(context) {
       barber.currentStatus = '';
     }
     await writeState(env, state);
-    if (doneNotice) await addStaffNotice(env, Object.assign({ type: 'done', actor: 'equipo', barberId }, doneNotice));
+    if (doneNotice) {
+      await addStaffNotice(env, Object.assign({ type: 'done', actor: 'equipo', barberId }, doneNotice));
+      await recordStaffEvent(env, Object.assign({ type: 'done', barberId, name: doneNotice.client, notifyStaff: true, notifyClient: false }, doneNotice));
+      wakeNotifier(context, env);
+    }
     return json(state, 200);
   }
 
