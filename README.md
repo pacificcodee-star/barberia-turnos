@@ -87,10 +87,10 @@ Binding: `TURNOS_KV` (namespace `barberia-turnos-kv`).
 | `queue_state_v2` | Filas por barbero y ventas (`state.sales`). |
 | `admin_config_v1` | Barberos, servicios y datos del negocio. |
 | `admin_users_v1` | Usuarios con `salt`, `hash` e iteraciones. |
-| `notify_sub_<codigo>` | Suscripción push de cada turno. |
-| `staff_push_<id>` | Suscripción push de un dispositivo del equipo. |
-| `staff_event_<id>` | Avisos push pendientes para el equipo o el cliente. |
-| `staff_notice_<id>` | Historial de avisos de la campana del equipo. |
+| `notify_subs_v1` | Suscripciones push de clientes por código de turno. |
+| `staff_push_v1` | Suscripciones push de los dispositivos del equipo. |
+| `staff_events_v1` | Eventos pendientes de push para el equipo o el cliente. |
+| `staff_notices_v1` | Historial de avisos de la campana del equipo. |
 | `staff_read_state_v1` | Última lectura de avisos por negocio o barbero. |
 | `barber_unavailability_v1` | Bloqueos de día y horas por barbero. |
 | `whatsapp_pending_<id>` | Mensajes de WhatsApp que no se pudieron enviar (7 días). |

@@ -2,7 +2,7 @@
  * Cloudflare Pages Function: /api/notify
  * Guarda la suscripción push del cliente, vinculada al código de su turno.
  */
-const KEY_PREFIX = 'notify_sub_';
+import { readClientSubs, writeClientSubs } from '../push-store.js';
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -30,7 +30,9 @@ export async function onRequestPost(context) {
 
   if (action === 'unsubscribe') {
     if (!code) return json({ ok: true });
-    await env.TURNOS_KV.delete(KEY_PREFIX + code);
+    const subs = await readClientSubs(env);
+    delete subs[code];
+    await writeClientSubs(env, subs);
     return json({ ok: true });
   }
 
@@ -44,7 +46,8 @@ export async function onRequestPost(context) {
     return json({ error: 'Suscripción de notificaciones inválida.' }, 400);
   }
 
-  await env.TURNOS_KV.put(KEY_PREFIX + code, JSON.stringify({
+  const subs = await readClientSubs(env);
+  subs[code] = {
     code,
     barberId: cleanId(body.barberId),
     endpoint,
@@ -52,7 +55,8 @@ export async function onRequestPost(context) {
     notifiedSoon: false,
     notifiedNow: false,
     createdAt: new Date().toISOString()
-  }));
+  };
+  await writeClientSubs(env, subs);
 
   return json({ ok: true });
 }

@@ -4,8 +4,8 @@
  * Solo se puede usar con una sesión válida del panel.
  */
 import { verifyToken } from '../session.js';
+import { readStaffSubs, writeStaffSubs } from '../push-store.js';
 
-const KEY_PREFIX = 'staff_push_';
 const encoder = new TextEncoder();
 
 function json(data, status = 200) {
@@ -49,7 +49,8 @@ export async function onRequestPost(context) {
   if (!sub) return json({ error: 'Suscripción de notificaciones inválida.' }, 400);
 
   const id = await subscriptionId(sub.endpoint);
-  await env.TURNOS_KV.put(KEY_PREFIX + id, JSON.stringify({
+  const subs = await readStaffSubs(env);
+  subs[id] = {
     id,
     endpoint: sub.endpoint,
     keys: sub.keys,
@@ -57,7 +58,8 @@ export async function onRequestPost(context) {
     barberId: session.barberId || '',
     username: session.username || '',
     createdAt: new Date().toISOString()
-  }));
+  };
+  await writeStaffSubs(env, subs);
   return json({ ok: true, id }, 200);
 }
 
@@ -71,6 +73,8 @@ export async function onRequestDelete(context) {
   const endpoint = String((body && body.endpoint) || new URL(request.url).searchParams.get('endpoint') || '');
   if (!endpoint) return json({ ok: true }, 200);
   const id = await subscriptionId(endpoint);
-  await env.TURNOS_KV.delete(KEY_PREFIX + id);
+  const subs = await readStaffSubs(env);
+  delete subs[id];
+  await writeStaffSubs(env, subs);
   return json({ ok: true }, 200);
 }

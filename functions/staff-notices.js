@@ -1,5 +1,5 @@
-/** Avisos del equipo guardados en KV para la campana del panel. */
-const PREFIX = 'staff_notice_';
+/** Avisos del equipo guardados en un solo documento de KV para la campana del panel. */
+const NOTICES_KEY = 'staff_notices_v1';
 const READ_KEY = 'staff_read_state_v1';
 const MAX_NOTICES = 80;
 const TTL_SECONDS = 60 * 60 * 24 * 7;
@@ -11,6 +11,22 @@ function clean(value, max = 120) {
 function positiveInt(value) {
   const number = Number(value);
   return Number.isFinite(number) && number > 0 ? Math.floor(number) : 0;
+}
+
+async function readNotices(env) {
+  try {
+    const raw = await env.TURNOS_KV.get(NOTICES_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+async function listStaffNotices(env) {
+  if (!env || !env.TURNOS_KV) return [];
+  const notices = await readNotices(env);
+  return notices.slice().sort((a, b) => String(b.at).localeCompare(String(a.at)));
 }
 
 async function addStaffNotice(env, notice) {
@@ -32,27 +48,10 @@ async function addStaffNotice(env, notice) {
     price: positiveInt(notice.price),
     minutesLeft: positiveInt(notice.minutesLeft)
   };
-  await env.TURNOS_KV.put(PREFIX + id, JSON.stringify(data), { expirationTtl: TTL_SECONDS });
-  const list = await env.TURNOS_KV.list({ prefix: PREFIX });
-  if (list.keys.length > MAX_NOTICES) {
-    for (const key of list.keys.slice(0, list.keys.length - MAX_NOTICES)) {
-      await env.TURNOS_KV.delete(key.name);
-    }
-  }
+  const notices = await readNotices(env);
+  notices.unshift(data);
+  await env.TURNOS_KV.put(NOTICES_KEY, JSON.stringify(notices.slice(0, MAX_NOTICES)));
   return data;
-}
-
-async function listStaffNotices(env) {
-  if (!env || !env.TURNOS_KV) return [];
-  const list = await env.TURNOS_KV.list({ prefix: PREFIX });
-  const notices = [];
-  // Las claves ordenan por fecha: basta leer las últimas para la campana.
-  for (const key of list.keys.slice(-20)) {
-    const raw = await env.TURNOS_KV.get(key.name);
-    if (!raw) continue;
-    try { notices.push(JSON.parse(raw)); } catch { /* ignorar aviso inválido */ }
-  }
-  return notices.sort((a, b) => String(b.at).localeCompare(String(a.at)));
 }
 
 async function readSeenState(env) {
@@ -72,12 +71,11 @@ async function markStaffSeen(env, scope) {
 }
 
 async function clearStaffNotices(env) {
-  const list = await env.TURNOS_KV.list({ prefix: PREFIX });
-  for (const key of list.keys) await env.TURNOS_KV.delete(key.name);
+  await env.TURNOS_KV.delete(NOTICES_KEY);
 }
 
 export {
-  PREFIX as STAFF_NOTICE_PREFIX,
+  NOTICES_KEY as STAFF_NOTICE_KEY,
   READ_KEY as STAFF_READ_KEY,
   addStaffNotice,
   listStaffNotices,

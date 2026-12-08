@@ -11,6 +11,7 @@ import { addStaffNotice } from '../staff-notices.js';
 import { businessParts } from '../business-time.js';
 import { readUnavailability } from '../unavailability-store.js';
 import { notifyWhatsApp, turnJoinedMessage, turnCancelledMessage, turnRenewedMessage, turnThanksMessage } from '../whatsapp.js';
+import { addStaffEvent, readClientSubs, writeClientSubs } from '../push-store.js';
 
 const STATE_KEY = 'queue_state_v2';
 const SERVICE_MINUTES = {
@@ -292,8 +293,7 @@ function removeTurn(state, barberId, code) {
 
 // Deja un aviso para que el worker lo envíe al equipo (nuevo, cancelado o renovado).
 async function recordStaffEvent(env, event) {
-  const key = 'staff_event_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
-  await env.TURNOS_KV.put(key, JSON.stringify(Object.assign({ at: new Date().toISOString() }, event)), { expirationTtl: 86400 });
+  await addStaffEvent(env, event);
 }
 
 // Despierta al worker para enviar el push de inmediato; si falla, el cron lo recoge.
@@ -463,17 +463,15 @@ export async function onRequestPost(context) {
     });
     await writeState(env, state);
     // Migrar la suscripción de notificaciones al código nuevo.
-    const oldSubKey = 'notify_sub_' + oldCode;
-    const storedSub = await env.TURNOS_KV.get(oldSubKey);
-    if (storedSub) {
-      try {
-        const sub = JSON.parse(storedSub);
-        sub.code = newCode;
-        sub.notifiedSoon = false;
-        sub.notifiedNow = false;
-        await env.TURNOS_KV.put('notify_sub_' + newCode, JSON.stringify(sub));
-        await env.TURNOS_KV.delete(oldSubKey);
-      } catch { /* ignorar suscripción inválida */ }
+    const subs = await readClientSubs(env);
+    if (subs[oldCode]) {
+      const sub = subs[oldCode];
+      delete subs[oldCode];
+      sub.code = newCode;
+      sub.notifiedSoon = false;
+      sub.notifiedNow = false;
+      subs[newCode] = sub;
+      await writeClientSubs(env, subs);
     }
     const renewClient = String((found.item.name || '') + ' ' + (found.item.lastName || '')).trim();
     await addStaffNotice(env, { type: 'renew', actor: staff ? 'equipo' : 'cliente', barberId, number: found.item.number, newNumber: nextNumber, code: newCode, client: renewClient, service: found.item.service || '' });
