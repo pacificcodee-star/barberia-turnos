@@ -251,7 +251,7 @@ async function runMilestones(env, state) {
       url: '/acceso'
     }, entry.barberId);
     const confirmUrl = String(env.APP_URL || 'https://barberia-turnos.pages.dev').replace(/\/+$/, '') + '/turno?code=' + encodeURIComponent(code);
-    await notifyWhatsApp(env, entry.item.phone, turnReminderMessage({ number: entry.item.number, url: confirmUrl }), { type: 'reminder', code, instance: barberInstances[entry.barberId] || '' });
+    await notifyWhatsApp(env, entry.item.phone, turnReminderMessage({ name: entry.item.name, number: entry.item.number, url: confirmUrl }), { type: 'reminder', code, instance: barberInstances[entry.barberId] || '' });
   }
   if (changed) await env.TURNOS_KV.put(MILESTONE_KEY, JSON.stringify(seen));
 }

@@ -492,7 +492,15 @@
     clearMyTurn();
     closeConfirm();
     setBusy(btnCancelTurn, false);
+    selectedBarberId = '';
+    barberSelect.value = '';
+    clearServiceSelection();
+    nameInput.value = '';
+    lastNameInput.value = '';
+    phoneInput.value = '';
+    clearFieldErrors();
     render();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   async function reassignMyTurn() {
