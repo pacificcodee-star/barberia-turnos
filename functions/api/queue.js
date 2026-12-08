@@ -9,6 +9,8 @@ import { verifySession } from '../auth-token.js';
 import { readConfig } from '../config-store.js';
 import { addStaffNotice } from '../staff-notices.js';
 import { businessParts } from '../business-time.js';
+import { readUnavailability } from '../unavailability-store.js';
+import { notifyWhatsApp, turnJoinedMessage, turnCancelledMessage, turnRenewedMessage, turnThanksMessage } from '../whatsapp.js';
 
 const STATE_KEY = 'queue_state_v2';
 const SERVICE_MINUTES = {
@@ -106,6 +108,25 @@ function specialPercent(config, date) {
   return rule ? Math.min(toInt(rule.percent), 200) : 0;
 }
 
+function estimatedWaitMinutes(barber) {
+  let minutes = 0;
+  if (barber.currentNumber > 0) {
+    const duration = toInt(barber.currentDuration) || 15;
+    const started = Date.parse(barber.currentStartedAt || '');
+    const elapsed = Number.isFinite(started) ? Math.max(0, Math.floor((Date.now() - started) / 60000)) : 0;
+    minutes += Math.max(0, duration - elapsed);
+  }
+  (barber.waiting || []).forEach((item) => { minutes += toInt(item.duration) || 15; });
+  return minutes;
+}
+
+async function sendWhatsApp(context, env, to, message, meta) {
+  if (!to || !message) return;
+  const task = notifyWhatsApp(env, to, message, meta);
+  if (context && typeof context.waitUntil === 'function') { context.waitUntil(task); return; }
+  await task;
+}
+
 function cleanService(service) {
   return String(service || '').replace(/\s+/g, ' ').trim().slice(0, 40);
 }
@@ -145,6 +166,7 @@ function normalizeBarber(b) {
   base.currentDuration = serviceDuration(base.currentService, b.currentDuration);
   base.currentStartedAt = typeof b.currentStartedAt === 'string' ? b.currentStartedAt : '';
   base.currentCode = typeof b.currentCode === 'string' ? cleanCode(b.currentCode) : '';
+  base.currentStatus = typeof b.currentStatus === 'string' ? b.currentStatus.slice(0, 20) : '';
   base.servedCount = toInt(b.servedCount);
   base.waiting = Array.isArray(b.waiting)
     ? b.waiting.map((item) => ({
@@ -155,6 +177,7 @@ function normalizeBarber(b) {
         service: typeof (item && item.service) === 'string' ? item.service.slice(0, 60) : '',
         duration: serviceDuration(item && item.service, item && item.duration),
         code: typeof (item && item.code) === 'string' ? cleanCode(item.code) : '',
+        confirmed: !!(item && item.confirmed === true),
         joinedAt: typeof (item && item.joinedAt) === 'string' ? item.joinedAt : ''
       })).filter((item) => item.number > 0)
     : [];
@@ -340,7 +363,17 @@ export async function onRequestPost(context) {
       }, 400);
     }
 
+    if (!staff) {
+      const now = businessParts(new Date());
+      const blocked = (await readUnavailability(env)).entries.some((entry) => {
+        return entry.barberId === barberId && entry.date === now.dateKey &&
+          now.minutes >= timeToMinutes(entry.start) && now.minutes < timeToMinutes(entry.end);
+      });
+      if (blocked) return json({ error: 'El barbero no está disponible en este horario.' }, 400);
+    }
+
     const barber = ensureBarber(state, barberId);
+    const wait = estimatedWaitMinutes(barber);
     const nextNumber = nextBarberNumber(state, barber);
     const code = cleanCode(body.code) || makeCode(barberId, nextNumber);
     barber.waiting.push({
@@ -351,11 +384,44 @@ export async function onRequestPost(context) {
       service,
       duration,
       code,
+      confirmed: false,
       joinedAt: new Date().toISOString()
     });
     await writeState(env, state);
     await addStaffNotice(env, { type: 'join', actor: staff ? 'equipo' : 'cliente', barberId, number: nextNumber, code, client: String(name + ' ' + lastName).trim(), service });
     await recordStaffEvent(env, { type: 'join', barberId, number: nextNumber, code, name: String(name + ' ' + lastName).trim(), service, notifyStaff: !staff, notifyClient: false });
+    wakeNotifier(context, env);
+    await sendWhatsApp(context, env, phone, turnJoinedMessage({ name, number: nextNumber, businessName: config.businessName, wait }), { type: 'join', code });
+    return json(state, 200);
+  }
+
+  // El cliente confirma que asistirá al turno.
+  if (action === 'confirm') {
+    if (!barberId) return json({ error: 'Falta el barbero.' }, 400);
+    const code = cleanCode(body.code);
+    if (!code) return json({ error: 'Falta el código del turno.' }, 400);
+    const barber = ensureBarber(state, barberId);
+    const waiting = barber.waiting.find((item) => cleanCode(item.code) === code);
+    let number = 0;
+    let client = '';
+    let service = '';
+    if (waiting) {
+      waiting.confirmed = true;
+      waiting.confirmedAt = new Date().toISOString();
+      number = waiting.number;
+      client = String((waiting.name || '') + ' ' + (waiting.lastName || '')).trim();
+      service = waiting.service || '';
+    } else if (cleanCode(barber.currentCode) === code && barber.currentNumber > 0) {
+      barber.currentStatus = 'atendiendo';
+      number = barber.currentNumber;
+      client = String((barber.currentName || '') + ' ' + (barber.currentLastName || '')).trim();
+      service = barber.currentService || '';
+    } else {
+      return json({ error: 'No encontramos ese turno.' }, 404);
+    }
+    await writeState(env, state);
+    await addStaffNotice(env, { type: 'confirm', actor: 'cliente', barberId, number, code, client, service });
+    await recordStaffEvent(env, { type: 'confirm', barberId, number, code, name: client, service, notifyStaff: true, notifyClient: false });
     wakeNotifier(context, env);
     return json(state, 200);
   }
@@ -376,10 +442,12 @@ export async function onRequestPost(context) {
       await addStaffNotice(env, { type: 'cancel', actor: staff ? 'equipo' : 'cliente', barberId, number: found.item.number, code: oldCode, client, service: found.item.service || '' });
       await recordStaffEvent(env, { type: 'cancel', barberId, number: found.item.number, code: oldCode, name: client, service: found.item.service || '', notifyStaff: true, notifyClient: !!staff });
       wakeNotifier(context, env);
+      await sendWhatsApp(context, env, found.item.phone, turnCancelledMessage({ name: found.item.name || 'Cliente', number: found.item.number }), { type: 'cancel', code: oldCode });
       return json(state, 200);
     }
 
     const barber = ensureBarber(state, barberId);
+    const wait = estimatedWaitMinutes(barber);
     const nextNumber = nextBarberNumber(state, barber);
     const newCode = cleanCode(body.newCode) || makeCode(barberId, nextNumber);
     const item = found.item;
@@ -411,6 +479,7 @@ export async function onRequestPost(context) {
     await addStaffNotice(env, { type: 'renew', actor: staff ? 'equipo' : 'cliente', barberId, number: found.item.number, newNumber: nextNumber, code: newCode, client: renewClient, service: found.item.service || '' });
     await recordStaffEvent(env, { type: 'renew', barberId, number: found.item.number, newNumber: nextNumber, code: newCode, name: renewClient, service: found.item.service || '', notifyStaff: !staff, notifyClient: false });
     wakeNotifier(context, env);
+    await sendWhatsApp(context, env, item.phone, turnRenewedMessage({ name: item.name || 'Cliente', newNumber: nextNumber, wait: wait }), { type: 'renew', code: newCode });
     return json({ state: state, number: nextNumber, code: newCode }, 200);
   }
 
@@ -448,7 +517,7 @@ export async function onRequestPost(context) {
       barber.currentDuration = serviceDuration(next.service, next.duration);
       barber.currentStartedAt = new Date().toISOString();
       barber.currentCode = next.code || '';
-      barber.currentStatus = 'llamado';
+      barber.currentStatus = next.confirmed ? 'atendiendo' : 'llamado';
     }
     await writeState(env, state);
     if (called) {
@@ -508,6 +577,7 @@ export async function onRequestPost(context) {
     if (!barberId) return json({ error: 'Falta el barbero.' }, 400);
     const barber = ensureBarber(state, barberId);
     let doneNotice = null;
+    let thanks = null;
     if (barber.currentNumber > 0) {
       const config = await readConfig(env);
       const priced = config.services.find((item) => item.name === barber.currentService);
@@ -535,6 +605,7 @@ export async function onRequestPost(context) {
         service: barber.currentService,
         price: finalPrice
       };
+      thanks = { phone: barber.currentPhone, name: doneNotice.client, code: doneNotice.code, businessName: config.businessName };
       barber.servedCount += 1;
       barber.currentNumber = 0;
       barber.currentName = '';
@@ -552,6 +623,7 @@ export async function onRequestPost(context) {
       await recordStaffEvent(env, Object.assign({ type: 'done', barberId, name: doneNotice.client, notifyStaff: true, notifyClient: false }, doneNotice));
       wakeNotifier(context, env);
     }
+    if (thanks) await sendWhatsApp(context, env, thanks.phone, turnThanksMessage({ businessName: thanks.businessName, name: thanks.name }), { type: 'thanks', code: thanks.code });
     return json(state, 200);
   }
 

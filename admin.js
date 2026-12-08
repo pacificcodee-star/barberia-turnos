@@ -27,6 +27,8 @@
   var turnsStatus = 'all';
   var turnsSearch = '';
   var lastStaffNotices = [];
+  var unavailabilityEntries = [];
+  var editingUnavailabilityId = '';
   var pollTimer = null;
   var busy = false;
   var knownWaiting = null;
@@ -241,6 +243,7 @@
         service: typeof (item && item.service) === 'string' ? item.service : '',
         duration: serviceDuration(item && item.service, item && item.duration),
         code: typeof (item && item.code) === 'string' ? item.code : '',
+        confirmed: !!(item && item.confirmed === true),
         joinedAt: typeof (item && item.joinedAt) === 'string' ? item.joinedAt : ''
       };
     }).filter(function (item) { return item.number > 0; }) : [];
@@ -366,6 +369,12 @@
 
   function dateKey(value) {
     return businessParts(value).dateKey;
+  }
+
+  function whatsappHref(value) {
+    var digits = String(value || '').replace(/\D/g, '');
+    if (digits.length === 10) digits = '57' + digits;
+    return digits ? 'https://wa.me/' + digits : '';
   }
 
   function specialDates() {
@@ -846,6 +855,15 @@
       info.appendChild(strong);
       info.appendChild(role);
       info.appendChild(acc);
+      if (b.whatsapp) {
+        var wa = document.createElement('a');
+        wa.className = 'wa-link';
+        wa.href = 'https://wa.me/' + b.whatsapp;
+        wa.target = '_blank';
+        wa.rel = 'noopener';
+        wa.textContent = 'WhatsApp +' + b.whatsapp;
+        info.appendChild(wa);
+      }
       cell.appendChild(avatar);
       cell.appendChild(info);
       person.appendChild(cell);
@@ -1044,17 +1062,18 @@
           barberId: b.id, barberName: b.name, number: bs.currentNumber,
           name: String(bs.currentName + ' ' + (bs.currentLastName || '')).trim() || 'Cliente',
           phone: bs.currentPhone || '', service: bs.currentService || 'Servicio por definir',
-          code: bs.currentCode || '', at: bs.currentStartedAt || ''
+          code: bs.currentCode || '', at: bs.currentStartedAt || '', barberWhatsapp: b.whatsapp || ''
         });
       }
       bs.waiting.forEach(function (item, index) {
         rows.push({
-          kind: 'waiting', status: 'waiting', statusLabel: 'En espera',
+          kind: 'waiting', status: 'waiting', statusLabel: item.confirmed ? 'Confirmado' : 'En espera',
+          confirmed: item.confirmed === true,
           barberId: b.id, barberName: b.name, number: item.number,
           name: String(item.name + ' ' + (item.lastName || '')).trim() || 'Cliente',
           phone: item.phone || '', service: item.service || 'Servicio por definir',
           code: item.code || '', at: item.joinedAt || '', first: index === 0,
-          hasCurrent: bs.currentNumber > 0
+          hasCurrent: bs.currentNumber > 0, barberWhatsapp: b.whatsapp || ''
         });
       });
     });
@@ -1066,7 +1085,7 @@
         barberId: s.barberId, barberName: (owner && owner.name) || s.barberName || 'Barbero',
         number: s.number, name: s.client || 'Cliente', phone: '',
         service: s.service || 'Servicio por definir', code: s.code || '', at: s.at || '',
-        price: toInt(s.price)
+        price: toInt(s.price), barberWhatsapp: (owner && owner.whatsapp) || ''
       });
     });
     var todayKey = dateKey(today);
@@ -1138,16 +1157,38 @@
       var client = document.createElement('td');
       var strong = document.createElement('strong');
       strong.textContent = row.name;
-      var small = document.createElement('small');
-      small.textContent = row.phone || (row.kind === 'sale' ? money(row.price) : 'Sin teléfono');
       client.appendChild(strong);
-      client.appendChild(small);
+      if (row.phone) {
+        var clientWa = document.createElement('a');
+        clientWa.className = 'wa-link';
+        clientWa.href = whatsappHref(row.phone);
+        clientWa.target = '_blank';
+        clientWa.rel = 'noopener';
+        clientWa.textContent = row.phone;
+        client.appendChild(clientWa);
+      } else {
+        var small = document.createElement('small');
+        small.textContent = row.kind === 'sale' ? money(row.price) : 'Sin teléfono';
+        client.appendChild(small);
+      }
       tr.appendChild(client);
       tr.appendChild(textCell(row.service));
-      tr.appendChild(textCell(row.barberName));
+      var barberCell = document.createElement('td');
+      barberCell.textContent = row.barberName;
+      if (row.barberWhatsapp) {
+        var barberWa = document.createElement('a');
+        barberWa.className = 'wa-link';
+        barberWa.href = whatsappHref(row.barberWhatsapp);
+        barberWa.target = '_blank';
+        barberWa.rel = 'noopener';
+        barberWa.textContent = 'WhatsApp';
+        barberCell.appendChild(document.createElement('br'));
+        barberCell.appendChild(barberWa);
+      }
+      tr.appendChild(barberCell);
       var status = document.createElement('td');
       var badge = document.createElement('span');
-      badge.className = 'badge-soft ' + (row.status === 'waiting' ? 'gold' : (row.status === 'current' ? 'blue' : 'green'));
+      badge.className = 'badge-soft ' + (row.confirmed ? 'blue' : (row.status === 'waiting' ? 'gold' : (row.status === 'current' ? 'blue' : 'green')));
       badge.textContent = row.statusLabel;
       status.appendChild(badge);
       tr.appendChild(status);
@@ -1207,6 +1248,90 @@
     }
   }
 
+  function unavailabilityDateLabel(value) {
+    var date = new Date(String(value) + 'T12:00:00Z');
+    if (Number.isNaN(date.getTime())) return value || '—';
+    return new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeZone: 'America/Bogota' }).format(date);
+  }
+
+  function visibleUnavailability() {
+    if (isBusiness()) return unavailabilityEntries;
+    var own = currentUser().barberId;
+    return unavailabilityEntries.filter(function (entry) { return entry.barberId === own; });
+  }
+
+  function renderUnavailability() {
+    var select = $('unavailability-barber');
+    if (!select) return;
+    fillSelect(select, turnBarbers().map(function (b) { return { value: b.id, label: b.name }; }), select.value);
+    if (!isBusiness()) select.value = currentUser().barberId || '';
+    $('unavailability-barber-field').hidden = !isBusiness();
+    $('unavailability-save').disabled = !turnBarbers().length;
+
+    var list = visibleUnavailability();
+    setText('unavailability-count', String(list.length));
+    var body = $('unavailability-rows');
+    body.innerHTML = '';
+    if (!list.length) {
+      body.innerHTML = '<tr><td colspan="5" class="dash-empty-row">Sin bloqueos programados.</td></tr>';
+      return;
+    }
+    list.forEach(function (entry) {
+      var tr = document.createElement('tr');
+      var owner = getBarber(entry.barberId);
+      tr.appendChild(textCell(owner ? owner.name : entry.barberId));
+      tr.appendChild(textCell(unavailabilityDateLabel(entry.date)));
+      tr.appendChild(textCell(entry.start + ' – ' + entry.end));
+      tr.appendChild(textCell(entry.note || '—'));
+      var actions = document.createElement('td');
+      actions.className = 'dash-row-actions';
+      var edit = document.createElement('button');
+      edit.type = 'button';
+      edit.className = 'btn btn-ghost btn-small';
+      edit.dataset.action = 'edit-unavailability';
+      edit.dataset.id = entry.id;
+      edit.textContent = 'Editar';
+      var del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'btn btn-danger-ghost btn-small';
+      del.dataset.action = 'delete-unavailability';
+      del.dataset.id = entry.id;
+      del.textContent = 'Eliminar';
+      actions.appendChild(edit);
+      actions.appendChild(del);
+      tr.appendChild(actions);
+      body.appendChild(tr);
+    });
+  }
+
+  function editUnavailability(id) {
+    var entry = unavailabilityEntries.filter(function (item) { return item.id === id; })[0];
+    if (!entry) return;
+    editingUnavailabilityId = id;
+    $('unavailability-id').value = id;
+    $('unavailability-barber').value = entry.barberId;
+    $('unavailability-date').value = entry.date;
+    $('unavailability-start').value = entry.start;
+    $('unavailability-end').value = entry.end;
+    $('unavailability-note').value = entry.note || '';
+    $('unavailability-cancel').hidden = false;
+    $('unavailability-form-title').textContent = 'Editar bloqueo';
+    $('unavailability-save').querySelector('.btn-label').textContent = 'Guardar cambios';
+    $('unavailability-date').focus();
+  }
+
+  function resetUnavailabilityForm() {
+    editingUnavailabilityId = '';
+    $('unavailability-form').reset();
+    $('unavailability-id').value = '';
+    $('unavailability-start').value = '09:00';
+    $('unavailability-end').value = '12:00';
+    $('unavailability-cancel').hidden = true;
+    $('unavailability-form-title').textContent = 'Nuevo bloqueo';
+    $('unavailability-save').querySelector('.btn-label').textContent = 'Guardar bloqueo';
+    $('unavailability-error').textContent = '';
+  }
+
   function renderReports() {
     var sales = scopedSales();
     var range = $('report-range') ? $('report-range').value : '7';
@@ -1253,6 +1378,7 @@
   function renderModule(name) {
     try {
       if (name === 'turnos') { renderTurnos(); return; }
+      if (name === 'indisponibilidad') { renderUnavailability(); return; }
       if (name === 'barberos') { renderBarberTable(); return; }
       if (name === 'servicios') { renderServiceTable(); renderSpecialDates(); return; }
       if (name === 'configuracion') { renderConfigForm(); return; }
@@ -1384,6 +1510,7 @@
     var titles = {
       inicio: ['Panel', 'Resumen', isBusiness() ? 'Ganancias y desempeño del negocio.' : 'Tus ganancias, tu fila y tus reportes.'],
       turnos: ['Turnos', 'Fila', 'Gestiona los turnos del día.'],
+      indisponibilidad: ['Indisponibilidad', 'Disponibilidad', 'Bloquea días u horas en que un barbero no atiende.'],
       barberos: ['Barberos', 'Equipo', 'Registra barberos, fotos y accesos al panel.'],
       servicios: ['Servicios', 'Catálogo', 'Precios y duraciones usados al sacar un turno.'],
       configuracion: ['Configuración', 'Negocio', 'Datos públicos y preferencias de Turniqo.'],
@@ -1470,11 +1597,13 @@
       var fetched = await Promise.all([
         request(QUEUE_URL),
         request(STAFF_NOTIFY_URL, { headers: authHeaders() }).catch(function () { return null; }),
-        isBusiness() ? request(USERS_URL, { headers: authHeaders() }).catch(function () { return { users: [] }; }) : Promise.resolve({ users: [] })
+        isBusiness() ? request(USERS_URL, { headers: authHeaders() }).catch(function () { return { users: [] }; }) : Promise.resolve({ users: [] }),
+        request('/api/unavailability', { headers: authHeaders() }).catch(function () { return { entries: [] }; })
       ]);
       state = normalizeState(fetched[0]);
       if (fetched[1]) applyStaffNotices(fetched[1]);
       users = fetched[2].users || [];
+      unavailabilityEntries = fetched[3].entries || [];
       ensureSelection();
       renderAll();
       startPolling();
@@ -1702,6 +1831,7 @@
     $('barber-id').value = id;
     $('barber-name').value = b.name || '';
     $('barber-role').value = b.role || '';
+    $('barber-whatsapp').value = b.whatsapp || '';
     setBarberPhoto(b.photo || '');
     $('barber-active').checked = b.active !== false;
     var access = userForBarber(id);
@@ -1725,6 +1855,7 @@
     $('barber-id').value = '';
     setBarberPhoto('');
     $('barber-active').checked = true;
+    $('barber-whatsapp').value = '';
     $('barber-username').value = '';
     $('barber-password').value = '';
     $('barber-password').placeholder = 'Mínimo 6 caracteres';
@@ -1982,7 +2113,8 @@
       var name = $('barber-name').value.trim();
       if (!name) { $('barber-error').textContent = 'Escribe el nombre del barbero.'; $('barber-name').focus(); return; }
       var id = editingBarberId || slug(name) || ('b_' + Date.now().toString(36));
-      var accessUser = $('barber-username').value.trim().toLowerCase();
+      var whatsapp = $('barber-whatsapp').value.replace(/\D/g, '');
+      var accessUser = $('barber-username').value.trim().toLowerCase() || whatsapp;
       var accessPass = $('barber-password').value;
       var existingAccess = userForBarber(id);
       if (accessUser || accessPass) {
@@ -2000,6 +2132,7 @@
         name: name,
         role: $('barber-role').value.trim(),
         photo: $('barber-photo').value.trim(),
+        whatsapp: whatsapp,
         active: $('barber-active').checked
       };
       if (existing) next[next.indexOf(existing)] = barber;
@@ -2179,6 +2312,56 @@
       }
     });
 
+    $('unavailability-cancel').addEventListener('click', resetUnavailabilityForm);
+    $('unavailability-form').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      $('unavailability-error').textContent = '';
+      var barberId = isBusiness() ? $('unavailability-barber').value : (currentUser().barberId || '');
+      var date = $('unavailability-date').value;
+      var start = $('unavailability-start').value;
+      var end = $('unavailability-end').value;
+      var note = $('unavailability-note').value.trim();
+      if (!barberId || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !start || !end) {
+        $('unavailability-error').textContent = 'Completa barbero, día y horas.';
+        return;
+      }
+      if (end <= start) {
+        $('unavailability-error').textContent = 'La hora final debe ser mayor que la inicial.';
+        $('unavailability-end').focus();
+        return;
+      }
+      var id = editingUnavailabilityId || (barberId + '-' + date + '-' + start.replace(':', ''));
+      setBusy($('unavailability-save'), true);
+      try {
+        var data = await request('/api/unavailability', {
+          method: 'POST',
+          body: { token: session.token, action: 'save', entry: { id: id, barberId: barberId, date: date, start: start, end: end, note: note } }
+        });
+        unavailabilityEntries = Array.isArray(data.entries) ? data.entries : [];
+        resetUnavailabilityForm();
+        renderUnavailability();
+        toast('Bloqueo guardado.');
+      } catch (err) {
+        $('unavailability-error').textContent = err.message || 'No se pudo guardar el bloqueo.';
+      } finally { setBusy($('unavailability-save'), false); }
+    });
+    $('unavailability-rows').addEventListener('click', async function (e) {
+      var btn = e.target.closest ? e.target.closest('button[data-action]') : null;
+      if (!btn) return;
+      var id = btn.dataset.id;
+      if (btn.dataset.action === 'edit-unavailability') { editUnavailability(id); return; }
+      if (btn.dataset.action === 'delete-unavailability') {
+        if (!window.confirm('¿Eliminar este bloqueo?')) return;
+        try {
+          var data = await request('/api/unavailability', { method: 'POST', body: { token: session.token, action: 'delete', id: id } });
+          unavailabilityEntries = Array.isArray(data.entries) ? data.entries : [];
+          resetUnavailabilityForm();
+          renderUnavailability();
+          toast('Bloqueo eliminado.');
+        } catch (err) { handleError(err, 'No se pudo eliminar el bloqueo.'); }
+      }
+    });
+
     $('config-logo-file').addEventListener('change', async function () {
       var file = this.files && this.files[0];
       this.value = '';
@@ -2195,6 +2378,9 @@
       this.value = this.value.replace(/[^\d+\s()-]/g, '');
     });
     $('turn-create-phone').addEventListener('input', function () {
+      this.value = this.value.replace(/[^\d+\s-]/g, '');
+    });
+    $('barber-whatsapp').addEventListener('input', function () {
       this.value = this.value.replace(/[^\d+\s-]/g, '');
     });
 

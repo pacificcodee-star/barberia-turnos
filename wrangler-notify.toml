@@ -9,3 +9,6 @@ preview_id = "f22d58a2465140e59c7621493ed8bbf1"
 
 [triggers]
 crons = ["*/1 * * * *"]
+
+[vars]
+APP_URL = "https://barberia-turnos.pages.dev"

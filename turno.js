@@ -43,6 +43,7 @@
   var tCodigo = document.getElementById('t-codigo');
   var btnCopiar = document.getElementById('btn-copiar');
   var btnRefrescar = document.getElementById('btn-refrescar');
+  var btnConfirmar = document.getElementById('btn-confirmar');
 
   function toInt(v) { var n = Number(v); return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0; }
   function cleanCode(v) { return String(v || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 24); }
@@ -88,6 +89,7 @@
         service: typeof item.service === 'string' ? item.service : '',
         duration: serviceDuration(item.service, item.duration),
         code: typeof item.code === 'string' ? cleanCode(item.code) : '',
+        confirmed: item.confirmed === true,
         joinedAt: typeof item.joinedAt === 'string' ? item.joinedAt : ''
       };
     }).filter(function (item) { return item.number > 0; }) : [];
@@ -147,7 +149,7 @@
       for (var j = 0; j < bs.waiting.length; j++) {
         var item = bs.waiting[j];
         if (cleanCode(item.code) === needle) {
-          return { type: 'waiting', barber: b, barberState: bs, number: item.number, name: item.name, lastName: item.lastName, phone: item.phone, service: item.service, duration: item.duration, code: item.code, ahead: j };
+          return { type: 'waiting', barber: b, barberId: b.id, barberState: bs, number: item.number, name: item.name, lastName: item.lastName, phone: item.phone, service: item.service, duration: item.duration, code: item.code, confirmed: item.confirmed === true, ahead: j };
         }
       }
     }
@@ -187,7 +189,9 @@
       var ahead = result.ahead;
       tEstadoTexto.textContent = ahead === 0 ? 'Eres el siguiente' : 'Estás en la lista';
       tPosicion.textContent = ahead === 0 ? 'Eres el siguiente. Prepárate.' : (ahead === 1 ? 'Hay 1 persona delante de ti.' : 'Hay ' + ahead + ' personas delante de ti.');
+      if (result.confirmed) tEstadoTexto.textContent = 'Asistencia confirmada';
     }
+    if (btnConfirmar) btnConfirmar.hidden = !(result.type === 'waiting' && !result.confirmed);
 
     tCodigo.textContent = result.code;
     tQr.src = qrUrl(result.code);
@@ -236,6 +240,24 @@
   }
   if (btnRefrescar) {
     btnRefrescar.addEventListener('click', function () { refresh(); });
+  }
+  if (btnConfirmar) {
+    btnConfirmar.addEventListener('click', async function () {
+      var result = findTurnByCode(currentCode);
+      if (!result || result.type !== 'waiting' || !result.barberId) return;
+      btnConfirmar.disabled = true;
+      try {
+        var res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify({ action: 'confirm', barberId: result.barberId, code: result.code })
+        });
+        if (!res.ok) throw new Error('No se pudo confirmar.');
+        await refresh();
+      } catch (e) {
+        if (tEstadoTexto) tEstadoTexto.textContent = 'No se pudo confirmar la asistencia. Intenta de nuevo.';
+      } finally { btnConfirmar.disabled = false; }
+    });
   }
 
   async function init() {

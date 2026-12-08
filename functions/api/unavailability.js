@@ -1,0 +1,60 @@
+/** Cloudflare Pages Function: /api/unavailability (bloqueos por barbero). */
+import { verifyToken } from '../session.js';
+import { readUnavailability, writeUnavailability, normalizeEntry } from '../unavailability-store.js';
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store, no-cache, must-revalidate',
+      'Pragma': 'no-cache'
+    }
+  });
+}
+
+function tokenFrom(request, body) {
+  const header = String(request.headers.get('Authorization') || '');
+  if (/^Bearer\s+/i.test(header)) return header.replace(/^Bearer\s+/i, '').trim();
+  return String((body && body.token) || '') || new URL(request.url).searchParams.get('token') || '';
+}
+
+export async function onRequestGet(context) {
+  const { env } = context;
+  if (!env.TURNOS_KV) return json({ error: 'Falta el binding TURNOS_KV.' }, 500);
+  const data = await readUnavailability(env);
+  return json({ entries: data.entries }, 200);
+}
+
+export async function onRequestPost(context) {
+  const { request, env } = context;
+  if (!env.TURNOS_KV) return json({ error: 'Falta el binding TURNOS_KV.' }, 500);
+  const body = await request.json().catch(() => ({}));
+  const session = await verifyToken(tokenFrom(request, body), env);
+  if (!session) return json({ error: 'Inicia sesión para cambiar tu disponibilidad.' }, 401);
+  const isBarber = session.role !== 'negocio';
+  const action = String(body.action || 'save');
+
+  const current = await readUnavailability(env);
+
+  if (action === 'save') {
+    const entry = normalizeEntry(body.entry);
+    if (!entry) return json({ error: 'Revisa la fecha y las horas: la salida debe ser mayor que la entrada.' }, 400);
+    if (isBarber && entry.barberId !== session.barberId) return json({ error: 'Solo puedes bloquearte a ti mismo.' }, 403);
+    const entries = current.entries.filter((item) => item.id !== entry.id && !(item.barberId === entry.barberId && item.date === entry.date && item.start === entry.start));
+    entries.push(entry);
+    const saved = await writeUnavailability(env, { entries });
+    return json({ entries: saved.entries }, 200);
+  }
+
+  if (action === 'delete') {
+    const id = String(body.id || '');
+    const target = current.entries.find((item) => item.id === id);
+    if (!target) return json({ error: 'Bloqueo no encontrado.' }, 404);
+    if (isBarber && target.barberId !== session.barberId) return json({ error: 'Solo puedes quitar tus propios bloqueos.' }, 403);
+    const saved = await writeUnavailability(env, { entries: current.entries.filter((item) => item.id !== id) });
+    return json({ entries: saved.entries }, 200);
+  }
+
+  return json({ error: 'Acción inválida.' }, 400);
+}

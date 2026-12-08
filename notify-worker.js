@@ -3,6 +3,7 @@
  * cuando faltan 15 minutos (o cuando ya llegó el turno).
  */
 import { addStaffNotice } from './functions/staff-notices.js';
+import { notifyWhatsApp, turnReminderMessage } from './functions/whatsapp.js';
 
 const STATE_KEY = 'queue_state_v2';
 const SUB_PREFIX = 'notify_sub_';
@@ -249,6 +250,8 @@ async function runMilestones(env, state) {
       tag: 'staff-soon-' + code,
       url: '/acceso'
     }, entry.barberId);
+    const confirmUrl = String(env.APP_URL || 'https://barberia-turnos.pages.dev').replace(/\/+$/, '') + '/turno?code=' + encodeURIComponent(code);
+    await notifyWhatsApp(env, entry.item.phone, turnReminderMessage({ number: entry.item.number, url: confirmUrl }), { type: 'reminder', code });
   }
   if (changed) await env.TURNOS_KV.put(MILESTONE_KEY, JSON.stringify(seen));
 }

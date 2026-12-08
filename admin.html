@@ -97,6 +97,10 @@
             <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
             <span>Turnos</span>
           </button>
+          <button type="button" class="dash-nav-item" data-module="indisponibilidad">
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><rect x="3" y="4.5" width="14" height="12.5" rx="1.5" stroke="currentColor" stroke-width="1.5"/><path d="M3 8h14M6.5 2.5v3M13.5 2.5v3M6.5 12h7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            <span>Indisponibilidad</span>
+          </button>
           <button type="button" class="dash-nav-item" data-module="barberos" data-role="business">
             <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><circle cx="10" cy="7" r="3" stroke="currentColor" stroke-width="1.5"/><path d="M4 17c0-3 2.7-5 6-5s6 2 6 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
             <span>Barberos</span>
@@ -368,6 +372,10 @@
                 <label class="field-label" for="barber-role">Especialidad <span class="field-optional">Opcional</span></label>
                 <input class="input" id="barber-role" maxlength="60" placeholder="Ej. Cortes clásicos y fade">
               </div>
+              <div class="field">
+                <label class="field-label" for="barber-whatsapp">WhatsApp <span class="field-optional">Opcional</span></label>
+                <input class="input" id="barber-whatsapp" type="tel" inputmode="tel" maxlength="20" placeholder="573001234567">
+              </div>
             </div>
             <label class="dash-check"><input type="checkbox" id="barber-active" checked> <span>Disponible para recibir turnos</span></label>
 
@@ -505,6 +513,69 @@
             </table>
           </div>
         </article>
+      </section>
+
+      <section class="dash-module" id="module-indisponibilidad" data-module-panel="indisponibilidad" hidden>
+        <div class="dash-grid dash-grid-two">
+          <article class="dash-card dash-card-split">
+            <div class="dash-card-head">
+              <div class="dash-card-heading">
+                <span class="head-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="16" height="16" fill="none"><rect x="3" y="4.5" width="14" height="12.5" rx="1.5" stroke="currentColor" stroke-width="1.5"/><path d="M3 8h14M6.5 2.5v3M13.5 2.5v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="m7.5 12 5-2.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>
+                <h2 class="dash-card-title" id="unavailability-form-title">Nuevo bloqueo</h2>
+              </div>
+            </div>
+            <div class="dash-card-body">
+              <p class="dash-card-desc">Marca el día y las horas en que el barbero no atenderá.</p>
+              <form id="unavailability-form" class="dash-form" novalidate>
+                <input type="hidden" id="unavailability-id" value="">
+                <div class="dash-form-grid">
+                  <div class="field" id="unavailability-barber-field">
+                    <label class="field-label" for="unavailability-barber">Barbero</label>
+                    <select class="input" id="unavailability-barber"></select>
+                  </div>
+                  <div class="field">
+                    <label class="field-label" for="unavailability-date">Día</label>
+                    <input class="input" id="unavailability-date" type="date" required>
+                  </div>
+                  <div class="field">
+                    <label class="field-label" for="unavailability-start">Desde</label>
+                    <input class="input" id="unavailability-start" type="time" value="09:00" required>
+                  </div>
+                  <div class="field">
+                    <label class="field-label" for="unavailability-end">Hasta</label>
+                    <input class="input" id="unavailability-end" type="time" value="12:00" required>
+                  </div>
+                  <div class="field dash-field-full">
+                    <label class="field-label" for="unavailability-note">Motivo <span class="field-optional">Opcional</span></label>
+                    <input class="input" id="unavailability-note" maxlength="80" placeholder="Ej. cita médica">
+                  </div>
+                </div>
+                <div class="dash-actions">
+                  <button type="submit" class="btn btn-primary" id="unavailability-save"><span class="btn-label">Guardar bloqueo</span></button>
+                  <button type="button" class="btn btn-ghost btn-small" id="unavailability-cancel" hidden>Cancelar edición</button>
+                </div>
+                <p class="field-error" id="unavailability-error" role="alert" aria-live="polite"></p>
+              </form>
+            </div>
+          </article>
+
+          <article class="dash-card dash-card-split">
+            <div class="dash-card-head">
+              <div class="dash-card-heading">
+                <span class="head-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="16" height="16" fill="none"><path d="M3 5h14M3 10h14M3 15h9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>
+                <h2 class="dash-card-title">Bloqueos programados</h2>
+              </div>
+              <span class="badge-soft" id="unavailability-count">0</span>
+            </div>
+            <div class="dash-table-wrap">
+              <table class="dash-table">
+                <caption class="visually-hidden">Bloqueos de disponibilidad</caption>
+                <thead><tr><th scope="col">Barbero</th><th scope="col">Día</th><th scope="col">Horas</th><th scope="col">Motivo</th><th scope="col"><span class="visually-hidden">Acciones</span></th></tr></thead>
+                <tbody id="unavailability-rows"></tbody>
+              </table>
+            </div>
+          </article>
+        </div>
       </section>
 
       <section class="dash-module" id="module-servicios" data-module-panel="servicios" data-role="business" hidden>

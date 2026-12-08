@@ -5,6 +5,7 @@
  */
 import { signSession } from '../auth-token.js';
 import { readUsers, verifyPassword } from '../auth-store.js';
+import { readConfig } from '../config-store.js';
 
 const SESSION_HOURS = 12;
 
@@ -29,7 +30,16 @@ export async function onRequestPost(context) {
   if (!username || !password) return json({ error: 'Ingresa tu usuario y contraseña.' }, 400);
 
   const users = await readUsers(env);
-  const user = users.find((u) => u.username === username);
+  let user = users.find((u) => u.username === username);
+  // El barbero también puede entrar con el número de WhatsApp que tiene en su ficha.
+  if (!user) {
+    const digits = username.replace(/\D/g, '');
+    if (digits) {
+      const cfg = await readConfig(env);
+      const barber = (cfg.barbers || []).find((b) => String(b.whatsapp || '').replace(/\D/g, '') === digits);
+      if (barber) user = users.find((u) => u.role === 'barbero' && u.barberId === barber.id);
+    }
+  }
   if (!user || !(await verifyPassword(password, user))) {
     return json({ error: 'Usuario o contraseña incorrectos.' }, 401);
   }

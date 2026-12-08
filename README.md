@@ -33,7 +33,8 @@ Para rotar la contraseña de `root`, regenera `salt` + `hash` con PBKDF2-SHA-256
 ### Panel `/acceso`
 
 - **Dashboard:** tarjetas de ventas de hoy, servicios realizados, clientes en espera y ventas del mes; gráfica de 7 días con puntas redondeadas; estado de las filas; turnos de hoy; últimas ventas y servicios más vendidos. El barbero conserva su atención en vivo.
-- **Turnos:** filtros por barbero, estado y búsqueda; contadores de pendientes, llamados, atendiendo, atendidos y cancelados; alta manual de turnos; y tabla con acciones para llamar, atender, terminar, cancelar o marcar que el cliente no asistió.
+- **Turnos:** filtros por barbero, estado y búsqueda; contadores de pendientes, llamados, atendiendo, atendidos y cancelados; alta manual de turnos; y tabla con acciones para llamar, atender, terminar, cancelar o marcar que el cliente no asistió. Incluye enlaces directos de WhatsApp del cliente y del barbero.
+- **Indisponibilidad:** cada barbero (o el negocio) bloquea un día y un rango de horas en que no atenderá; la página pública lo muestra como no disponible y el servidor rechaza turnos en ese rango.
 - **Barberos:** tabla de equipo con foto, especialidad, servicios realizados, pendiente en fila, estado y acciones; alta y edición en ventana emergente, activar/inactivar conservando el acceso y gestión del acceso al panel (usuario y contraseña).
 - **Servicios:** alta, edición, precio, duración, eliminación y precios especiales por fecha (aumento porcentual aplicado al turno y a la venta).
 - **Configuración:** nombre visible, teléfono, dirección, logo subido desde el panel y horario personalizado por día (apertura, cierre o cerrado). Los horarios se interpretan siempre en hora de Colombia (`America/Bogota`), sin importar la hora del dispositivo o del servidor.
@@ -91,6 +92,8 @@ Binding: `TURNOS_KV` (namespace `barberia-turnos-kv`).
 | `staff_event_<id>` | Avisos push pendientes para el equipo o el cliente. |
 | `staff_notice_<id>` | Historial de avisos de la campana del equipo. |
 | `staff_read_state_v1` | Última lectura de avisos por negocio o barbero. |
+| `barber_unavailability_v1` | Bloqueos de día y horas por barbero. |
+| `whatsapp_pending_<id>` | Mensajes de WhatsApp que no se pudieron enviar (7 días). |
 
 ## APIs
 
@@ -110,6 +113,8 @@ Binding: `TURNOS_KV` (namespace `barberia-turnos-kv`).
 | `DELETE /api/staff-notify` | Baja de la suscripción push del equipo. |
 | `GET /api/staff-notifications` | Historial y avisos sin leer de la campana del equipo. |
 | `POST /api/staff-notifications` | Marca los avisos como leídos o los limpia. |
+| `GET /api/unavailability` | Bloqueos de disponibilidad por barbero. |
+| `POST /api/unavailability` | Guarda o elimina un bloqueo (requiere sesión). |
 
 El token se envía como `Authorization: Bearer <token>` (o en `token` para las rutas que lo aceptan). Las acciones `next`, `done` y `reset` validan sesión; un barbero solo puede actuar sobre su `barberId`.
 
@@ -133,6 +138,16 @@ wrangler pages deploy . --project-name=barberia-turnos --branch=main --commit-di
 ```
 
 Configura `AUTH_SECRET` (recomendado) o `ADMIN_PIN` como variable/secreto del proyecto para firmar sesiones. Si cambias ese valor, las sesiones activas quedan invalidadas.
+
+## WhatsApp
+
+Los mensajes (turno nuevo, cancelado, renovado, espera estimada, aviso de 15 minutos y agradecimiento) se envían con **Evolution API** o **Meta Cloud API** si están configuradas en Cloudflare:
+
+- Evolution: `WHATSAPP_API_URL`, `WHATSAPP_API_KEY`, `WHATSAPP_INSTANCE`.
+- Meta Cloud: `WHATSAPP_CLOUD_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`.
+- Opcional: `WHATSAPP_DEFAULT_COUNTRY=57`.
+
+Sin canal configurado, el mensaje no se envía y queda guardado en KV como pendiente. El barbero también puede iniciar sesión con el número de WhatsApp de su ficha.
 
 ## Notificaciones
 

@@ -46,6 +46,7 @@ function normalizeBarber(b) {
     name,
     role: cleanText(b.role, 60),
     photo: /^(https?:\/\/|\/|data:image\/)/i.test(photo) ? photo : '',
+    whatsapp: String(b.whatsapp || '').replace(/\D/g, '').slice(0, 15),
     active: b.active !== false
   };
 }

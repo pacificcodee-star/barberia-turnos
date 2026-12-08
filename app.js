@@ -26,6 +26,7 @@
     schedule: { days: [] }
   };
   var BARBERS = CONFIG.barbers.filter(function (b) { return b.active !== false; });
+  var UNAVAILABILITY = [];
 
   var state = { lastNumber: 0, barbers: {} };
   var selectedBarberId = '';
@@ -69,6 +70,7 @@
   var btnAnother = document.getElementById('btn-otro-turno');
   var btnCancelTurn = document.getElementById('btn-cancelar-turno');
   var btnReassignTurn = document.getElementById('btn-reasignar-turno');
+  var btnConfirmTurn = document.getElementById('btn-confirmar-turno');
   var confirmModal = document.getElementById('confirm-modal');
   var confirmTitle = document.getElementById('confirm-title');
   var confirmMessage = document.getElementById('confirm-message');
@@ -149,6 +151,7 @@
         service: typeof item.service === 'string' ? item.service : '',
         duration: toInt(item.duration) || serviceDuration(item.service),
         code: typeof item.code === 'string' ? cleanCode(item.code) : '',
+        confirmed: item.confirmed === true,
         joinedAt: typeof item.joinedAt === 'string' ? item.joinedAt : ''
       };
     }).filter(function (item) { return item.number > 0; }) : [];
@@ -298,6 +301,26 @@
   function serviceTooLong(duration) {
     var remaining = minutesUntilClose();
     return remaining !== Infinity && Number(duration || 15) > remaining;
+  }
+
+  function barberUnavailableNow(barberId) {
+    if (!barberId) return false;
+    var now = businessParts(new Date());
+    return (Array.isArray(UNAVAILABILITY) ? UNAVAILABILITY : []).some(function (entry) {
+      if (!entry || entry.barberId !== barberId || entry.date !== now.dateKey) return false;
+      var start = timeToMinutes(entry.start);
+      var end = timeToMinutes(entry.end);
+      return now.minutes >= start && now.minutes < end;
+    });
+  }
+
+  async function loadUnavailability() {
+    try {
+      var res = await fetch('/api/unavailability', { headers: { 'Accept': 'application/json' }, cache: 'no-store' });
+      if (!res.ok) return;
+      var data = await res.json();
+      UNAVAILABILITY = Array.isArray(data.entries) ? data.entries : [];
+    } catch (e) { /* se conserva la última copia */ }
   }
 
   function renderSchedule() {
@@ -562,12 +585,13 @@
       var bs = getBarberState(b.id);
       var isBusy = bs.currentNumber > 0;
       var waiting = bs.waiting.length;
+      var available = isOpenNow() && !barberUnavailableNow(b.id);
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'barber-card';
       btn.setAttribute('aria-pressed', selectedBarberId === b.id ? 'true' : 'false');
       btn.dataset.barberId = b.id;
-      btn.setAttribute('aria-label', !isOpenNow() ? b.name + ', no disponible' : (selectedBarberId === b.id ? 'Seleccionado: ' : 'Seleccionar a ') + b.name);
+      btn.setAttribute('aria-label', !available ? b.name + ', no disponible' : (selectedBarberId === b.id ? 'Seleccionado: ' : 'Seleccionar a ') + b.name);
 
       var head = document.createElement('div');
       head.className = 'barber-card-head';
@@ -604,7 +628,6 @@
 
       head.appendChild(photoWrap); head.appendChild(infoWrap); head.appendChild(mark);
 
-      var available = isOpenNow();
       btn.setAttribute('aria-disabled', available ? 'false' : 'true');
       if (!available) btn.classList.add('is-unavailable');
       var meta = document.createElement('div');
@@ -613,7 +636,7 @@
         '<span class="barber-meta-item"><span class="barber-meta-value">' + waiting + '</span><span class="barber-meta-label">en espera</span></span>';
 
       btn.appendChild(head); btn.appendChild(meta);
-      btn.addEventListener('click', function () { if (isOpenNow()) selectBarber(b.id, true); });
+      btn.addEventListener('click', function () { if (available) selectBarber(b.id, true); });
       barberGrid.appendChild(btn);
     });
   }
@@ -718,9 +741,11 @@
     if (myPositionEl) myPositionEl.textContent = '';
 
     var waitingIndex = -1;
+    var waitingItem = null;
     for (var i = 0; i < bs.waiting.length; i++) {
-      if (bs.waiting[i].number === mine.number) { waitingIndex = i; break; }
+      if (bs.waiting[i].number === mine.number) { waitingIndex = i; waitingItem = bs.waiting[i]; break; }
     }
+    if (btnConfirmTurn) btnConfirmTurn.hidden = !waitingItem || waitingItem.confirmed === true;
 
     if (bs.currentNumber === mine.number) {
       if (myStatusEl) myStatusEl.classList.add('is-ready');
@@ -729,7 +754,7 @@
     } else if (waitingIndex >= 0) {
       var ahead = waitingIndex;
       var aheadText = ahead === 0 ? 'Eres el siguiente. Prepárate.' : (ahead === 1 ? 'Hay 1 persona delante de ti.' : 'Hay ' + ahead + ' personas delante de ti.');
-      if (myStatusText) myStatusText.textContent = waitingIndex === 0 ? 'Eres el siguiente' : 'Estás en la lista';
+      if (myStatusText) myStatusText.textContent = waitingItem && waitingItem.confirmed ? 'Asistencia confirmada' : (waitingIndex === 0 ? 'Eres el siguiente' : 'Estás en la lista');
       if (myPositionEl) myPositionEl.textContent = aheadText;
     } else if (bs.lastNumber === 0 && bs.currentNumber === 0 && bs.waiting.length === 0 && bs.servedCount === 0) {
       if (myStatusText) myStatusText.textContent = 'La fila se reinició.';
@@ -750,7 +775,7 @@
   }
 
   function selectBarber(id, scroll) {
-    if (!isOpenNow()) return;
+    if (!isOpenNow() || barberUnavailableNow(id)) return;
     selectedBarberId = id;
     barberSelect.value = id;
     clearFieldErrors();
@@ -970,6 +995,20 @@
       });
     });
   }
+  if (btnConfirmTurn) {
+    btnConfirmTurn.addEventListener('click', async function () {
+      var mine = getMyTurn();
+      if (!mine) return;
+      setBusy(btnConfirmTurn, true);
+      try {
+        state = await apiPost({ action: 'confirm', barberId: mine.barberId, code: mine.code });
+        saveLocal(state);
+        render();
+      } catch (e) {
+        if (formError) formError.textContent = e && e.message ? e.message : 'No se pudo confirmar la asistencia.';
+      } finally { setBusy(btnConfirmTurn, false); }
+    });
+  }
   if (btnReassignTurn) {
     btnReassignTurn.addEventListener('click', function () {
       var mine = getMyTurn();
@@ -1034,7 +1073,7 @@
     }, POLL_MS);
     configPollTimer = window.setInterval(function () {
       if (document.hidden || isSubmitting) return;
-      loadConfig().then(render).catch(function () {});
+      Promise.all([loadConfig(), loadUnavailability()]).then(render).catch(function () {});
     }, 30000);
   }
   function stopPolling() {
@@ -1047,7 +1086,7 @@
   });
 
   function render() {
-    if (!isOpenNow() && selectedBarberId) {
+    if ((!isOpenNow() || barberUnavailableNow(selectedBarberId)) && selectedBarberId) {
       selectedBarberId = '';
       barberSelect.value = '';
       clearServiceSelection();
@@ -1061,7 +1100,7 @@
   }
 
   async function init() {
-    await loadConfig();
+    await Promise.all([loadConfig(), loadUnavailability()]);
     var mine = getMyTurn();
     if (mine && mine.barberId && getBarber(mine.barberId)) {
       selectedBarberId = mine.barberId;
