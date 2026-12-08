@@ -35,6 +35,7 @@
   var isSubmitting = false;
   var lastAnnouncedKey = '';
   var pendingConfirm = null;
+  var attendedCleared = '';
 
   // DOM
   var barberGrid = document.getElementById('barber-grid');
@@ -716,6 +717,16 @@
     submitBtn.disabled = !ready;
   }
 
+  function clearClientFields() {
+    selectedBarberId = '';
+    barberSelect.value = '';
+    clearServiceSelection();
+    nameInput.value = '';
+    lastNameInput.value = '';
+    phoneInput.value = '';
+    clearFieldErrors();
+  }
+
   function clearFieldErrors() {
     nameError.textContent = '';
     lastNameError.textContent = '';
@@ -756,7 +767,10 @@
     for (var i = 0; i < bs.waiting.length; i++) {
       if (bs.waiting[i].number === mine.number) { waitingIndex = i; waitingItem = bs.waiting[i]; break; }
     }
-    if (btnConfirmTurn) btnConfirmTurn.hidden = !waitingItem || waitingItem.confirmed === true;
+    var activeTurn = waitingIndex >= 0 || bs.currentNumber === mine.number;
+    if (btnCancelTurn) btnCancelTurn.hidden = !activeTurn;
+    if (btnReassignTurn) btnReassignTurn.hidden = !activeTurn;
+    if (btnConfirmTurn) btnConfirmTurn.hidden = !activeTurn || !waitingItem || waitingItem.confirmed === true;
 
     if (bs.currentNumber === mine.number) {
       if (myStatusEl) myStatusEl.classList.add('is-ready');
@@ -1097,6 +1111,15 @@
   });
 
   function render() {
+    var mine = getMyTurn();
+    if (mine && attendedCleared !== mine.code) {
+      var mineState = getBarberState(mine.barberId);
+      var stillActive = mineState.currentNumber === mine.number || mineState.waiting.some(function (item) { return item.number === mine.number; });
+      if (!stillActive && mineState.lastNumber >= mine.number) {
+        attendedCleared = mine.code;
+        clearClientFields();
+      }
+    }
     if ((!isOpenNow() || barberUnavailableNow(selectedBarberId)) && selectedBarberId) {
       selectedBarberId = '';
       barberSelect.value = '';
