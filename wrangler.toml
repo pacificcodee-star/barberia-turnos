@@ -18,3 +18,4 @@ preview_id = "f22d58a2465140e59c7621493ed8bbf1"
 [vars]
 NOTIFY_WAKE_URL = "https://barberia-turnos-notify.pacificcodee.workers.dev/wake"
 APP_URL = "https://barberia-turnos.pages.dev"
+WHATSAPP_API_URL = "https://wa.179.66.158.167.sslip.io"

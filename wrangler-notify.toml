@@ -12,3 +12,4 @@ crons = ["*/1 * * * *"]
 
 [vars]
 APP_URL = "https://barberia-turnos.pages.dev"
+WHATSAPP_API_URL = "https://wa.179.66.158.167.sslip.io"
