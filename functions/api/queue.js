@@ -117,6 +117,23 @@ async function sendWhatsApp(context, env, to, message, meta) {
   await task;
 }
 
+function promoteConfirmed(barber) {
+  if (!barber || barber.currentNumber > 0) return false;
+  const first = (barber.waiting || [])[0];
+  if (!first || first.confirmed !== true) return false;
+  barber.waiting.shift();
+  barber.currentNumber = first.number;
+  barber.currentName = first.name || '';
+  barber.currentLastName = first.lastName || '';
+  barber.currentPhone = first.phone || '';
+  barber.currentService = first.service || '';
+  barber.currentDuration = serviceDuration(first.service, first.duration);
+  barber.currentStartedAt = new Date().toISOString();
+  barber.currentCode = first.code || '';
+  barber.currentStatus = 'atendiendo';
+  return true;
+}
+
 function cleanService(service) {
   return String(service || '').replace(/\s+/g, ' ').trim().slice(0, 40);
 }
@@ -458,7 +475,7 @@ export async function onRequestPost(context) {
     await recordStaffEvent(env, { type: 'join', barberId, number: nextNumber, code, name: String(name + ' ' + lastName).trim(), service, notifyStaff: !staff, notifyClient: false });
     wakeNotifier(context, env);
     const joinInstance = ((config.barbers || []).find((item) => item.id === barberId) || {}).whatsappInstance || '';
-    await sendWhatsApp(context, env, phone, turnJoinedMessage({ name, number: nextNumber, businessName: config.businessName, service, code }), { type: 'join', code, instance: joinInstance });
+    await sendWhatsApp(context, env, phone, turnJoinedMessage({ name: String(name + ' ' + lastName).trim(), number: nextNumber, businessName: config.businessName, service, code }), { type: 'join', code, instance: joinInstance });
     return json(state, 200);
   }
 
@@ -526,6 +543,7 @@ export async function onRequestPost(context) {
 
     const found = removeTurn(state, barberId, oldCode);
     if (!found) return json({ error: 'No encontramos ese turno.' }, 404);
+    promoteConfirmed(state.barbers[barberId]);
 
     if (action === 'cancel') {
       await writeState(env, state);
@@ -535,7 +553,7 @@ export async function onRequestPost(context) {
       wakeNotifier(context, env);
       const cancelConfig = await readConfig(env);
       const cancelInstance = ((cancelConfig.barbers || []).find((item) => item.id === barberId) || {}).whatsappInstance || '';
-      await sendWhatsApp(context, env, found.item.phone, turnCancelledMessage({ name: found.item.name || 'Cliente', number: found.item.number }), { type: 'cancel', code: oldCode, instance: cancelInstance });
+      await sendWhatsApp(context, env, found.item.phone, turnCancelledMessage({ name: String((found.item.name || 'Cliente') + ' ' + (found.item.lastName || '')).trim(), number: found.item.number }), { type: 'cancel', code: oldCode, instance: cancelInstance });
       return json(state, 200);
     }
 
@@ -575,7 +593,7 @@ export async function onRequestPost(context) {
     return json({ state: state, number: nextNumber, code: newCode }, 200);
   }
 
-  if (action === 'next' || action === 'attend' || action === 'done' || action === 'noshow' || action === 'reset') {
+  if (action === 'next' || action === 'attend' || action === 'done' || action === 'noshow' || action === 'delete' || action === 'reset') {
     if (!(await requireAuth(body, env))) return json({ error: 'Inicia sesión en /acceso para gestionar la fila.' }, 401);
     if (action === 'reset' && body && body.barberId === 'all') {
       const tokenSession = await verifySession(String(body.token || ''), String(env.AUTH_SECRET || env.ADMIN_PIN || '1234')).catch(() => null);
@@ -658,9 +676,28 @@ export async function onRequestPost(context) {
     barber.currentStartedAt = '';
     barber.currentCode = '';
     barber.currentStatus = '';
+    promoteConfirmed(barber);
     await writeState(env, state);
     await addStaffNotice(env, Object.assign({ type: 'noshow', actor: 'equipo', barberId }, missed));
     await recordStaffEvent(env, Object.assign({ type: 'noshow', barberId, name: missed.client, notifyStaff: true, notifyClient: false }, missed));
+    wakeNotifier(context, env);
+    return json(state, 200);
+  }
+
+  if (action === 'delete') {
+    if (!barberId) return json({ error: 'Falta el barbero.' }, 400);
+    const code = cleanCode(body.code);
+    if (!code) return json({ error: 'Falta el código del turno.' }, 400);
+    const barber = ensureBarber(state, barberId);
+    const found = removeTurn(state, barberId, code);
+    if (!found) return json({ error: 'No encontramos ese turno.' }, 404);
+    promoteConfirmed(barber);
+    await writeState(env, state);
+    await recordStaffEvent(env, {
+      type: 'delete', barberId, number: found.item.number, code,
+      name: String((found.item.name || '') + ' ' + (found.item.lastName || '')).trim(),
+      service: found.item.service || '', notifyStaff: false, notifyClient: true
+    });
     wakeNotifier(context, env);
     return json(state, 200);
   }
@@ -708,6 +745,7 @@ export async function onRequestPost(context) {
       barber.currentStartedAt = '';
       barber.currentCode = '';
       barber.currentStatus = '';
+      promoteConfirmed(barber);
     }
     await writeState(env, state);
     if (doneNotice) {

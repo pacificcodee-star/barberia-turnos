@@ -26,6 +26,7 @@ export default {
       try { await runStaffEvents(env); } catch (error) { console.error('Avisos del equipo', error); }
       try { await run(env); } catch (error) { console.error('Avisos de turnos', error); }
       try { await runAutoDone(env); } catch (error) { console.error('Cierre automático de turnos', error); }
+      try { await runAutoAttend(env); } catch (error) { console.error('Inicio automático de turnos', error); }
     })());
   },
   async fetch(request, env, ctx) {
@@ -165,7 +166,7 @@ function findTurn(state, code) {
   return null;
 }
 
-export { encryptPayload, vapidToken, findTurn, estimatedMinutesLeft, runStaffEvents, runMilestones, runAutoDone };
+export { encryptPayload, vapidToken, findTurn, estimatedMinutesLeft, runStaffEvents, runMilestones, runAutoDone, runAutoAttend };
 
 async function run(env) {
   if (!env.TURNOS_KV) return;
@@ -256,7 +257,7 @@ async function runMilestones(env, state) {
     }, entry.barberId);
     const confirmUrl = String(env.APP_URL || 'https://barberia-turnos.pages.dev').replace(/\/+$/, '') + '/turno?code=' + encodeURIComponent(code);
     await notifyWhatsApp(env, entry.item.phone, turnReminderMessage({
-      name: entry.item.name,
+      name: String((entry.item.name || '') + ' ' + (entry.item.lastName || '')).trim(),
       number: entry.item.number,
       url: confirmUrl,
       address: businessAddress,
@@ -344,6 +345,39 @@ async function runAutoDone(env) {
   if (changed) await env.TURNOS_KV.put(STATE_KEY, JSON.stringify(state));
 }
 
+/** Si el primero de la fila confirmó y la silla está libre, pasa a atendiendo. */
+async function runAutoAttend(env) {
+  if (!env.TURNOS_KV) return;
+  const raw = await env.TURNOS_KV.get(STATE_KEY);
+  if (!raw) return;
+  let state;
+  try { state = JSON.parse(raw); } catch { return; }
+  let changed = false;
+  for (const [barberId, barber] of Object.entries(state.barbers || {})) {
+    if (!barber || barber.currentNumber > 0) continue;
+    const first = (Array.isArray(barber.waiting) ? barber.waiting : [])[0];
+    if (!first || first.confirmed !== true) continue;
+    barber.waiting.shift();
+    barber.currentNumber = first.number;
+    barber.currentName = first.name || '';
+    barber.currentLastName = first.lastName || '';
+    barber.currentPhone = first.phone || '';
+    barber.currentService = first.service || '';
+    barber.currentDuration = Number(first.duration) || 15;
+    barber.currentStartedAt = new Date().toISOString();
+    barber.currentCode = first.code || '';
+    barber.currentStatus = 'atendiendo';
+    changed = true;
+    await addStaffNotice(env, {
+      type: 'attend', actor: 'equipo', barberId,
+      number: first.number, code: first.code,
+      client: String((first.name || '') + ' ' + (first.lastName || '')).trim(),
+      service: first.service || ''
+    });
+  }
+  if (changed) await env.TURNOS_KV.put(STATE_KEY, JSON.stringify(state));
+}
+
 async function pushStaff(env, payload, barberId) {
   const subs = await readStaffSubs(env);
   let changed = false;
@@ -365,6 +399,7 @@ async function pushClient(env, eventData) {
   let payload = null;
   if (eventData.type === 'call') payload = { title: '¡Es tu turno!', body: 'Pasa con tu barbero.', tag: 'turno-' + code, url: '/turno?code=' + code };
   if (eventData.type === 'cancel') payload = { title: 'Tu turno fue cancelado', body: 'El negocio canceló tu turno.', tag: 'turno-' + code, url: '/turno?code=' + code };
+  if (eventData.type === 'delete') payload = { title: 'Tu turno fue eliminado', body: 'El negocio eliminó tu turno.', tag: 'turno-' + code, url: '/turno?code=' + code };
   if (!payload) return;
   const result = await sendPush(sub, payload, env);
   if (result === 'gone') { delete subs[code]; await writeClientSubs(env, subs); return; }
@@ -374,7 +409,7 @@ async function pushClient(env, eventData) {
     sub.lastNotifiedAt = new Date().toISOString();
     await writeClientSubs(env, subs);
   }
-  if (eventData.type === 'cancel') { delete subs[code]; await writeClientSubs(env, subs); }
+  if (eventData.type === 'cancel' || eventData.type === 'delete') { delete subs[code]; await writeClientSubs(env, subs); }
 }
 
 /** Envía al equipo los avisos de turnos nuevos, cancelados, renovados o llamados. */

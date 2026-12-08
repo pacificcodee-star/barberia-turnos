@@ -1217,6 +1217,7 @@
       if (row.kind === 'waiting') {
         if (row.first && !row.hasCurrent) actions.appendChild(turnActionButton('call', row, 'Llamar', 'btn-ghost'));
         actions.appendChild(turnActionButton('cancel', row, 'Cancelar', 'btn-danger-ghost'));
+        actions.appendChild(turnDeleteButton(row));
       } else if (row.kind === 'current') {
         if (row.status === 'called') {
           actions.appendChild(turnActionButton('attend', row, 'Atender', 'btn-ghost'));
@@ -1225,6 +1226,7 @@
           actions.appendChild(turnActionButton('finish', row, 'Terminar', 'btn-ghost'));
         }
         actions.appendChild(turnActionButton('cancel', row, 'Cancelar', 'btn-danger-ghost'));
+        actions.appendChild(turnDeleteButton(row));
       }
       tr.appendChild(actions);
       body.appendChild(tr);
@@ -1253,6 +1255,19 @@
     return btn;
   }
 
+  function turnDeleteButton(row) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'dash-icon-btn is-danger';
+    btn.dataset.turnAction = 'delete';
+    btn.dataset.barber = row.barberId;
+    btn.dataset.code = row.code || '';
+    btn.setAttribute('aria-label', 'Eliminar turno #' + row.number);
+    btn.title = 'Eliminar turno';
+    btn.innerHTML = ICON_TRASH;
+    return btn;
+  }
+
   async function handleTurnAction(action, barberId, code, btn) {
     if (busy) return;
     busy = true;
@@ -1268,7 +1283,8 @@
       toast(action === 'done' ? 'Turno terminado y venta registrada.'
         : (action === 'next' ? 'Turno llamado.'
           : (action === 'attend' ? 'Turno en atención.'
-            : (action === 'noshow' ? 'Turno marcado como no asistió.' : 'Turno cancelado.'))));
+            : (action === 'noshow' ? 'Turno marcado como no asistió.'
+              : (action === 'delete' ? 'Turno eliminado sin ingreso.' : 'Turno cancelado.')))));
     } catch (err) {
       setText('turns-error', err.message || 'No se pudo completar la acción.');
       if (err && err.status === 401) showLogin('Tu sesión terminó. Ingresa de nuevo.');
@@ -2195,10 +2211,12 @@
       var action = btn.dataset.turnAction;
       if (action === 'cancel' && !window.confirm('¿Cancelar este turno?')) return;
       if (action === 'noshow' && !window.confirm('¿Marcar que el cliente no asistió?')) return;
+      if (action === 'delete' && !window.confirm('¿Eliminar este turno? No se contará como ingreso.')) return;
       var queueAction = action === 'call' ? 'next'
         : (action === 'finish' ? 'done'
           : (action === 'attend' ? 'attend'
-            : (action === 'noshow' ? 'noshow' : 'cancel')));
+            : (action === 'noshow' ? 'noshow'
+              : (action === 'delete' ? 'delete' : 'cancel'))));
       handleTurnAction(queueAction, btn.dataset.barber, btn.dataset.code, btn);
     });
 
