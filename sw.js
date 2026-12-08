@@ -1,5 +1,5 @@
 /* Service worker: app shell + notificaciones push */
-const CACHE_NAME = 'barberia-turnos-v30';
+const CACHE_NAME = 'barberia-turnos-v31';
 const APP_SHELL = [
   '/',
   '/index.html',
