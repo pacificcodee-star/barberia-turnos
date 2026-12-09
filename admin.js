@@ -1326,6 +1326,15 @@
     return new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeZone: 'America/Bogota' }).format(date);
   }
 
+  var UNAVAILABILITY_DAYS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+
+  function unavailabilityDayLabel(entry) {
+    if (entry && entry.day !== null && entry.day !== undefined && entry.day !== '') {
+      return UNAVAILABILITY_DAYS[Number(entry.day)] || ('Día ' + entry.day);
+    }
+    return unavailabilityDateLabel(entry && entry.date);
+  }
+
   function visibleUnavailability() {
     if (isBusiness()) return unavailabilityEntries;
     var own = currentUser().barberId;
@@ -1345,14 +1354,12 @@
     var body = $('unavailability-rows');
     body.innerHTML = '';
     if (!list.length) {
-      body.innerHTML = '<tr><td colspan="5" class="dash-empty-row">Sin bloqueos programados.</td></tr>';
+      body.innerHTML = '<tr><td colspan="4" class="dash-empty-row">Sin bloqueos programados.</td></tr>';
       return;
     }
     list.forEach(function (entry) {
       var tr = document.createElement('tr');
-      var owner = getBarber(entry.barberId);
-      tr.appendChild(textCell(owner ? owner.name : entry.barberId));
-      tr.appendChild(textCell(unavailabilityDateLabel(entry.date)));
+      tr.appendChild(textCell(unavailabilityDayLabel(entry)));
       tr.appendChild(textCell(entry.start === '00:00' && entry.end === '23:59' ? 'Todo el día' : entry.start + ' – ' + entry.end));
       tr.appendChild(textCell(entry.note || '—'));
       var actions = document.createElement('td');
