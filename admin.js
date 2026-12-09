@@ -188,12 +188,19 @@
       headers['Content-Type'] = 'application/json';
       body = JSON.stringify(options.body);
     }
-    var res = await fetch(url, {
-      method: options.method || 'GET',
-      headers: headers,
-      body: body,
-      cache: 'no-store'
-    });
+    var res;
+    try {
+      res = await fetch(url, {
+        method: options.method || 'GET',
+        headers: headers,
+        body: body,
+        cache: 'no-store'
+      });
+    } catch (networkError) {
+      var offline = new Error('No se pudo conectar con el servidor. Revisa tu conexión e intenta de nuevo.');
+      offline.cause = networkError;
+      throw offline;
+    }
     var data = await res.json().catch(function () { return {}; });
     if (!res.ok) {
       var err = new Error(data && data.error ? data.error : 'No se pudo completar la acción.');
