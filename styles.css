@@ -1623,6 +1623,7 @@ body.has-modal { overflow: hidden; }
 .install-text strong { font-size: var(--text-sm); }
 .install-text span { color: var(--color-fg-muted); font-size: var(--text-xs); line-height: 1.4; }
 .install-actions { display: flex; gap: 6px; flex: none; }
+.install-prompt.is-help .install-text span { color: var(--color-fg); font-weight: 600; }
 @media (max-width: 900px) { .install-prompt { bottom: calc(76px + env(safe-area-inset-bottom)); } }
 @media (max-width: 560px) {
   .install-prompt { flex-wrap: wrap; }

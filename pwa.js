@@ -432,13 +432,35 @@
     var now = document.createElement('button');
     now.type = 'button';
     now.className = 'btn btn-primary btn-small';
-    now.textContent = installEvent ? 'Instalar' : 'Entendido';
-    now.addEventListener('click', async function () {
-      if (!installEvent) { hideInstallPrompt(); return; }
-      installEvent.prompt();
-      try { await installEvent.userChoice; } catch (e) {}
-      installEvent = null;
-      hideInstallPrompt();
+    now.textContent = 'Instalar';
+    now.addEventListener('click', function () {
+      if (installEvent) {
+        var install = installEvent;
+        installEvent = null;
+        install.prompt();
+        install.userChoice.then(hideInstallPrompt, hideInstallPrompt);
+        return;
+      }
+      now.disabled = true;
+      now.textContent = 'Preparando…';
+      var started = Date.now();
+      var timer = window.setInterval(function () {
+        if (installEvent) {
+          window.clearInterval(timer);
+          now.disabled = false;
+          now.textContent = 'Instalar ahora';
+          return;
+        }
+        if (Date.now() - started > 3500) {
+          window.clearInterval(timer);
+          now.disabled = false;
+          now.textContent = 'Instalar';
+          var help = document.querySelector('#install-prompt .install-text span');
+          if (help) help.textContent = installHelpText();
+          var box = document.getElementById('install-prompt');
+          if (box) box.classList.add('is-help');
+        }
+      }, 250);
     });
     installNowBtn = now;
     actions.appendChild(later);
