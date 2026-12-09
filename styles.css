@@ -1165,6 +1165,17 @@ body.modal-open { overflow: hidden; }
 .wa-qr-box img { width: min(240px, 100%); height: auto; border-radius: 10px; background: #fff; }
 .dash-body textarea.input { min-height: 110px; padding: 10px 12px; resize: vertical; }
 .wa-log-message { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.unavailability-ranges-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.unavailability-ranges { display: flex; flex-direction: column; gap: 8px; }
+.unavailability-range { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.unavailability-range .field { margin: 0; }
+.weekday-picker { display: flex; flex-wrap: wrap; gap: 6px; }
+.weekday-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--color-border); border-radius: var(--radius-full); background: var(--color-surface); font-size: var(--text-sm); cursor: pointer; }
+.weekday-chip:has(input:checked) { border-color: var(--color-accent); background: var(--color-accent-soft); color: var(--color-accent); font-weight: 600; }
+@media (max-width: 560px) {
+  .unavailability-range { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .unavailability-range .range-remove { grid-column: 1 / -1; justify-self: start; }
+}
 .team-actions { display: flex; gap: 6px; flex: 0 0 auto; }
 .dash-icon-btn { display: inline-grid; place-items: center; inline-size: 36px; block-size: 36px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-fg-muted); cursor: pointer; transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out); }
 @media (hover: hover) {

@@ -549,16 +549,27 @@
                     <label class="field-label" for="unavailability-end-date">Día final <span class="field-optional">Opcional</span></label>
                     <input class="input" id="unavailability-end-date" type="date">
                   </div>
-                  <div class="field">
-                    <label class="field-label" for="unavailability-start">Desde</label>
-                    <input class="input" id="unavailability-start" type="time" value="09:00" required>
-                  </div>
-                  <div class="field">
-                    <label class="field-label" for="unavailability-end">Hasta</label>
-                    <input class="input" id="unavailability-end" type="time" value="12:00" required>
+                  <div class="field dash-field-full">
+                    <div class="unavailability-ranges-head">
+                      <span class="field-label">Horarios bloqueados</span>
+                      <button type="button" class="btn btn-ghost btn-small" id="unavailability-add-range">Agregar horario</button>
+                    </div>
+                    <div class="unavailability-ranges" id="unavailability-ranges"></div>
                   </div>
                   <div class="field dash-field-full">
                     <label class="dash-check"><input type="checkbox" id="unavailability-full-day"> <span>Todo el día</span></label>
+                  </div>
+                  <div class="field dash-field-full">
+                    <p class="field-label" id="unavailability-weekdays-label">Días de la semana</p>
+                    <div class="weekday-picker" role="group" aria-labelledby="unavailability-weekdays-label">
+                      <label class="weekday-chip"><input type="checkbox" class="unavailability-weekday" value="1" checked> <span>Lun</span></label>
+                      <label class="weekday-chip"><input type="checkbox" class="unavailability-weekday" value="2" checked> <span>Mar</span></label>
+                      <label class="weekday-chip"><input type="checkbox" class="unavailability-weekday" value="3" checked> <span>Mié</span></label>
+                      <label class="weekday-chip"><input type="checkbox" class="unavailability-weekday" value="4" checked> <span>Jue</span></label>
+                      <label class="weekday-chip"><input type="checkbox" class="unavailability-weekday" value="5" checked> <span>Vie</span></label>
+                      <label class="weekday-chip"><input type="checkbox" class="unavailability-weekday" value="6" checked> <span>Sáb</span></label>
+                      <label class="weekday-chip"><input type="checkbox" class="unavailability-weekday" value="0" checked> <span>Dom</span></label>
+                    </div>
                   </div>
                   <div class="field dash-field-full">
                     <label class="field-label" for="unavailability-note">Motivo <span class="field-optional">Opcional</span></label>
