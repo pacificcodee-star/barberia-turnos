@@ -28,6 +28,7 @@
   var turnsSearch = '';
   var lastStaffNotices = [];
   var lastTurnFocus = '';
+  var turnHistory = [];
   var unavailabilityEntries = [];
   var editingUnavailabilityId = '';
   var waBarberId = '';
@@ -1473,6 +1474,57 @@
     loadWhatsAppLog();
   }
 
+  function historyStatus(status) {
+    var map = {
+      pendiente: ['Pendiente', 'gold'],
+      confirmado: ['Confirmado', 'blue'],
+      llamado: ['Llamado', 'amber'],
+      atendiendo: ['Atendiendo', 'blue'],
+      finalizado: ['Finalizado', 'green'],
+      cancelado: ['Cancelado', 'red'],
+      no_asistio: ['No asistió', 'red'],
+      renovado: ['Renovado', 'amber'],
+      eliminado: ['Eliminado', '']
+    };
+    return map[status] || [status || '—', ''];
+  }
+
+  function renderHistoryTable() {
+    var body = $('history-rows');
+    if (!body) return;
+    body.innerHTML = '';
+    if (!turnHistory.length) {
+      body.innerHTML = '<tr><td colspan="6" class="dash-empty-row">Todavía no hay turnos en el historial.</td></tr>';
+      return;
+    }
+    var formatter = new Intl.DateTimeFormat('es-CO', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Bogota' });
+    turnHistory.forEach(function (item) {
+      var tr = document.createElement('tr');
+      tr.appendChild(textCell(item.updatedAt ? formatter.format(new Date(item.updatedAt)) : '—'));
+      tr.appendChild(textCell('#' + toInt(item.number)));
+      tr.appendChild(textCell(item.client || 'Cliente'));
+      var owner = getBarber(item.barberId);
+      tr.appendChild(textCell(item.barberName || (owner ? owner.name : '') || item.barberId || '—'));
+      tr.appendChild(textCell(item.service || '—'));
+      var status = document.createElement('td');
+      var info = historyStatus(item.status);
+      var badge = document.createElement('span');
+      badge.className = 'badge-soft ' + info[1];
+      badge.textContent = info[0];
+      status.appendChild(badge);
+      tr.appendChild(status);
+      body.appendChild(tr);
+    });
+  }
+
+  async function loadTurnHistory() {
+    try {
+      var data = await request('/api/turn-history', { headers: authHeaders() });
+      turnHistory = Array.isArray(data.turns) ? data.turns : [];
+      renderHistoryTable();
+    } catch (err) { /* el historial no bloquea reportes */ }
+  }
+
   function renderReports() {
     var sales = scopedSales();
     var range = $('report-range') ? $('report-range').value : '7';
@@ -1514,6 +1566,7 @@
       });
       body.appendChild(tr);
     });
+    loadTurnHistory();
   }
 
   function renderModule(name) {
@@ -2176,7 +2229,8 @@
         setText('turns-error', 'Termina el turno actual antes de llamar al siguiente.');
         return;
       }
-      handleTurnAction('next', barberId, '', this);
+      var firstWaiting = getBarberState(barberId).waiting[0];
+      handleTurnAction('next', barberId, firstWaiting ? firstWaiting.code : '', this);
     });
     $('turn-create-form').addEventListener('submit', async function (e) {
       e.preventDefault();
@@ -2661,6 +2715,7 @@
 
     $('report-range').addEventListener('change', renderReports);
     $('report-barber').addEventListener('change', renderReports);
+    $('history-refresh').addEventListener('click', loadTurnHistory);
     $('report-export').addEventListener('click', function () {
       var rows = Array.prototype.slice.call($('report-rows').querySelectorAll('tr'));
       if (!rows.length) return;

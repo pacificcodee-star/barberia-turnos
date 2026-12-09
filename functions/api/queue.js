@@ -7,7 +7,9 @@
 
 import { verifySession } from '../auth-token.js';
 import { readConfig } from '../config-store.js';
-import { addStaffNotice, removeStaffNotices } from '../staff-notices.js';
+import { addStaffNotice, addStaffNotices, removeStaffNotices, listStaffNotices } from '../staff-notices.js';
+import { businessDayKey, collectLeftovers, clearLeftovers } from '../queue-day.js';
+import { recordTurn } from '../turn-history.js';
 import { businessParts } from '../business-time.js';
 import { readUnavailability } from '../unavailability-store.js';
 import { notifyWhatsApp, turnJoinedMessage, turnCancelledMessage, turnRenewedMessage, turnApproachMessage, turnApproachNextMessage, turnThanksMessage } from '../whatsapp.js';
@@ -185,9 +187,18 @@ function isValidCoPhone(phone) {
 }
 
 function makeCode(barberId, number) {
-  const rand = Math.random().toString(36).toUpperCase().slice(2, 6).padEnd(4, '0');
+  const rand = Array.from(crypto.getRandomValues(new Uint8Array(4))).map((b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
   const prefix = (barberId || 'T').slice(0, 2).toUpperCase();
   return prefix + '-' + String(number) + '-' + rand;
+}
+
+async function codeAttemptsExceeded(env, request) {
+  const ip = String(request.headers.get('cf-connecting-ip') || 'local').replace(/[^a-zA-Z0-9:._-]/g, '').slice(0, 60);
+  const window = Math.floor(Date.now() / 600000);
+  const key = 'rate_code_' + ip + '_' + window;
+  const count = (Number(await env.TURNOS_KV.get(key)) || 0) + 1;
+  await env.TURNOS_KV.put(key, String(count), { expirationTtl: 1200 });
+  return count > 10;
 }
 
 function normalizeBarber(b) {
@@ -259,29 +270,19 @@ function normalizeState(s) {
   return base;
 }
 
-function businessDayKey(value) {
-  const now = businessParts(value || new Date());
-  if (now.minutes >= 300) return now.dateKey;
-  const date = new Date(now.dateKey + 'T12:00:00Z');
-  date.setUTCDate(date.getUTCDate() - 1);
-  return date.toISOString().slice(0, 10);
-}
-
-function applyBusinessDay(state) {
+async function rolloverDay(env, state) {
   const key = businessDayKey(new Date());
   if (!state.businessDay) { state.businessDay = key; return state; }
   if (state.businessDay === key) return state;
-  state.businessDay = key;
-  state.lastNumber = 0;
-  Object.keys(state.barbers || {}).forEach((id) => {
-    const barber = state.barbers[id];
-    if (!barber) return;
-    barber.servedCount = 0;
-    const numbers = [barber.currentNumber]
-      .concat((barber.waiting || []).map((item) => item.number))
-      .filter((number) => number > 0);
-    barber.lastNumber = numbers.length ? Math.max.apply(null, numbers) : 0;
-  });
+  const leftovers = collectLeftovers(state);
+  clearLeftovers(state, key);
+  await env.TURNOS_KV.put(STATE_KEY, JSON.stringify(state));
+  if (leftovers.length) {
+    await addStaffNotices(env, leftovers.map((item) => ({
+      type: 'noshow', actor: 'equipo', barberId: item.barberId,
+      number: item.number, code: item.code, client: item.client, service: item.service
+    })));
+  }
   return state;
 }
 
@@ -289,17 +290,17 @@ async function readState(env) {
   // Leer v2; si no existe, intentar migrar v1
   const raw = await env.TURNOS_KV.get(STATE_KEY);
   if (raw) {
-    try { return applyBusinessDay(normalizeState(JSON.parse(raw))); } catch { return applyBusinessDay({ lastNumber: 0, barbers: {}, sales: [], businessDay: '' }); }
+    try { return await rolloverDay(env, normalizeState(JSON.parse(raw))); } catch { return await rolloverDay(env, { lastNumber: 0, barbers: {}, sales: [], businessDay: '' }); }
   }
   const legacy = await env.TURNOS_KV.get('queue_state');
   if (legacy) {
     try {
       const migrated = normalizeState(JSON.parse(legacy));
       await env.TURNOS_KV.put(STATE_KEY, JSON.stringify(migrated));
-      return applyBusinessDay(migrated);
+      return await rolloverDay(env, migrated);
     } catch { /* ignore */ }
   }
-  return applyBusinessDay({ lastNumber: 0, barbers: {}, sales: [], businessDay: '' });
+  return await rolloverDay(env, { lastNumber: 0, barbers: {}, sales: [], businessDay: '' });
 }
 
 async function writeState(env, state) {
@@ -484,9 +485,18 @@ export async function onRequestPost(context) {
       if (blocked) return json({ error: 'El barbero no está disponible en este horario.' }, 400);
     }
 
+    const requestedCode = cleanCode(body.code);
+    if (requestedCode) {
+      const alreadyExists = Object.values(state.barbers || {}).some((owner) =>
+        (owner.waiting || []).some((item) => cleanCode(item.code) === requestedCode) ||
+        cleanCode(owner.currentCode) === requestedCode
+      );
+      if (alreadyExists) return json(state, 200);
+    }
+
     const barber = ensureBarber(state, barberId);
     const nextNumber = nextBarberNumber(state, barber);
-    const code = cleanCode(body.code) || makeCode(barberId, nextNumber);
+    const code = requestedCode || makeCode(barberId, nextNumber);
     barber.waiting.push({
       number: nextNumber,
       name,
@@ -502,7 +512,13 @@ export async function onRequestPost(context) {
     await addStaffNotice(env, { type: 'join', actor: staff ? 'equipo' : 'cliente', barberId, number: nextNumber, code, client: String(name + ' ' + lastName).trim(), service });
     await recordStaffEvent(env, { type: 'join', barberId, number: nextNumber, code, name: String(name + ' ' + lastName).trim(), service, notifyStaff: !staff, notifyClient: false });
     wakeNotifier(context, env);
-    const joinInstance = ((config.barbers || []).find((item) => item.id === barberId) || {}).whatsappInstance || '';
+    const joinBarber = (config.barbers || []).find((item) => item.id === barberId) || {};
+    const joinInstance = joinBarber.whatsappInstance || '';
+    await recordTurn(env, {
+      id: code, day: state.businessDay, barberId, barberName: joinBarber.name || '',
+      number: nextNumber, code, client: String(name + ' ' + lastName).trim(), phone,
+      service, duration, status: 'pendiente', by: staff ? 'equipo' : 'cliente'
+    });
     await sendWhatsApp(context, env, phone, turnJoinedMessage({ name: String(name + ' ' + lastName).trim(), number: nextNumber, businessName: config.businessName, service, code }), { type: 'join', code, instance: joinInstance });
     return json(state, 200);
   }
@@ -520,6 +536,7 @@ export async function onRequestPost(context) {
     let service = '';
     let phone = '';
     if (waiting) {
+      if (waiting.confirmed === true) return json(state, 200);
       waiting.confirmed = true;
       waiting.confirmedAt = new Date().toISOString();
       number = waiting.number;
@@ -540,15 +557,18 @@ export async function onRequestPost(context) {
         barber.currentStatus = 'atendiendo';
       }
     } else if (cleanCode(barber.currentCode) === code && barber.currentNumber > 0) {
+      if (barber.currentStatus === 'atendiendo') return json(state, 200);
       barber.currentStatus = 'atendiendo';
       number = barber.currentNumber;
       client = String((barber.currentName || '') + ' ' + (barber.currentLastName || '')).trim();
       service = barber.currentService || '';
       phone = barber.currentPhone || '';
     } else {
+      if (await codeAttemptsExceeded(env, request)) return json({ error: 'Demasiados intentos. Espera unos minutos.' }, 429);
       return json({ error: 'No encontramos ese turno.' }, 404);
     }
     await writeState(env, state);
+    await recordTurn(env, { id: code, status: cleanCode(barber.currentCode) === code ? 'atendiendo' : 'confirmado', by: 'cliente' });
     await addStaffNotice(env, { type: 'confirm', actor: 'cliente', barberId, number, code, client, service });
     await recordStaffEvent(env, { type: 'confirm', barberId, number, code, name: client, service, notifyStaff: true, notifyClient: false });
     wakeNotifier(context, env);
@@ -569,14 +589,32 @@ export async function onRequestPost(context) {
     if (!barberId) return json({ error: 'Falta el barbero.' }, 400);
     const staff = body.token ? await requireAuth(body, env) : false;
     const oldCode = cleanCode(body.code);
+    const requestedNew = cleanCode(body.newCode);
     if (!oldCode) return json({ error: 'Falta el código del turno.' }, 400);
 
     const found = removeTurn(state, barberId, oldCode);
-    if (!found) return json({ error: 'No encontramos ese turno.' }, 404);
+    if (!found) {
+      if (action === 'reassign' && requestedNew) {
+        let existing = null;
+        for (const owner of Object.values(state.barbers || {})) {
+          const item = (owner.waiting || []).find((turn) => cleanCode(turn.code) === requestedNew);
+          if (item) { existing = item; break; }
+        }
+        if (existing) return json({ state, number: existing.number, code: requestedNew }, 200);
+      }
+      if (action === 'cancel') {
+        const already = (state.sales || []).some((sale) => cleanCode(sale.code) === oldCode) ||
+          (await listStaffNotices(env)).some((notice) => cleanCode(notice.code) === oldCode);
+        if (already) return json(state, 200);
+      }
+      if (await codeAttemptsExceeded(env, request)) return json({ error: 'Demasiados intentos. Espera unos minutos.' }, 429);
+      return json({ error: 'No encontramos ese turno.' }, 404);
+    }
     const promoted = promoteConfirmed(state.barbers[barberId]);
 
     if (action === 'cancel') {
       await writeState(env, state);
+      await recordTurn(env, { id: oldCode, status: 'cancelado', by: staff ? 'equipo' : 'cliente' });
       const client = String((found.item.name || '') + ' ' + (found.item.lastName || '')).trim();
       await addStaffNotice(env, { type: 'cancel', actor: staff ? 'equipo' : 'cliente', barberId, number: found.item.number, code: oldCode, client, service: found.item.service || '' });
       await recordStaffEvent(env, { type: 'cancel', barberId, number: found.item.number, code: oldCode, name: client, service: found.item.service || '', notifyStaff: true, notifyClient: !!staff });
@@ -591,7 +629,7 @@ export async function onRequestPost(context) {
 
     const barber = ensureBarber(state, barberId);
     const nextNumber = nextBarberNumber(state, barber);
-    const newCode = cleanCode(body.newCode) || makeCode(barberId, nextNumber);
+    const newCode = requestedNew || makeCode(barberId, nextNumber);
     const item = found.item;
     barber.waiting.push({
       number: nextNumber,
@@ -604,6 +642,13 @@ export async function onRequestPost(context) {
       joinedAt: new Date().toISOString()
     });
     await writeState(env, state);
+    const renewClient = String((found.item.name || '') + ' ' + (found.item.lastName || '')).trim();
+    await recordTurn(env, { id: oldCode, status: 'renovado', by: staff ? 'equipo' : 'cliente' });
+    await recordTurn(env, {
+      id: newCode, day: state.businessDay, barberId, number: nextNumber, code: newCode,
+      client: renewClient, phone: item.phone, service: item.service,
+      duration: serviceDuration(item.service, item.duration), status: 'pendiente', by: staff ? 'equipo' : 'cliente'
+    });
     // Migrar la suscripción de notificaciones al código nuevo.
     const subs = await readClientSubs(env);
     if (subs[oldCode]) {
@@ -615,7 +660,6 @@ export async function onRequestPost(context) {
       subs[newCode] = sub;
       await writeClientSubs(env, subs);
     }
-    const renewClient = String((found.item.name || '') + ' ' + (found.item.lastName || '')).trim();
     await addStaffNotice(env, { type: 'renew', actor: staff ? 'equipo' : 'cliente', barberId, number: found.item.number, newNumber: nextNumber, code: newCode, client: renewClient, service: found.item.service || '' });
     await recordStaffEvent(env, { type: 'renew', barberId, number: found.item.number, newNumber: nextNumber, code: newCode, name: renewClient, service: found.item.service || '', notifyStaff: !staff, notifyClient: false });
     wakeNotifier(context, env);
@@ -638,17 +682,12 @@ export async function onRequestPost(context) {
   if (action === 'next') {
     if (!barberId) return json({ error: 'Falta el barbero.' }, 400);
     const barber = ensureBarber(state, barberId);
-    if (barber.currentNumber > 0) {
-      barber.servedCount += 1;
-      barber.currentNumber = 0;
-      barber.currentName = '';
-      barber.currentLastName = '';
-      barber.currentPhone = '';
-      barber.currentService = '';
-      barber.currentDuration = 0;
-      barber.currentStartedAt = '';
-      barber.currentCode = '';
+    if (barber.currentNumber > 0) return json({ error: 'Finaliza el turno actual antes de llamar al siguiente.' }, 409);
+    const expectedCode = cleanCode(body.code);
+    if (expectedCode && (!barber.waiting.length || cleanCode(barber.waiting[0].code) !== expectedCode)) {
+      return json({ error: 'Ese turno ya cambió. Actualiza la página.' }, 409);
     }
+    if (!barber.waiting.length) return json({ error: 'No hay turnos en espera.' }, 409);
     let called = null;
     if (barber.waiting.length > 0) {
       const next = barber.waiting.shift();
@@ -665,6 +704,7 @@ export async function onRequestPost(context) {
     }
     await writeState(env, state);
     if (called) {
+      await recordTurn(env, { id: barber.currentCode, status: barber.currentStatus, number: barber.currentNumber, by: 'equipo' });
       const calledClient = String((called.name || '') + ' ' + (called.lastName || '')).trim();
       await addStaffNotice(env, { type: 'call', actor: 'equipo', barberId, number: barber.currentNumber, code: barber.currentCode, client: calledClient, service: called.service || '' });
       await recordStaffEvent(env, { type: 'call', barberId, number: barber.currentNumber, code: barber.currentCode, name: calledClient, service: called.service || '', notifyStaff: true, notifyClient: true });
@@ -677,9 +717,12 @@ export async function onRequestPost(context) {
     if (!barberId) return json({ error: 'Falta el barbero.' }, 400);
     const barber = ensureBarber(state, barberId);
     if (barber.currentNumber <= 0) return json({ error: 'No hay un turno llamado.' }, 400);
+    if (barber.currentStatus === 'atendiendo') return json({ error: 'El turno ya está en atención.' }, 409);
+    if (cleanCode(body.code) && cleanCode(barber.currentCode) !== cleanCode(body.code)) return json({ error: 'Ese turno ya cambió. Actualiza la página.' }, 409);
     barber.currentStatus = 'atendiendo';
     barber.currentStartedAt = new Date().toISOString();
     await writeState(env, state);
+    await recordTurn(env, { id: barber.currentCode, status: 'atendiendo', by: 'equipo' });
     const attendingClient = String(barber.currentName + ' ' + barber.currentLastName).replace(/\s+/g, ' ').trim();
     await addStaffNotice(env, {
       type: 'attend', actor: 'equipo', barberId,
@@ -695,6 +738,8 @@ export async function onRequestPost(context) {
     if (!barberId) return json({ error: 'Falta el barbero.' }, 400);
     const barber = ensureBarber(state, barberId);
     if (barber.currentNumber <= 0) return json({ error: 'No hay un turno en atención.' }, 400);
+    if (barber.currentStatus === 'atendiendo') return json({ error: 'El turno está en atención; usa Finalizar.' }, 409);
+    if (cleanCode(body.code) && cleanCode(barber.currentCode) !== cleanCode(body.code)) return json({ error: 'Ese turno ya cambió. Actualiza la página.' }, 409);
     const missed = {
       number: barber.currentNumber,
       code: barber.currentCode,
@@ -712,6 +757,7 @@ export async function onRequestPost(context) {
     barber.currentStatus = '';
     promoteConfirmed(barber);
     await writeState(env, state);
+    if (missed.code) await recordTurn(env, { id: missed.code, status: 'no_asistio', by: 'equipo' });
     await addStaffNotice(env, Object.assign({ type: 'noshow', actor: 'equipo', barberId }, missed));
     await recordStaffEvent(env, Object.assign({ type: 'noshow', barberId, name: missed.client, notifyStaff: true, notifyClient: false }, missed));
     wakeNotifier(context, env);
@@ -757,7 +803,10 @@ export async function onRequestPost(context) {
       }
     });
 
-    if (removedInfo) await writeState(env, state);
+    if (removedInfo) {
+      await writeState(env, state);
+      if (removedInfo.code) await recordTurn(env, { id: removedInfo.code, status: 'eliminado', price: 0, by: 'equipo' });
+    }
 
     const noticesRemoved = await removeStaffNotices(env, (notice) => {
       if (!notice) return false;
@@ -789,6 +838,9 @@ export async function onRequestPost(context) {
     let doneNotice = null;
     let thanks = null;
     let approach = null;
+    if (barber.currentNumber <= 0) return json({ error: 'No hay un turno en atención.' }, 400);
+    if (barber.currentStatus === 'llamado') return json({ error: 'Primero marca Atender o confirma la asistencia.' }, 409);
+    if (cleanCode(body.code) && cleanCode(barber.currentCode) !== cleanCode(body.code)) return json({ error: 'Ese turno ya cambió. Actualiza la página.' }, 409);
     if (barber.currentNumber > 0) {
       const config = await readConfig(env);
       const priced = config.services.find((item) => item.name === barber.currentService);
@@ -832,6 +884,7 @@ export async function onRequestPost(context) {
     }
     await writeState(env, state);
     if (doneNotice) {
+      if (doneNotice.code) await recordTurn(env, { id: doneNotice.code, status: 'finalizado', price: doneNotice.price, by: 'equipo' });
       await addStaffNotice(env, Object.assign({ type: 'done', actor: 'equipo', barberId }, doneNotice));
       await recordStaffEvent(env, Object.assign({ type: 'done', barberId, name: doneNotice.client, notifyStaff: true, notifyClient: false }, doneNotice));
       wakeNotifier(context, env);

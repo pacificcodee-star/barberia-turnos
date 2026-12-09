@@ -33,7 +33,7 @@ Para rotar la contraseña de `root`, regenera `salt` + `hash` con PBKDF2-SHA-256
 ### Panel `/acceso`
 
 - **Dashboard:** tarjetas de ventas de hoy, servicios realizados, clientes en espera y ventas del mes; gráfica de 7 días con puntas redondeadas; estado de las filas; turnos de hoy; últimas ventas y servicios más vendidos. El barbero conserva su atención en vivo.
-- **Turnos:** filtros por barbero, estado y búsqueda; contadores de pendientes, llamados, atendiendo, atendidos y cancelados; alta manual de turnos; y tabla con acciones para llamar, atender, terminar, cancelar o marcar que el cliente no asistió. Incluye enlaces directos de WhatsApp del cliente y del barbero.
+- **Turnos:** filtros por barbero, estado y búsqueda; contadores de pendientes, llamados, atendiendo, finalizados y cancelados; alta manual de turnos; y tabla con acciones para llamar, atender, terminar, cancelar o marcar que el cliente no asistió. Incluye enlaces directos de WhatsApp del cliente y del barbero. A las 5:00 a. m. se reinicia el día: lo que quedó pendiente pasa a “no asistió” y la numeración vuelve a empezar.
 - **Indisponibilidad:** cada barbero (o el negocio) bloquea un día y un rango de horas en que no atenderá; la página pública lo muestra como no disponible y el servidor rechaza turnos en ese rango.
 - **Barberos:** tabla de equipo con foto, especialidad, servicios realizados, pendiente en fila, estado y acciones; alta y edición en ventana emergente, activar/inactivar conservando el acceso y gestión del acceso al panel (usuario y contraseña).
 - **Servicios:** alta, edición, precio, duración, eliminación y precios especiales por fecha (aumento porcentual aplicado al turno y a la venta).
@@ -91,6 +91,7 @@ Binding: `TURNOS_KV` (namespace `barberia-turnos-kv`).
 | `staff_push_v1` | Suscripciones push de los dispositivos del equipo. |
 | `staff_events_v1` | Eventos pendientes de push para el equipo o el cliente. |
 | `staff_notices_v1` | Historial de avisos de la campana del equipo. |
+| `turn_history_v1` | Historial real de turnos con estados y eventos. |
 | `staff_read_state_v1` | Última lectura de avisos por negocio o barbero. |
 | `barber_unavailability_v1` | Bloqueos de día y horas por barbero. |
 | `whatsapp_pending_<id>` | Mensajes de WhatsApp que no se pudieron enviar (7 días). |
@@ -121,6 +122,7 @@ Binding: `TURNOS_KV` (namespace `barberia-turnos-kv`).
 | `GET /api/whatsapp-instance` | Estado de la instancia de WhatsApp de un barbero. |
 | `POST /api/whatsapp-instance` | Conecta el QR o configura el webhook de la instancia. |
 | `GET/POST /api/whatsapp-send` | Historial y envío de mensajes manuales de WhatsApp. |
+| `GET /api/turn-history` | Historial real de turnos (requiere sesión). |
 | `POST /api/whatsapp-webhook` | Eventos de Evolution API por instancia. |
 
 El token se envía como `Authorization: Bearer <token>` (o en `token` para las rutas que lo aceptan). Las acciones `next`, `done` y `reset` validan sesión; un barbero solo puede actuar sobre su `barberId`.

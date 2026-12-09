@@ -29,12 +29,12 @@ async function listStaffNotices(env) {
   return notices.slice().sort((a, b) => String(b.at).localeCompare(String(a.at)));
 }
 
-async function addStaffNotice(env, notice) {
-  if (!env || !env.TURNOS_KV || !notice) return null;
+function buildNotice(notice) {
+  if (!notice) return null;
   const parsed = notice.at ? new Date(notice.at) : new Date();
   const at = Number.isNaN(parsed.getTime()) ? new Date().toISOString() : parsed.toISOString();
   const id = String(Date.parse(at)).padStart(13, '0') + '_' + Math.random().toString(36).slice(2, 6);
-  const data = {
+  return {
     id,
     at,
     type: clean(notice.type, 20) || 'info',
@@ -48,10 +48,20 @@ async function addStaffNotice(env, notice) {
     price: positiveInt(notice.price),
     minutesLeft: positiveInt(notice.minutesLeft)
   };
+}
+
+async function addStaffNotices(env, list) {
+  if (!env || !env.TURNOS_KV || !Array.isArray(list)) return [];
+  const built = list.map(buildNotice).filter(Boolean);
+  if (!built.length) return [];
   const notices = await readNotices(env);
-  notices.unshift(data);
-  await env.TURNOS_KV.put(NOTICES_KEY, JSON.stringify(notices.slice(0, MAX_NOTICES)));
-  return data;
+  await env.TURNOS_KV.put(NOTICES_KEY, JSON.stringify(built.concat(notices).slice(0, MAX_NOTICES)));
+  return built;
+}
+
+async function addStaffNotice(env, notice) {
+  const list = await addStaffNotices(env, [notice]);
+  return list[0] || null;
 }
 
 async function readSeenState(env) {
@@ -85,6 +95,7 @@ export {
   NOTICES_KEY as STAFF_NOTICE_KEY,
   READ_KEY as STAFF_READ_KEY,
   addStaffNotice,
+  addStaffNotices,
   listStaffNotices,
   readSeenState,
   markStaffSeen,

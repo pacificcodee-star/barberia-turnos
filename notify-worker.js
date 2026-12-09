@@ -2,7 +2,9 @@
  * Worker programado: revisa la fila cada minuto y envía push
  * cuando faltan 15 minutos (o cuando ya llegó el turno).
  */
-import { addStaffNotice } from './functions/staff-notices.js';
+import { addStaffNotice, addStaffNotices } from './functions/staff-notices.js';
+import { businessDayKey, collectLeftovers, clearLeftovers } from './functions/queue-day.js';
+import { recordTurn, recordTurns } from './functions/turn-history.js';
 import { notifyWhatsApp, turnReminderMessage, turnThanksMessage, turnApproachNextMessage } from './functions/whatsapp.js';
 import { businessParts } from './functions/business-time.js';
 import { readClientSubs, writeClientSubs, readStaffSubs, writeStaffSubs, readStaffEvents, writeStaffEvents } from './functions/push-store.js';
@@ -23,6 +25,7 @@ const encoder = new TextEncoder();
 export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil((async () => {
+      try { await runBusinessDayRollover(env); } catch (error) { console.error('Cambio de día', error); }
       try { await runStaffEvents(env); } catch (error) { console.error('Avisos del equipo', error); }
       try { await run(env); } catch (error) { console.error('Avisos de turnos', error); }
       try { await runAutoDone(env); } catch (error) { console.error('Cierre automático de turnos', error); }
@@ -172,7 +175,7 @@ function findTurn(state, code) {
   return null;
 }
 
-export { encryptPayload, vapidToken, findTurn, estimatedMinutesLeft, runStaffEvents, runMilestones, runAutoDone, runAutoAttend };
+export { encryptPayload, vapidToken, findTurn, estimatedMinutesLeft, runStaffEvents, runMilestones, runAutoDone, runAutoAttend, runBusinessDayRollover };
 
 async function run(env) {
   if (!env.TURNOS_KV) return;
@@ -323,6 +326,7 @@ async function runAutoDone(env) {
         name: client
       }), { type: 'thanks', code: barber.currentCode, instance: barberMeta.whatsappInstance || '' });
     }
+    if (barber.currentCode) await recordTurn(env, { id: barber.currentCode, status: 'finalizado', price, by: 'sistema' });
     await addStaffNotice(env, {
       type: 'done', actor: 'equipo', barberId,
       number: barber.currentNumber, code: barber.currentCode,
@@ -351,6 +355,37 @@ async function runAutoDone(env) {
   if (changed) await env.TURNOS_KV.put(STATE_KEY, JSON.stringify(state));
 }
 
+/** A las 5 a. m. cierra el día anterior: lo que quedó sin atender pasa a no asistió. */
+async function runBusinessDayRollover(env) {
+  if (!env.TURNOS_KV) return;
+  const raw = await env.TURNOS_KV.get(STATE_KEY);
+  if (!raw) return;
+  let state;
+  try { state = JSON.parse(raw); } catch { return; }
+  const key = businessDayKey(new Date());
+  if (!state.businessDay) {
+    state.businessDay = key;
+    await env.TURNOS_KV.put(STATE_KEY, JSON.stringify(state));
+    return;
+  }
+  if (state.businessDay === key) return;
+  const leftovers = collectLeftovers(state);
+  clearLeftovers(state, key);
+  await env.TURNOS_KV.put(STATE_KEY, JSON.stringify(state));
+  if (leftovers.length) {
+    await addStaffNotices(env, leftovers.map((item) => ({
+      type: 'noshow', actor: 'equipo', barberId: item.barberId,
+      number: item.number, code: item.code, client: item.client, service: item.service
+    })));
+    await recordTurns(env, leftovers.map((item) => ({
+      id: item.code || (item.barberId + '-' + item.number),
+      day: key, barberId: item.barberId, number: item.number, code: item.code,
+      client: item.client, phone: item.phone, service: item.service,
+      status: 'no_asistio', by: 'sistema'
+    })));
+  }
+}
+
 /** Si el primero de la fila confirmó y la silla está libre, pasa a atendiendo. */
 async function runAutoAttend(env) {
   if (!env.TURNOS_KV) return;
@@ -376,6 +411,7 @@ async function runAutoAttend(env) {
     barber.currentCode = first.code || '';
     barber.currentStatus = 'atendiendo';
     changed = true;
+    await recordTurn(env, { id: first.code, status: 'atendiendo', by: 'sistema' });
     await addStaffNotice(env, {
       type: 'attend', actor: 'equipo', barberId,
       number: first.number, code: first.code,
