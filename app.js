@@ -309,7 +309,9 @@
     if (!barberId) return false;
     var now = businessParts(new Date());
     return (Array.isArray(UNAVAILABILITY) ? UNAVAILABILITY : []).some(function (entry) {
-      if (!entry || entry.barberId !== barberId || entry.date !== now.dateKey) return false;
+      if (!entry || entry.barberId !== barberId) return false;
+      var matches = entry.date ? entry.date === now.dateKey : Number(entry.day) === now.day;
+      if (!matches) return false;
       var start = timeToMinutes(entry.start);
       var end = timeToMinutes(entry.end);
       return now.minutes >= start && now.minutes < end;

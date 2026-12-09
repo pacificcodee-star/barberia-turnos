@@ -19,13 +19,17 @@ function normalizeEntry(item) {
   if (!item || typeof item !== 'object') return null;
   const barberId = cleanId(item.barberId);
   const date = cleanDate(item.date);
+  const dayNumber = Number(item.day);
+  const day = Number.isInteger(dayNumber) && dayNumber >= 0 && dayNumber <= 6 ? dayNumber : null;
   const start = cleanTime(item.start);
   const end = cleanTime(item.end);
-  if (!barberId || !date || !start || !end || end <= start) return null;
+  if (!barberId || !start || !end || end <= start) return null;
+  if (!date && day === null) return null;
   return {
-    id: cleanId(item.id) || cleanId(barberId + '-' + date + '-' + start),
+    id: cleanId(item.id) || cleanId(barberId + '-' + (date || ('d' + day)) + '-' + start),
     barberId,
     date,
+    day: date ? null : day,
     start,
     end,
     note: String(item.note || '').replace(/\s+/g, ' ').trim().slice(0, 80)
@@ -43,7 +47,7 @@ function normalizeUnavailability(data) {
     used.add(clean.id);
     entries.push(clean);
   });
-  entries.sort((a, b) => (b.date + b.start).localeCompare(a.date + a.start));
+  entries.sort((a, b) => ((b.date || ('d' + b.day)) + b.start).localeCompare((a.date || ('d' + a.day)) + a.start));
   return { entries: entries.slice(0, 200) };
 }
 

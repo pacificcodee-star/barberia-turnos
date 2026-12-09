@@ -477,10 +477,11 @@ export async function onRequestPost(context) {
     }
 
     if (!staff) {
-      const now = businessParts(new Date());
+      const clock = businessParts(new Date());
       const blocked = (await readUnavailability(env)).entries.some((entry) => {
-        return entry.barberId === barberId && entry.date === now.dateKey &&
-          now.minutes >= timeToMinutes(entry.start) && now.minutes < timeToMinutes(entry.end);
+        if (entry.barberId !== barberId) return false;
+        const matches = entry.date ? entry.date === clock.dateKey : Number(entry.day) === clock.day;
+        return matches && clock.minutes >= timeToMinutes(entry.start) && clock.minutes < timeToMinutes(entry.end);
       });
       if (blocked) return json({ error: 'El barbero no está disponible en este horario.' }, 400);
     }

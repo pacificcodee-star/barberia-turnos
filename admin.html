@@ -540,14 +540,8 @@
                     <label class="field-label" for="unavailability-barber">Barbero</label>
                     <select class="input" id="unavailability-barber"></select>
                   </div>
-                  <div class="field">
-                    <label class="field-label" for="unavailability-date">Día inicial</label>
-                    <input class="input" id="unavailability-date" type="date">
-                  </div>
-                  <div class="field">
-                    <label class="field-label" for="unavailability-end-date">Día final <span class="field-optional">Opcional</span></label>
-                    <input class="input" id="unavailability-end-date" type="date">
-                  </div>
+                  <input type="hidden" id="unavailability-specific-date" value="">
+                  <p class="dash-note dash-field-full" id="unavailability-specific-note" hidden></p>
                   <div class="field dash-field-full">
                     <p class="field-label" id="unavailability-weekdays-label">Días de la semana</p>
                     <div class="weekday-picker" role="group" aria-labelledby="unavailability-weekdays-label">

@@ -1457,17 +1457,32 @@
     editingUnavailabilityId = id;
     $('unavailability-id').value = id;
     $('unavailability-barber').value = entry.barberId;
-    $('unavailability-date').value = entry.date;
-    $('unavailability-end-date').value = entry.date;
-    setWeekdays(true);
     setUnavailabilityRanges([{ start: entry.start, end: entry.end }]);
+    setWeekdays(false);
+    var specific = $('unavailability-specific-date');
+    var specificNote = $('unavailability-specific-note');
+    var dayInputs = document.querySelectorAll('.unavailability-weekday');
+    if (entry.date) {
+      specific.value = entry.date;
+      if (specificNote) {
+        specificNote.hidden = false;
+        specificNote.textContent = 'Editando el bloqueo del ' + formatSpecialDate(entry.date) + '. Se conservará ese día específico.';
+      }
+      var weekday = new Date(entry.date + 'T12:00:00Z').getUTCDay();
+      for (var i = 0; i < dayInputs.length; i++) dayInputs[i].checked = Number(dayInputs[i].value) === weekday;
+    } else {
+      specific.value = '';
+      if (specificNote) specificNote.hidden = true;
+      for (var j = 0; j < dayInputs.length; j++) dayInputs[j].checked = Number(dayInputs[j].value) === Number(entry.day);
+    }
     $('unavailability-full-day').checked = entry.start === '00:00' && entry.end === '23:59';
     syncUnavailabilityFullDay();
     $('unavailability-note').value = entry.note || '';
     $('unavailability-cancel').hidden = false;
     $('unavailability-form-title').textContent = 'Editar bloqueo';
     $('unavailability-save').querySelector('.btn-label').textContent = 'Guardar cambios';
-    $('unavailability-date').focus();
+    var firstDay = document.querySelector('.unavailability-weekday');
+    if (firstDay) firstDay.focus();
   }
 
   function resetUnavailabilityForm() {
@@ -1476,6 +1491,8 @@
     $('unavailability-id').value = '';
     setUnavailabilityRanges();
     setWeekdays(true);
+    $('unavailability-specific-date').value = '';
+    $('unavailability-specific-note').hidden = true;
     $('unavailability-full-day').checked = false;
     syncUnavailabilityFullDay();
     $('unavailability-cancel').hidden = true;
@@ -2608,25 +2625,16 @@
       e.preventDefault();
       $('unavailability-error').textContent = '';
       var barberId = isBusiness() ? $('unavailability-barber').value : (currentUser().barberId || '');
-      var startDate = $('unavailability-date').value;
-      var endDate = $('unavailability-end-date').value || startDate;
       var fullDay = $('unavailability-full-day').checked;
       var ranges = fullDay ? [{ start: '00:00', end: '23:59' }] : readUnavailabilityRanges();
       var note = $('unavailability-note').value.trim();
       var weekdays = selectedWeekdays();
+      var specificDate = $('unavailability-specific-date').value;
       if (!barberId) {
         $('unavailability-error').textContent = 'Selecciona un barbero.';
         return;
       }
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) {
-        $('unavailability-error').textContent = 'Elige el día inicial.';
-        return;
-      }
-      if (endDate < startDate) {
-        $('unavailability-error').textContent = 'El día final no puede ser menor que el inicial.';
-        return;
-      }
-      if (!weekdays.length) {
+      if (!specificDate && !weekdays.length) {
         $('unavailability-error').textContent = 'Selecciona al menos un día de la semana.';
         return;
       }
@@ -2646,37 +2654,27 @@
           }
         }
       }
-      var first = new Date(startDate + 'T12:00:00Z');
-      var last = new Date(endDate + 'T12:00:00Z');
-      if ((last - first) / 86400000 > 60) {
-        $('unavailability-error').textContent = 'Puedes bloquear máximo 61 días a la vez.';
-        return;
-      }
-      var dates = [];
-      var cursor = new Date(first);
-      while (cursor <= last) {
-        if (weekdays.indexOf(cursor.getUTCDay()) >= 0) dates.push(cursor.toISOString().slice(0, 10));
-        cursor.setUTCDate(cursor.getUTCDate() + 1);
-      }
-      if (!dates.length) {
-        $('unavailability-error').textContent = 'No hay días que coincidan con los días de la semana seleccionados.';
-        return;
-      }
-      if (dates.length * ranges.length > 200) {
+      if ((specificDate ? 1 : weekdays.length) * ranges.length > 200) {
         $('unavailability-error').textContent = 'Puedes guardar máximo 200 bloqueos a la vez.';
         return;
       }
       var entries = [];
       var firstEntry = true;
-      dates.forEach(function (date) {
-        ranges.forEach(function (range) {
-          entries.push({
-            id: firstEntry && editingUnavailabilityId ? editingUnavailabilityId : (barberId + '-' + date + '-' + range.start.replace(':', '')),
-            barberId: barberId, date: date, start: range.start, end: range.end, note: note
-          });
-          firstEntry = false;
+      function pushEntry(date, day, range) {
+        entries.push({
+          id: firstEntry && editingUnavailabilityId ? editingUnavailabilityId : (barberId + '-' + (date || ('d' + day)) + '-' + range.start.replace(':', '')),
+          barberId: barberId, date: date || '', day: date ? null : day,
+          start: range.start, end: range.end, note: note
         });
-      });
+        firstEntry = false;
+      }
+      if (specificDate) {
+        ranges.forEach(function (range) { pushEntry(specificDate, null, range); });
+      } else {
+        weekdays.forEach(function (day) {
+          ranges.forEach(function (range) { pushEntry('', day, range); });
+        });
+      }
       setBusy($('unavailability-save'), true);
       try {
         var data = await request('/api/unavailability', {
