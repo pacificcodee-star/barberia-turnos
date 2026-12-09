@@ -1608,3 +1608,25 @@ body.has-modal { overflow: hidden; }
   .dash-body .dash-topbar { position: static; padding-top: 0; }
   .staff-push-prompt { bottom: calc(72px + env(safe-area-inset-bottom)); }
 }
+
+/* Aviso de instalación PWA */
+.install-prompt {
+  position: fixed; z-index: 55; left: 50%; bottom: 20px; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 12px;
+  width: min(560px, calc(100vw - 24px)); padding: 12px 14px;
+  border: 1px solid var(--color-border); border-radius: var(--radius-lg);
+  background: var(--color-surface); box-shadow: var(--shadow-lg);
+}
+.install-prompt[hidden] { display: none; }
+.install-logo { width: 40px; height: 40px; object-fit: contain; flex: none; }
+.install-text { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.install-text strong { font-size: var(--text-sm); }
+.install-text span { color: var(--color-fg-muted); font-size: var(--text-xs); line-height: 1.4; }
+.install-actions { display: flex; gap: 6px; flex: none; }
+@media (max-width: 900px) { .install-prompt { bottom: calc(76px + env(safe-area-inset-bottom)); } }
+@media (max-width: 560px) {
+  .install-prompt { flex-wrap: wrap; }
+  .install-text { flex-basis: calc(100% - 52px); }
+  .install-actions { width: 100%; }
+  .install-actions .btn { flex: 1; }
+}

@@ -358,5 +358,130 @@
     }).catch(function () {});
   });
 
+  // --- Aviso para instalar la PWA en cualquier navegador ---
+  var INSTALL_DISMISS = 'turniqo_install_dismissed';
+  var installEvent = null;
+  var installShown = false;
+  var installTries = 0;
+  var installNowBtn = null;
+
+  function standaloneMode() {
+    return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  }
+
+  function installDismissed() {
+    try { return sessionStorage.getItem(INSTALL_DISMISS) === '1'; } catch (e) { return false; }
+  }
+
+  function installHelpText() {
+    var ua = navigator.userAgent || '';
+    var isIos = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    if (isIos) return 'En Safari: toca Compartir y elige «Agregar a inicio».';
+    if (/Android/i.test(ua)) return 'Abre el menú del navegador y elige «Instalar aplicación» o «Agregar a pantalla de inicio».';
+    if (/Firefox/i.test(ua)) return 'En Android: menú → «Agregar a pantalla de inicio». En escritorio, ábrelo en Chrome o Edge para instalarlo.';
+    return 'Usa el ícono de instalar de la barra de direcciones o el menú del navegador → «Instalar aplicación».';
+  }
+
+  function hideInstallPrompt() {
+    var box = document.getElementById('install-prompt');
+    if (box) box.hidden = true;
+  }
+
+  function canShowInstall() {
+    var notify = document.getElementById('notify-modal');
+    if (notify && !notify.hidden) return false;
+    var staff = document.getElementById('staff-push-prompt');
+    if (staff && !staff.hidden) return false;
+    return true;
+  }
+
+  function buildInstallPrompt() {
+    var box = document.createElement('div');
+    box.id = 'install-prompt';
+    box.className = 'install-prompt';
+    box.setAttribute('role', 'region');
+    box.setAttribute('aria-label', 'Instalar la aplicación');
+
+    var logo = document.createElement('img');
+    logo.src = '/logo.png';
+    logo.alt = '';
+    logo.width = 40;
+    logo.height = 40;
+    logo.className = 'install-logo';
+
+    var text = document.createElement('div');
+    text.className = 'install-text';
+    var strong = document.createElement('strong');
+    var manifest = document.querySelector('link[rel="manifest"]');
+    strong.textContent = manifest && /panel/i.test(manifest.getAttribute('href') || '') ? 'Instala el panel' : 'Instala Turniqo';
+    var help = document.createElement('span');
+    help.textContent = installHelpText();
+    text.appendChild(strong);
+    text.appendChild(help);
+
+    var actions = document.createElement('div');
+    actions.className = 'install-actions';
+    var later = document.createElement('button');
+    later.type = 'button';
+    later.className = 'btn btn-ghost btn-small';
+    later.textContent = 'Ahora no';
+    later.addEventListener('click', function () {
+      try { sessionStorage.setItem(INSTALL_DISMISS, '1'); } catch (e) {}
+      hideInstallPrompt();
+    });
+    var now = document.createElement('button');
+    now.type = 'button';
+    now.className = 'btn btn-primary btn-small';
+    now.textContent = installEvent ? 'Instalar' : 'Entendido';
+    now.addEventListener('click', async function () {
+      if (!installEvent) { hideInstallPrompt(); return; }
+      installEvent.prompt();
+      try { await installEvent.userChoice; } catch (e) {}
+      installEvent = null;
+      hideInstallPrompt();
+    });
+    installNowBtn = now;
+    actions.appendChild(later);
+    actions.appendChild(now);
+
+    box.appendChild(logo);
+    box.appendChild(text);
+    box.appendChild(actions);
+    document.body.appendChild(box);
+    return box;
+  }
+
+  function showInstallPrompt() {
+    if (installShown || standaloneMode() || installDismissed()) return;
+    if (!canShowInstall()) {
+      if (installTries++ < 15) window.setTimeout(showInstallPrompt, 2000);
+      return;
+    }
+    installShown = true;
+    var box = document.getElementById('install-prompt') || buildInstallPrompt();
+    box.hidden = false;
+    if (installEvent && installNowBtn) installNowBtn.textContent = 'Instalar';
+  }
+
+  function setupInstallPrompt() {
+    window.addEventListener('beforeinstallprompt', function (event) {
+      event.preventDefault();
+      installEvent = event;
+      if (installShown) {
+        if (installNowBtn) installNowBtn.textContent = 'Instalar';
+      } else {
+        showInstallPrompt();
+      }
+    });
+    window.addEventListener('appinstalled', function () {
+      installEvent = null;
+      hideInstallPrompt();
+    });
+    if (!standaloneMode() && !installDismissed()) {
+      window.setTimeout(showInstallPrompt, 2500);
+    }
+  }
+
+  setupInstallPrompt();
   init();
 })();
