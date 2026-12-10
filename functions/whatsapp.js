@@ -88,6 +88,20 @@ function turnApproachMessage(data) {
     '\n¡Te esperamos! 🙌';
 }
 
+function turnCalledMessage(data) {
+  return '🔔 ¡Es tu turno, ' + (data.name || 'cliente') + '!\n\n' +
+    'Pasa con *' + (data.barber || 'tu barbero') + '*.\n' +
+    '🔢 Turno: *#' + data.number + '*\n\n' +
+    '📍 ' + (data.businessName || 'URBAN AFRO STYLES BARBERSHOP') +
+    (data.address ? '\n' + data.address : '');
+}
+
+function turnNoShowMessage(data) {
+  return '⚠️ Hola, ' + (data.name || 'cliente') + '.\n\n' +
+    'Tu turno *#' + data.number + '* no pudo ser atendido porque no se confirmó a tiempo.\n' +
+    'Puedes sacar uno nuevo cuando quieras.';
+}
+
 function turnApproachNextMessage(data) {
   return '🔔 ¡Hola, ' + (data.name || 'cliente') + '!\n\n' +
     'Ya puedes acercarte a *' + (data.businessName || 'URBAN AFRO STYLES BARBERSHOP') + '*.\n' +
@@ -193,5 +207,7 @@ export {
   turnRenewedMessage,
   turnApproachMessage,
   turnApproachNextMessage,
+  turnCalledMessage,
+  turnNoShowMessage,
   turnThanksMessage
 };

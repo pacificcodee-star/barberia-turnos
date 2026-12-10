@@ -12,7 +12,7 @@ import { businessDayKey, collectLeftovers, clearLeftovers } from '../queue-day.j
 import { recordTurn } from '../turn-history.js';
 import { businessParts } from '../business-time.js';
 import { readUnavailability } from '../unavailability-store.js';
-import { notifyWhatsApp, turnJoinedMessage, turnCancelledMessage, turnRenewedMessage, turnApproachMessage, turnApproachNextMessage, turnThanksMessage } from '../whatsapp.js';
+import { notifyWhatsApp, turnJoinedMessage, turnCancelledMessage, turnRenewedMessage, turnApproachMessage, turnApproachNextMessage, turnCalledMessage, turnNoShowMessage, turnThanksMessage } from '../whatsapp.js';
 import { addStaffEvent, readClientSubs, writeClientSubs } from '../push-store.js';
 
 const STATE_KEY = 'queue_state_v2';
@@ -707,9 +707,18 @@ export async function onRequestPost(context) {
     if (called) {
       await recordTurn(env, { id: barber.currentCode, status: barber.currentStatus, number: barber.currentNumber, by: 'equipo' });
       const calledClient = String((called.name || '') + ' ' + (called.lastName || '')).trim();
+      const callConfig = await readConfig(env);
+      const callBarber = (callConfig.barbers || []).find((item) => item.id === barberId) || {};
       await addStaffNotice(env, { type: 'call', actor: 'equipo', barberId, number: barber.currentNumber, code: barber.currentCode, client: calledClient, service: called.service || '' });
       await recordStaffEvent(env, { type: 'call', barberId, number: barber.currentNumber, code: barber.currentCode, name: calledClient, service: called.service || '', notifyStaff: true, notifyClient: true });
       wakeNotifier(context, env);
+      await sendWhatsApp(context, env, called.phone, turnCalledMessage({
+        name: calledClient,
+        number: barber.currentNumber,
+        barber: callBarber.name || '',
+        businessName: callConfig.businessName,
+        address: callConfig.address
+      }), { type: 'called', code: barber.currentCode, instance: callBarber.whatsappInstance || '' });
     }
     return json(state, 200);
   }
@@ -745,7 +754,8 @@ export async function onRequestPost(context) {
       number: barber.currentNumber,
       code: barber.currentCode,
       client: String(barber.currentName + ' ' + barber.currentLastName).replace(/\s+/g, ' ').trim(),
-      service: barber.currentService
+      service: barber.currentService,
+      phone: barber.currentPhone || ''
     };
     barber.currentNumber = 0;
     barber.currentName = '';
@@ -762,6 +772,9 @@ export async function onRequestPost(context) {
     await addStaffNotice(env, Object.assign({ type: 'noshow', actor: 'equipo', barberId }, missed));
     await recordStaffEvent(env, Object.assign({ type: 'noshow', barberId, name: missed.client, notifyStaff: true, notifyClient: false }, missed));
     wakeNotifier(context, env);
+    const noShowConfig = await readConfig(env);
+    const noShowBarber = (noShowConfig.barbers || []).find((item) => item.id === barberId) || {};
+    await sendWhatsApp(context, env, missed.phone, turnNoShowMessage({ name: missed.client, number: missed.number }), { type: 'noshow', code: missed.code, instance: noShowBarber.whatsappInstance || '' });
     return json(state, 200);
   }
 
