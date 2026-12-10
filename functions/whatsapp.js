@@ -60,7 +60,7 @@ function turnJoinedMessage(data) {
     '✅ Tu turno *#' + data.number + '* en *' + (data.businessName || 'URBAN AFRO STYLES BARBERSHOP') + '* quedó registrado.\n' +
     '✂️ Servicio: *' + (data.service || 'Por definir') + '*\n' +
     '🔑 Código del turno: *' + (data.code || '') + '*\n\n' +
-    '📲 Te avisaremos 15 minutos antes de tu turno.';
+    '📲 Te avisaremos cuando tu turno esté cerca.';
 }
 
 function turnCancelledMessage(data) {
@@ -74,16 +74,7 @@ function turnRenewedMessage(data) {
     '✅ Tu turno fue renovado correctamente.\n' +
     '🔢 Nuevo número: *#' + data.newNumber + '*\n' +
     '🔑 Código del turno: *' + (data.code || '') + '*\n\n' +
-    '📲 Te avisaremos cuando falten 15 minutos.';
-}
-
-function turnReminderMessage(data) {
-  return '⏰ Hola, ' + (data.name || 'cliente') + '.\n\n' +
-    'Faltan *15 minutos* para tu turno *#' + data.number + '*.\n\n' +
-    '📍 Acércate a: *' + (data.address || 'la barbería') + '*\n' +
-    (data.barber ? '💈 Te atenderá: *' + data.barber + '*\n' : '') +
-    '\n✅ Confirma tu asistencia aquí:\n' + data.url + '\n\n' +
-    'Así el barbero sabrá que estás en camino.';
+    '📲 Te avisaremos cuando tu turno esté cerca.';
 }
 
 function turnApproachMessage(data) {
@@ -200,7 +191,6 @@ export {
   turnJoinedMessage,
   turnCancelledMessage,
   turnRenewedMessage,
-  turnReminderMessage,
   turnApproachMessage,
   turnApproachNextMessage,
   turnThanksMessage

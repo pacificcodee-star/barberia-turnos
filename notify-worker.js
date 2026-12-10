@@ -5,7 +5,7 @@
 import { addStaffNotice, addStaffNotices } from './functions/staff-notices.js';
 import { businessDayKey, collectLeftovers, clearLeftovers } from './functions/queue-day.js';
 import { recordTurn, recordTurns } from './functions/turn-history.js';
-import { notifyWhatsApp, turnReminderMessage, turnThanksMessage, turnApproachNextMessage } from './functions/whatsapp.js';
+import { notifyWhatsApp, turnThanksMessage, turnApproachNextMessage } from './functions/whatsapp.js';
 import { businessParts } from './functions/business-time.js';
 import { readClientSubs, writeClientSubs, readStaffSubs, writeStaffSubs, readStaffEvents, writeStaffEvents } from './functions/push-store.js';
 
@@ -236,16 +236,10 @@ async function runMilestones(env, state) {
   Object.keys(seen).forEach((key) => { if (Number(seen[key]) < cutoff) delete seen[key]; });
 
   let barberNames = {};
-  let barberInstances = {};
-  let businessAddress = '';
   try {
     const cfg = JSON.parse((await env.TURNOS_KV.get(CONFIG_KEY)) || '{}');
-    businessAddress = cfg.address || '';
-    (cfg.barbers || []).forEach((barber) => {
-      barberNames[barber.id] = barber.name;
-      barberInstances[barber.id] = barber.whatsappInstance || '';
-    });
-  } catch { barberNames = {}; barberInstances = {}; businessAddress = ''; }
+    (cfg.barbers || []).forEach((barber) => { barberNames[barber.id] = barber.name; });
+  } catch { barberNames = {}; }
 
   let changed = false;
   for (const entry of upcoming) {
@@ -264,14 +258,7 @@ async function runMilestones(env, state) {
       tag: 'staff-soon-' + code,
       url: '/acceso'
     }, entry.barberId);
-    const confirmUrl = String(env.APP_URL || 'https://barberia-turnos.pages.dev').replace(/\/+$/, '') + '/turno?code=' + encodeURIComponent(code);
-    await notifyWhatsApp(env, entry.item.phone, turnReminderMessage({
-      name: String((entry.item.name || '') + ' ' + (entry.item.lastName || '')).trim(),
-      number: entry.item.number,
-      url: confirmUrl,
-      address: businessAddress,
-      barber: barberNames[entry.barberId] || ''
-    }), { type: 'reminder', code, instance: barberInstances[entry.barberId] || '' });
+
   }
   if (changed) await env.TURNOS_KV.put(MILESTONE_KEY, JSON.stringify(seen));
 }

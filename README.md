@@ -150,7 +150,7 @@ Configura `AUTH_SECRET` (recomendado) o `ADMIN_PIN` como variable/secreto del pr
 
 ## WhatsApp
 
-Los mensajes (turno nuevo, cancelado, renovado, espera estimada, aviso de 15 minutos y agradecimiento) se envían con **Evolution API** o **Meta Cloud API** si están configuradas en Cloudflare:
+Los mensajes (turno nuevo, cancelado, renovado, espera estimada y agradecimiento) se envían con **Evolution API** o **Meta Cloud API** si están configuradas en Cloudflare:
 
 - Evolution: `WHATSAPP_API_URL`, `WHATSAPP_API_KEY`.
 - Meta Cloud: `WHATSAPP_CLOUD_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`.
