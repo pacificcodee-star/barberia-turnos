@@ -966,11 +966,14 @@
       name.appendChild(document.createElement('br'));
       name.appendChild(small);
       var price = document.createElement('td');
-      price.textContent = money(s.price);
-      if (specialPercentFor(new Date())) {
+      var special = specialPercentFor(new Date());
+      if (special) {
+        price.innerHTML = '<strong class="dash-money">' + escapeHtml(money(effectivePrice(s.price))) + '</strong>';
         var promo = document.createElement('small');
-        promo.textContent = 'Hoy ' + money(effectivePrice(s.price));
+        promo.textContent = 'Normal ' + money(s.price) + ' · +' + special + '%';
         price.appendChild(promo);
+      } else {
+        price.textContent = money(s.price);
       }
       var duration = document.createElement('td');
       duration.textContent = toInt(s.duration) + ' min';

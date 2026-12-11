@@ -327,6 +327,13 @@
     } catch (e) { /* se conserva la última copia */ }
   }
 
+  function joinDayNames(names) {
+    if (!names.length) return '';
+    if (names.length === 1) return names[0];
+    if (names.length === 2) return names[0] + ' y ' + names[1];
+    return names.slice(0, -1).join(', ') + ' y ' + names[names.length - 1];
+  }
+
   function renderSchedule() {
     var el = document.getElementById('hero-schedule');
     if (!el) return;
@@ -342,11 +349,18 @@
     });
     var text = groups.map(function (group) {
       var names = group.days.map(function (d) { return DAY_LABELS[d]; });
-      var label = names.length > 1 ? names[0] + ' a ' + names[names.length - 1] : names[0];
-      return label + ' ' + (group.entry.closed ? 'cerrado' : group.entry.open + '–' + group.entry.close);
+      return joinDayNames(names) + ' ' + (group.entry.closed ? 'cerrado' : group.entry.open + '–' + group.entry.close);
     }).join(' · ');
     var open = isOpenNow();
-    el.textContent = text + (open ? ' · Abierto ahora' : ' · Cerrado ahora');
+    el.textContent = '';
+    var icon = document.createElement('span');
+    icon.className = 'hero-schedule-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    icon.innerHTML = '<svg viewBox="0 0 20 20" width="16" height="16" fill="none"><circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="1.5"/><path d="M10 6v4.5l3 1.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    var label = document.createElement('span');
+    label.textContent = text + (open ? ' · Abierto ahora' : ' · Cerrado ahora');
+    el.appendChild(icon);
+    el.appendChild(label);
     el.classList.toggle('is-closed', !open);
     el.hidden = false;
   }
@@ -1101,7 +1115,7 @@
     configPollTimer = window.setInterval(function () {
       if (document.hidden || isSubmitting) return;
       Promise.all([loadConfig(), loadUnavailability()]).then(render).catch(function () {});
-    }, 30000);
+    }, 15000);
   }
   function stopPolling() {
     if (pollTimer) { window.clearInterval(pollTimer); pollTimer = null; }
@@ -1109,7 +1123,10 @@
   }
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) { stopPolling(); }
-    else { fetchState().then(render).catch(function () {}); startPolling(); }
+    else {
+      Promise.all([fetchState(), loadConfig(), loadUnavailability()]).then(render).catch(function () {});
+      startPolling();
+    }
   });
 
   function render() {
