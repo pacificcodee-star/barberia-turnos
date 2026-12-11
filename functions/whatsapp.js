@@ -100,6 +100,15 @@ function turnConfirmRequestMessage(data) {
     '👉 Confirma aquí:\n' + data.url;
 }
 
+function turnConfirmSoonMessage(data) {
+  return '⏳ Hola, ' + (data.name || 'cliente') + '.\n\n' +
+    'Tu turno *#' + data.number + '* está cerca.\n\n' +
+    '📍 Acércate a: *' + (data.address || 'la barbería') + '*\n' +
+    '💈 Barbero: *' + (data.barber || '') + '*\n' +
+    '✂️ Servicio: *' + (data.service || '') + '*\n\n' +
+    '✅ Confirma tu asistencia aquí:\n' + data.url;
+}
+
 function turnCalledMessage(data) {
   return '🔔 ¡Es tu turno, ' + (data.name || 'cliente') + '!\n\n' +
     'Pasa con *' + (data.barber || 'tu barbero') + '*.\n' +
@@ -220,6 +229,7 @@ export {
   turnApproachMessage,
   turnApproachNextMessage,
   turnConfirmRequestMessage,
+  turnConfirmSoonMessage,
   turnCalledMessage,
   turnNoShowMessage,
   turnThanksMessage
