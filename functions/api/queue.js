@@ -358,6 +358,44 @@ async function recordStaffEvent(env, event) {
   await addStaffEvent(env, event);
 }
 
+function notifyBase(env) {
+  return String(env.NOTIFY_WAKE_URL || '').replace(/\/wake\/?$/, '');
+}
+
+async function acquireQueueLock(env) {
+  const base = notifyBase(env);
+  const secret = String(env.NOTIFY_SECRET || '');
+  if (!base || !secret) return '';
+  const token = crypto.randomUUID();
+  const deadline = Date.now() + 6000;
+  while (Date.now() < deadline) {
+    try {
+      const res = await fetch(base + '/queue-lock', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + secret },
+        body: JSON.stringify({ token: token, lease: 15000 })
+      });
+      if (res.ok) return token;
+    } catch (e) { return ''; }
+    await new Promise((resolve) => setTimeout(resolve, 150));
+  }
+  return '';
+}
+
+async function releaseQueueLock(env, token) {
+  if (!token) return;
+  const base = notifyBase(env);
+  const secret = String(env.NOTIFY_SECRET || '');
+  if (!base || !secret) return;
+  try {
+    await fetch(base + '/queue-unlock', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + secret },
+      body: JSON.stringify({ token: token })
+    });
+  } catch (e) { /* el candado vence solo */ }
+}
+
 // Pide el número al contador atómico del worker; si no está disponible, usa KV.
 async function reserveTurnNumber(context, env, barberId, day, floor) {
   const wake = String(env.NOTIFY_WAKE_URL || '');
@@ -461,6 +499,15 @@ export async function onRequestGet(context) {
 }
 
 export async function onRequestPost(context) {
+  const lock = await acquireQueueLock(context.env);
+  try {
+    return await handleQueuePost(context);
+  } finally {
+    await releaseQueueLock(context.env, lock);
+  }
+}
+
+async function handleQueuePost(context) {
   const { request, env } = context;
   if (!env.TURNOS_KV) return json({ error: 'Falta el binding TURNOS_KV.' }, 500);
 

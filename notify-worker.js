@@ -25,11 +25,15 @@ const encoder = new TextEncoder();
 export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil((async () => {
-      try { await runBusinessDayRollover(env); } catch (error) { console.error('Cambio de día', error); }
+      try {
+        await withTurnLock(env, async () => {
+          await runBusinessDayRollover(env);
+          await runAutoDone(env);
+          await runAutoAttend(env);
+        });
+      } catch (error) { console.error('Mantenimiento de la fila', error); }
       try { await runStaffEvents(env); } catch (error) { console.error('Avisos del equipo', error); }
       try { await run(env); } catch (error) { console.error('Avisos de turnos', error); }
-      try { await runAutoDone(env); } catch (error) { console.error('Cierre automático de turnos', error); }
-      try { await runAutoAttend(env); } catch (error) { console.error('Inicio automático de turnos', error); }
     })());
   },
   async fetch(request, env, ctx) {
@@ -54,6 +58,21 @@ export default {
       const data = await response.json().catch(() => ({}));
       return new Response(JSON.stringify({ number: Number(data.number) || 0 }), {
         status: response.ok ? 200 : 503,
+        headers: { 'Content-Type': 'application/json' }
+      });
+    }
+    if (request.method === 'POST' && (url.pathname === '/queue-lock' || url.pathname === '/queue-unlock')) {
+      if (!authorized) return new Response('forbidden', { status: 403 });
+      if (!env.TURN_COUNTER) return new Response('no counter', { status: 503 });
+      const body = await request.json().catch(() => ({}));
+      const stub = env.TURN_COUNTER.get(env.TURN_COUNTER.idFromName('global'));
+      const locking = url.pathname === '/queue-lock';
+      const target = 'https://counter/' + (locking ? 'lock' : 'unlock') +
+        '?token=' + encodeURIComponent(String(body.token || '')) +
+        (locking ? '&lease=' + encodeURIComponent(String(body.lease || 15000)) : '');
+      const response = await stub.fetch(target, { method: 'GET' });
+      return new Response(response.body, {
+        status: response.status,
         headers: { 'Content-Type': 'application/json' }
       });
     }
@@ -362,6 +381,23 @@ async function runAutoDone(env) {
   if (changed) await env.TURNOS_KV.put(STATE_KEY, JSON.stringify(state));
 }
 
+async function withTurnLock(env, fn) {
+  if (!env.TURN_COUNTER) return fn();
+  const stub = env.TURN_COUNTER.get(env.TURN_COUNTER.idFromName('global'));
+  const token = crypto.randomUUID();
+  let locked = false;
+  try {
+    const response = await stub.fetch('https://counter/lock?token=' + encodeURIComponent(token) + '&lease=20000');
+    locked = response.ok;
+  } catch (error) { /* se ejecuta sin candado si el servicio no responde */ }
+  try { return await fn(); }
+  finally {
+    if (locked) {
+      try { await stub.fetch('https://counter/unlock?token=' + encodeURIComponent(token)); } catch (error) {}
+    }
+  }
+}
+
 /** A las 5 a. m. cierra el día anterior: lo que quedó sin atender pasa a no asistió. */
 async function runBusinessDayRollover(env) {
   if (!env.TURNOS_KV) return;
@@ -530,6 +566,26 @@ export class TurnCounter {
 
   async fetch(request) {
     const url = new URL(request.url);
+
+    if (url.pathname === '/lock') {
+      const token = String(url.searchParams.get('token') || '');
+      const lease = Math.max(1000, Number(url.searchParams.get('lease')) || 15000);
+      const now = Date.now();
+      const current = await this.state.storage.get('lock');
+      if (current && current.token && now - Number(current.at) < Number(current.lease || 15000)) {
+        return new Response(JSON.stringify({ acquired: false }), { status: 409, headers: { 'Content-Type': 'application/json' } });
+      }
+      await this.state.storage.put('lock', { token, at: now, lease });
+      return new Response(JSON.stringify({ acquired: true }), { headers: { 'Content-Type': 'application/json' } });
+    }
+
+    if (url.pathname === '/unlock') {
+      const token = String(url.searchParams.get('token') || '');
+      const current = await this.state.storage.get('lock');
+      if (current && current.token === token) await this.state.storage.delete('lock');
+      return new Response(JSON.stringify({ ok: true }), { headers: { 'Content-Type': 'application/json' } });
+    }
+
     const barberId = String(url.searchParams.get('barberId') || 'general').slice(0, 60);
     const day = String(url.searchParams.get('day') || '').slice(0, 20);
     const floor = Math.max(0, Math.floor(Number(url.searchParams.get('floor')) || 0));
