@@ -183,6 +183,10 @@ const server = http.createServer(async (req, res) => {
       });
       const run = () => handler({ request, env, waitUntil });
       const response = ['GET', 'HEAD'].includes(req.method) ? await run() : await withLock(run);
+      if (url.pathname === '/api/queue' && req.method === 'POST' && process.env.TURNIQO_DISABLE_CRON !== '1') {
+        // Mismo proceso: procesa los avisos apenas termina la acción.
+        waitUntil(withLock(() => notifyWorker.scheduled({}, env, { waitUntil })));
+      }
       const headers = {};
       response.headers.forEach((value, key) => { headers[key] = value; });
       res.writeHead(response.status, headers);
