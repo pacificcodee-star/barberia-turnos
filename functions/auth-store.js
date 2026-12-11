@@ -98,9 +98,16 @@ async function readUsers(env) {
   // La cuenta principal vive en el código: migra hashes antiguos y evita
   // iteraciones no soportadas por el runtime de Cloudflare.
   const rootIndex = list.findIndex((u) => u.id === ROOT_USER.id || u.username === ROOT_USER.username);
-  if (rootIndex >= 0) list[rootIndex] = ROOT_USER;
-  else list.unshift(ROOT_USER);
-  await env.TURNOS_KV.put(USERS_KEY, JSON.stringify(list));
+  if (rootIndex >= 0) {
+    const saved = list[rootIndex];
+    if (saved.salt !== ROOT_USER.salt || saved.hash !== ROOT_USER.hash || Number(saved.iterations) !== ROOT_USER.iterations) {
+      list[rootIndex] = ROOT_USER;
+      await env.TURNOS_KV.put(USERS_KEY, JSON.stringify(list));
+    }
+  } else {
+    list.unshift(ROOT_USER);
+    await env.TURNOS_KV.put(USERS_KEY, JSON.stringify(list));
+  }
   return list;
 }
 

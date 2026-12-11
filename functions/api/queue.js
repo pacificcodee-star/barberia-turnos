@@ -657,9 +657,7 @@ async function handleQueuePost(context) {
       return json({ error: 'No encontramos ese turno.' }, 404);
     }
     await writeState(env, state);
-    await recordTurn(env, { id: code, status: cleanCode(barber.currentCode) === code ? 'atendiendo' : 'confirmado', by: 'cliente' });
     await addStaffNotice(env, { type: 'confirm', actor: 'cliente', barberId, number, code, client, service });
-    await recordStaffEvent(env, { type: 'confirm', barberId, number, code, name: client, service, notifyStaff: true, notifyClient: false });
     wakeNotifier(context, env);
     const barberMeta = (config.barbers || []).find((item) => item.id === barberId) || {};
     await sendWhatsApp(context, env, phone, turnApproachMessage({
@@ -798,7 +796,6 @@ async function handleQueuePost(context) {
     }
     await writeState(env, state);
     if (called) {
-      await recordTurn(env, { id: barber.currentCode, status: barber.currentStatus, number: barber.currentNumber, by: 'equipo' });
       const calledClient = String((called.name || '') + ' ' + (called.lastName || '')).trim();
       const callConfig = await readConfig(env);
       const callBarber = (callConfig.barbers || []).find((item) => item.id === barberId) || {};
@@ -825,14 +822,12 @@ async function handleQueuePost(context) {
     barber.currentStatus = 'atendiendo';
     barber.currentStartedAt = new Date().toISOString();
     await writeState(env, state);
-    await recordTurn(env, { id: barber.currentCode, status: 'atendiendo', by: 'equipo' });
     const attendingClient = String(barber.currentName + ' ' + barber.currentLastName).replace(/\s+/g, ' ').trim();
     await addStaffNotice(env, {
       type: 'attend', actor: 'equipo', barberId,
       number: barber.currentNumber, code: barber.currentCode,
       client: attendingClient, service: barber.currentService
     });
-    await recordStaffEvent(env, { type: 'attend', barberId, number: barber.currentNumber, code: barber.currentCode, name: attendingClient, service: barber.currentService, notifyStaff: true, notifyClient: false });
     wakeNotifier(context, env);
     return json(state, 200);
   }
@@ -863,7 +858,6 @@ async function handleQueuePost(context) {
     await writeState(env, state);
     if (missed.code) await recordTurn(env, { id: missed.code, status: 'no_asistio', by: 'equipo' });
     await addStaffNotice(env, Object.assign({ type: 'noshow', actor: 'equipo', barberId }, missed));
-    await recordStaffEvent(env, Object.assign({ type: 'noshow', barberId, name: missed.client, notifyStaff: true, notifyClient: false }, missed));
     wakeNotifier(context, env);
     const noShowConfig = await readConfig(env);
     const noShowBarber = (noShowConfig.barbers || []).find((item) => item.id === barberId) || {};
@@ -993,7 +987,6 @@ async function handleQueuePost(context) {
     if (doneNotice) {
       if (doneNotice.code) await recordTurn(env, { id: doneNotice.code, status: 'finalizado', price: doneNotice.price, by: 'equipo' });
       await addStaffNotice(env, Object.assign({ type: 'done', actor: 'equipo', barberId }, doneNotice));
-      await recordStaffEvent(env, Object.assign({ type: 'done', barberId, name: doneNotice.client, notifyStaff: true, notifyClient: false }, doneNotice));
       wakeNotifier(context, env);
     }
     if (thanks) await sendWhatsApp(context, env, thanks.phone, turnThanksMessage({ businessName: thanks.businessName, name: thanks.name }), { type: 'thanks', code: thanks.code, instance: thanks.instance });
