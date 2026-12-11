@@ -784,8 +784,10 @@
       if (bs.waiting[i].number === mine.number) { waitingIndex = i; waitingItem = bs.waiting[i]; break; }
     }
     var activeTurn = waitingIndex >= 0 || bs.currentNumber === mine.number;
-    if (btnCancelTurn) btnCancelTurn.hidden = !activeTurn;
-    if (btnReassignTurn) btnReassignTurn.hidden = !activeTurn;
+    var confirmedTurn = (waitingItem && waitingItem.confirmed === true) ||
+      (bs.currentNumber === mine.number && bs.currentStatus === 'atendiendo');
+    if (btnCancelTurn) btnCancelTurn.hidden = !activeTurn || confirmedTurn;
+    if (btnReassignTurn) btnReassignTurn.hidden = !activeTurn || confirmedTurn;
     if (btnConfirmTurn) btnConfirmTurn.hidden = !activeTurn || !waitingItem || waitingItem.confirmed === true;
 
     if (bs.currentNumber === mine.number) {

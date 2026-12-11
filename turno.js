@@ -163,7 +163,7 @@
       var b = BARBERS[i];
       var bs = getBarberState(b.id);
       if (cleanCode(bs.currentCode) === needle && bs.currentNumber > 0) {
-        return { type: 'current', barber: b, barberId: b.id, barberState: bs, number: bs.currentNumber, name: bs.currentName, lastName: bs.currentLastName, phone: bs.currentPhone, service: bs.currentService, duration: bs.currentDuration, code: bs.currentCode };
+        return { type: 'current', barber: b, barberId: b.id, barberState: bs, number: bs.currentNumber, name: bs.currentName, lastName: bs.currentLastName, phone: bs.currentPhone, service: bs.currentService, duration: bs.currentDuration, code: bs.currentCode, currentStatus: bs.currentStatus };
       }
       for (var j = 0; j < bs.waiting.length; j++) {
         var item = bs.waiting[j];
@@ -212,8 +212,10 @@
     }
     if (btnConfirmar) btnConfirmar.hidden = !(result.type === 'waiting' && !result.confirmed);
     var activeTurn = result.type === 'waiting' || result.type === 'current';
-    if (btnRenovar) btnRenovar.hidden = !activeTurn;
-    if (btnCancelar) btnCancelar.hidden = !activeTurn;
+    var lockedTurn = (result.type === 'waiting' && result.confirmed === true) ||
+      (result.type === 'current' && result.currentStatus === 'atendiendo');
+    if (btnRenovar) btnRenovar.hidden = !activeTurn || lockedTurn;
+    if (btnCancelar) btnCancelar.hidden = !activeTurn || lockedTurn;
     if (tError) tError.textContent = '';
 
     tCodigo.textContent = result.code;

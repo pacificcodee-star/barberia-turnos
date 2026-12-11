@@ -1,4 +1,4 @@
-/* Service worker: app shell + notificaciones push */
+﻿/* Service worker: app shell + notificaciones push */
 const CACHE_NAME = 'barberia-turnos-v55';
 const APP_SHELL = [
   '/',
@@ -41,7 +41,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return;
 
-  // Páginas: siempre lo último de la red; sin internet, la copia guardada.
+  // PÃ¡ginas: siempre lo Ãºltimo de la red; sin internet, la copia guardada.
   if (req.mode === 'navigate') {
     event.respondWith(
       fetch(req)
@@ -57,8 +57,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // CSS, JS, imágenes y manifest: se sirven al instante desde caché y se
-  // actualizan en segundo plano. Así la PWA abre sin esperar a la red.
+  // CSS, JS, imÃ¡genes y manifest: se sirven al instante desde cachÃ© y se
+  // actualizan en segundo plano. AsÃ­ la PWA abre sin esperar a la red.
   event.respondWith(
     caches.open(CACHE_NAME).then(async (cache) => {
       const cached = await cache.match(req);
@@ -68,7 +68,7 @@ self.addEventListener('fetch', (event) => {
           return res;
         })
         .catch(() => null);
-      return cached || (await network) || new Response('', { status: 504, statusText: 'Sin conexión' });
+      return cached || (await network) || new Response('', { status: 504, statusText: 'Sin conexiÃ³n' });
     })
   );
 });

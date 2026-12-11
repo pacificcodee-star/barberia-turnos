@@ -679,6 +679,15 @@ async function handleQueuePost(context) {
     const requestedNew = cleanCode(body.newCode);
     if (!oldCode) return json({ error: 'Falta el código del turno.' }, 400);
 
+    const owner = state.barbers[barberId];
+    const waitingMatch = owner && (owner.waiting || []).find((item) => cleanCode(item.code) === oldCode);
+    const currentMatch = owner && cleanCode(owner.currentCode) === oldCode && owner.currentNumber > 0;
+    const alreadyConfirmed = (waitingMatch && waitingMatch.confirmed === true) ||
+      (currentMatch && owner.currentStatus === 'atendiendo');
+    if (!staff && alreadyConfirmed) {
+      return json({ error: 'Tu asistencia ya está confirmada. No puedes cancelar ni renovar el turno.' }, 409);
+    }
+
     const found = removeTurn(state, barberId, oldCode);
     if (!found) {
       if (action === 'reassign' && requestedNew) {
