@@ -2,7 +2,8 @@
 (function () {
   'use strict';
 
-  var VAPID_PUBLIC_KEY = 'BG5jmpLSqdVbdfCmN2DSF70DPG_WSQx3bHSFPIfM6qSwm67vLuee_gPx27-XFcw8XGG2H0ln2___kjPq21Yxmeg';
+  var vapidMeta = document.querySelector('meta[name="vapid-public-key"]');
+  var VAPID_PUBLIC_KEY = (vapidMeta && vapidMeta.content) || 'BG5jmpLSqdVbdfCmN2DSF70DPG_WSQx3bHSFPIfM6qSwm67vLuee_gPx27-XFcw8XGG2H0ln2___kjPq21Yxmeg';
   var PREF_KEY = 'barberia_notify_pref';
   var SUB_KEY = 'barberia_push_subscription';
   var CODE_KEY = 'barberia_notify_code';

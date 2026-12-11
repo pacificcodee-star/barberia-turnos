@@ -1,0 +1,14 @@
+services:
+  turniqo:
+    build: ./app
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./data:/data
+    networks:
+      - barberia
+
+networks:
+  barberia:
+    external: true
+    name: barberia_default

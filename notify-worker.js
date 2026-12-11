@@ -156,7 +156,7 @@ async function sendPush(sub, payload, env) {
     res = await fetch(sub.endpoint, {
       method: 'POST',
       headers: {
-        'Authorization': 'vapid t=' + token + ', k=' + VAPID_PUBLIC_KEY,
+        'Authorization': 'vapid t=' + token + ', k=' + (env.VAPID_PUBLIC_KEY || VAPID_PUBLIC_KEY),
         'Content-Type': 'application/octet-stream',
         'Content-Encoding': 'aes128gcm',
         'TTL': '86400',
