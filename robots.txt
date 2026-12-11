@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /acceso
+Disallow: /admin.html
+Disallow: /api/
+Disallow: /turno
+Disallow: /panel.webmanifest
+
+Sitemap: https://barberia-turnos.pages.dev/sitemap.xml
