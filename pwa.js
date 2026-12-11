@@ -16,6 +16,9 @@
   var updateReady = false;
   var reloading = false;
   var hadController = false;
+  var pendingWorker = null;
+  var updateTimer = null;
+  var lastActivityAt = Date.now();
   var lastFocused = null;
   var busy = false;
 
@@ -96,7 +99,91 @@
     return arr;
   }
 
+  function hasOpenOverlay() {
+    if (document.querySelector('dialog[open]')) return true;
+    var backdrops = document.querySelectorAll('.modal-backdrop');
+    for (var i = 0; i < backdrops.length; i++) if (!backdrops[i].hidden) return true;
+    return false;
+  }
+
+  function hasDirtyForm() {
+    var forms = document.querySelectorAll('form');
+    for (var i = 0; i < forms.length; i++) {
+      if (forms[i].dataset.dirty === '1' && forms[i].offsetParent !== null) return true;
+    }
+    return false;
+  }
+
+  function canApplyUpdate() {
+    if (Date.now() - lastActivityAt < 8000) return false;
+    if (hasOpenOverlay() || hasDirtyForm()) return false;
+    var el = document.activeElement;
+    if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return false;
+    return true;
+  }
+
+  function showUpdatePrompt() {
+    var box = document.getElementById('update-prompt');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'update-prompt';
+      box.className = 'update-prompt';
+      box.setAttribute('role', 'status');
+      var text = document.createElement('div');
+      var strong = document.createElement('strong');
+      strong.textContent = 'Nueva versión disponible';
+      var span = document.createElement('span');
+      span.textContent = 'Se actualizará sola cuando termines.';
+      text.appendChild(strong);
+      text.appendChild(span);
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn btn-primary btn-small';
+      button.textContent = 'Actualizar ahora';
+      button.addEventListener('click', function () { applyUpdate(true); });
+      box.appendChild(text);
+      box.appendChild(button);
+      document.body.appendChild(box);
+    }
+    box.hidden = false;
+  }
+
+  function applyUpdate(force) {
+    if (!pendingWorker) return;
+    if (!force && !canApplyUpdate()) {
+      scheduleUpdateCheck();
+      return;
+    }
+    if (force && (hasOpenOverlay() || hasDirtyForm()) && !window.confirm('Hay datos sin guardar. ¿Actualizar de todos modos?')) return;
+    var worker = pendingWorker;
+    pendingWorker = null;
+    if (updateTimer) { window.clearTimeout(updateTimer); updateTimer = null; }
+    if (worker.postMessage) worker.postMessage({ type: 'SKIP_WAITING' });
+  }
+
+  function scheduleUpdateCheck() {
+    if (!pendingWorker || updateTimer) return;
+    updateTimer = window.setTimeout(function () {
+      updateTimer = null;
+      applyUpdate(false);
+    }, 3000);
+  }
+
   function setupAutoUpdate(reg) {
+    ['input', 'change', 'submit'].forEach(function (type) {
+      document.addEventListener(type, function (event) {
+        lastActivityAt = Date.now();
+        var form = event.target && event.target.closest ? event.target.closest('form') : null;
+        if (form && type !== 'submit') form.dataset.dirty = '1';
+      }, true);
+    });
+    document.addEventListener('submit', function (event) {
+      if (event.target) event.target.dataset.dirty = '';
+    }, true);
+    document.addEventListener('reset', function (event) {
+      if (event.target) event.target.dataset.dirty = '';
+    }, true);
+
     if (hadController) {
       reg.addEventListener('updatefound', function () {
         var next = reg.installing;
@@ -104,7 +191,9 @@
         next.addEventListener('statechange', function () {
           if (next.state === 'installed' && navigator.serviceWorker.controller) {
             updateReady = true;
-            if (next.postMessage) next.postMessage({ type: 'SKIP_WAITING' });
+            pendingWorker = next;
+            showUpdatePrompt();
+            scheduleUpdateCheck();
           }
         });
       });

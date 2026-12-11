@@ -1631,3 +1631,18 @@ body.has-modal { overflow: hidden; }
   .install-actions { width: 100%; }
   .install-actions .btn { flex: 1; }
 }
+
+/* Aviso de actualización de la PWA */
+.update-prompt {
+  position: fixed; z-index: 56; left: 20px; bottom: 90px;
+  display: flex; align-items: center; gap: 12px;
+  width: min(430px, calc(100vw - 24px)); padding: 12px 14px;
+  border: 1px solid var(--color-border); border-radius: var(--radius-lg);
+  background: var(--color-surface); box-shadow: var(--shadow-lg);
+}
+.update-prompt[hidden] { display: none; }
+.update-prompt > div { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.update-prompt strong { font-size: var(--text-sm); }
+.update-prompt span { color: var(--color-fg-muted); font-size: var(--text-xs); line-height: 1.4; }
+@media (max-width: 900px) { .update-prompt { left: 12px; bottom: calc(150px + env(safe-area-inset-bottom)); } }
+@media (max-width: 560px) { .update-prompt { width: calc(100vw - 24px); } }
