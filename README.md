@@ -2,8 +2,8 @@
 
 PWA para pedir turnos por orden de llegada, con panel administrativo real, filas independientes por barbero, notificaciones 15 minutos antes, avisos del equipo y reportes de ventas.
 
-- **Sitio público:** `https://barberia-turnos.pages.dev`
-- **Panel:** `https://barberia-turnos.pages.dev/acceso`
+- **Sitio público:** `https://turniqo.site`
+- **Panel:** `https://turniqo.site/acceso`
 - **Repositorio:** `https://github.com/pacificcodee-star/barberia-turnos`
 
 ## Acceso
@@ -21,7 +21,7 @@ Para rotar la contraseña de `root`, regenera `salt` + `hash` con PBKDF2-SHA-256
 
 ### Página pública
 
-- Elección de barbero y servicio desde la configuración guardada en KV.
+- Elección de barbero y servicio desde la configuración guardada en el servidor.
 - Duraciones visibles en el paso 2 y usadas al calcular la fila.
 - Turno con número, código QR y enlace de consulta.
 - Consulta del estado del turno y cancelación/reasignación con el código.
@@ -42,7 +42,7 @@ Para rotar la contraseña de `root`, regenera `salt` + `hash` con PBKDF2-SHA-256
 
 El acceso de negocio ve todos los módulos. El acceso de barbero ve **Dashboard** y **Reportes**, limitados a su propio `barberId`.
 
-Los cambios de barberos, servicios y configuración se guardan en KV y aparecen en la página pública en menos de 30 segundos.
+Los cambios de barberos, servicios y configuración se guardan en el servidor y aparecen en la página pública en pocos segundos.
 
 ## Estructura
 
@@ -60,10 +60,10 @@ barberia-turnos/
 ├── staff-push.js           # Avisos del equipo en navegador y PWA
 ├── sw.js                   # Service worker con auto-actualización
 ├── pwa.js                  # Registro de service worker e instalación
-├── _redirects              # /acceso -> admin.html; /admin.html -> /acceso
-├── notify-worker.js        # Worker cron de notificaciones
-├── wrangler.toml           # Pages + binding KV local
-├── wrangler-notify.toml    # Worker de notificaciones
+├── notify-worker.js        # Tareas de avisos, cierre y mantenimiento
+├── server.mjs              # Servidor Node para el VPS (Hostinger)
+├── Dockerfile              # Imagen del servidor
+├── deploy/hostinger/       # Compose y variables de ejemplo
 └── functions/
     ├── auth-token.js       # Firma/verificación HMAC de sesiones
     ├── auth-store.js       # Usuarios, PBKDF2 y hash de root
@@ -78,9 +78,9 @@ barberia-turnos/
         └── staff-notify.js # Suscripciones push del equipo
 ```
 
-## Datos en KV
+## Datos del sistema
 
-Binding: `TURNOS_KV` (namespace `barberia-turnos-kv`).
+En Hostinger se guardan en `/opt/turniqo/data/kv.json`, dentro del volumen del contenedor `turniqo`.
 
 | Clave | Contenido |
 | --- | --- |
@@ -111,7 +111,7 @@ Binding: `TURNOS_KV` (namespace `barberia-turnos-kv`).
 | `PUT /api/users` | Actualiza usuario o contraseña de un acceso de barbero; solo rol `negocio`. |
 | `DELETE /api/users?id=...` | Elimina usuario barbero; solo rol `negocio`. |
 | `GET /api/queue` | Estado compartido de las filas. |
-| `POST /api/queue` | `join`, `cancel`, `reassign`, `next`, `done` y `reset`. |
+| `POST /api/queue` | `join`, `cancel`, `reassign`, `confirm`, `next`, `attend`, `done`, `noshow`, `delete` y `reset`. |
 | `POST /api/notify` | Alta/baja de suscripciones push de clientes. |
 | `POST /api/staff-notify` | Alta de la suscripción push del equipo (requiere sesión). |
 | `DELETE /api/staff-notify` | Baja de la suscripción push del equipo. |
@@ -130,27 +130,25 @@ El token se envía como `Authorization: Bearer <token>` (o en `token` para las r
 ## Desarrollo local
 
 ```bash
-npm install -g wrangler
-wrangler pages dev . --port 8787
+node server.mjs
 ```
 
-Abre `http://localhost:8787`. Sin KV, cliente usa `localStorage` como modo de prueba y las filas no se comparten entre dispositivos.
+Abre `http://localhost:3000`. El servidor sirve la página, las APIs y los datos guardados en `./data/kv.json`.
 
-## Despliegue
+## Despliegue en Hostinger
 
-Los push a `main` se publican en Cloudflare Pages. Para desplegar manualmente:
+El sitio corre en el VPS de Hostinger en `https://turniqo.site`:
 
-```powershell
-$env:CLOUDFLARE_ACCOUNT_ID="06accb0fc47c38d6d8214f6c2c8b939c"
-$env:CLOUDFLARE_API_TOKEN="<token>"
-wrangler pages deploy . --project-name=barberia-turnos --branch=main --commit-dirty=true
-```
+- Aplicación: `/opt/turniqo/app`
+- Datos: `/opt/turniqo/data/kv.json`
+- Contenedor: `docker compose` en `/opt/turniqo/docker-compose.yml`
+- Cada minuto, un cron en el VPS hace `git pull` desde GitHub y reconstruye el contenedor si hay un commit nuevo.
 
-Configura `AUTH_SECRET` (recomendado) o `ADMIN_PIN` como variable/secreto del proyecto para firmar sesiones. Si cambias ese valor, las sesiones activas quedan invalidadas.
+Si cambias `AUTH_SECRET`, las sesiones activas quedan invalidadas.
 
 ## WhatsApp
 
-Los mensajes (turno nuevo, cancelado, renovado, espera estimada y agradecimiento) se envían con **Evolution API** o **Meta Cloud API** si están configuradas en Cloudflare:
+Los mensajes (turno nuevo, cancelado, renovado, llamado, no asistió y agradecimiento) se envían con **Evolution API** o **Meta Cloud API** si están configuradas en el servidor:
 
 - Evolution: `WHATSAPP_API_URL`, `WHATSAPP_API_KEY`.
 - Meta Cloud: `WHATSAPP_CLOUD_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`.
@@ -158,15 +156,15 @@ Los mensajes (turno nuevo, cancelado, renovado, espera estimada y agradecimiento
 
 Cada barbero usa su propia instancia (`barberia_2`, `barberia_3`, etc.) y su webhook `/api/whatsapp-webhook?instance=<instancia>`, así no choca con otras instancias del mismo Evolution API. El módulo **WhatsApp** del panel permite vincular el número por QR, configurar el webhook y enviar mensajes manuales.
 
-Sin canal configurado, el mensaje no se envía y queda guardado en KV como pendiente. El barbero también puede iniciar sesión con el número de WhatsApp de su ficha.
+Sin canal configurado, el mensaje no se envía y queda guardado como pendiente. El barbero también puede iniciar sesión con el número de WhatsApp de su ficha.
 
 ## Notificaciones
 
-El worker `barberia-turnos-notify` se ejecuta cada minuto y envía push cuando faltan 15 minutos para el turno del cliente o cuando llega. También procesa los avisos del equipo cuando un cliente saca un turno, lo cancela o lo renueva, respetando el barbero asignado a cada dispositivo suscrito. Usa la duración guardada en cada turno y la clave privada VAPID configurada como secreto del worker.
+El servidor ejecuta cada minuto las tareas de avisos: envía push cuando faltan 15 minutos para el turno del cliente o cuando llega, procesa los avisos del equipo cuando un cliente saca un turno, lo cancela o lo renueva, y cierra automáticamente los servicios terminados. Usa la duración guardada en cada turno y la clave privada VAPID configurada en el servidor.
 
 El panel se puede instalar como PWA desde `/acceso` (`panel.webmanifest`). Los avisos se activan desde la campana del panel o el aviso flotante y funcionan en el navegador y en la app instalada; en iPhone requieren instalar el panel en la pantalla de inicio.
 
-La campana del equipo guarda un historial en KV con los turnos nuevos, cancelados, renovados, llamados, atendidos y los avisos de 15 minutos. Muestra el contador de no leídos, se actualiza en vivo cada 5 segundos y envía push cuando el panel está cerrado. Al llamar a un turno o cancelarlo desde el panel también se avisa al cliente por push.
+La campana del equipo guarda un historial con los turnos nuevos, cancelados, renovados, llamados, atendidos y los avisos de 15 minutos. Muestra el contador de no leídos, se actualiza en vivo cada 5 segundos y envía push cuando el panel está cerrado. Al llamar a un turno o cancelarlo desde el panel también se avisa al cliente por push.
 
 ## Personalización
 

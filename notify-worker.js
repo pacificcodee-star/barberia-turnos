@@ -12,7 +12,7 @@ import { readClientSubs, writeClientSubs, readStaffSubs, writeStaffSubs, readSta
 const STATE_KEY = 'queue_state_v2';
 const CONFIG_KEY = 'admin_config_v1';
 const VAPID_PUBLIC_KEY = 'BG5jmpLSqdVbdfCmN2DSF70DPG_WSQx3bHSFPIfM6qSwm67vLuee_gPx27-XFcw8XGG2H0ln2___kjPq21Yxmeg';
-const VAPID_SUBJECT = 'mailto:notificaciones@barberia-turnos.pages.dev';
+const VAPID_SUBJECT = 'https://turniqo.site';
 const MINUTES_PER_TURN = 15;
 const SERVICE_MINUTES = {
   'Corte': 20,
@@ -303,7 +303,7 @@ async function runMilestones(env, state) {
       tag: 'staff-soon-' + code,
       url: '/acceso'
     }, entry.barberId);
-    const confirmUrl = String(env.APP_URL || 'https://barberia-turnos.pages.dev').replace(/\/+$/, '') + '/turno?code=' + encodeURIComponent(code);
+    const confirmUrl = String(env.APP_URL || 'https://turniqo.site').replace(/\/+$/, '') + '/turno?code=' + encodeURIComponent(code);
     await notifyWhatsApp(env, entry.item.phone, turnConfirmSoonMessage({
       name: client,
       number: entry.item.number,

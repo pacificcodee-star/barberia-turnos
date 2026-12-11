@@ -30,7 +30,7 @@ async function resolveBarber(env, session, requestedId) {
 }
 
 function webhookUrlFor(env, instance) {
-  const base = String(env.APP_URL || 'https://barberia-turnos.pages.dev').replace(/\/+$/, '');
+  const base = String(env.APP_URL || 'https://turniqo.site').replace(/\/+$/, '');
   return base + '/api/whatsapp-webhook?instance=' + encodeURIComponent(instance);
 }
 

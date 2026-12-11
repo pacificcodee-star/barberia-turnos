@@ -597,7 +597,7 @@ async function handleQueuePost(context) {
     const fullClientName = String(name + ' ' + lastName).trim();
     await sendWhatsApp(context, env, phone, turnJoinedMessage({ name: fullClientName, number: nextNumber, businessName: config.businessName, service, code }), { type: 'join', code, instance: joinInstance });
     if (wasFree) {
-      const confirmUrl = String(env.APP_URL || 'https://barberia-turnos.pages.dev').replace(/\/+$/, '') + '/turno?code=' + encodeURIComponent(code);
+      const confirmUrl = String(env.APP_URL || 'https://turniqo.site').replace(/\/+$/, '') + '/turno?code=' + encodeURIComponent(code);
       await sendWhatsApp(context, env, phone, turnConfirmRequestMessage({
         name: fullClientName,
         businessName: config.businessName,
