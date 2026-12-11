@@ -13,3 +13,11 @@ crons = ["*/1 * * * *"]
 [vars]
 APP_URL = "https://barberia-turnos.pages.dev"
 WHATSAPP_API_URL = "https://wa.179.66.158.167.sslip.io"
+
+[[durable_objects.bindings]]
+name = "TURN_COUNTER"
+class_name = "TurnCounter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["TurnCounter"]

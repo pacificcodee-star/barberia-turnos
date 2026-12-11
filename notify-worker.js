@@ -34,13 +34,28 @@ export default {
   },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    const auth = request.headers.get('Authorization') || '';
+    const authorized = !!env.NOTIFY_SECRET && auth === 'Bearer ' + env.NOTIFY_SECRET;
     if (request.method === 'POST' && url.pathname === '/wake') {
-      const auth = request.headers.get('Authorization') || '';
-      if (!env.NOTIFY_SECRET || auth !== 'Bearer ' + env.NOTIFY_SECRET) {
-        return new Response('forbidden', { status: 403 });
-      }
+      if (!authorized) return new Response('forbidden', { status: 403 });
       ctx.waitUntil(runStaffEvents(env));
       return new Response('ok');
+    }
+    if (request.method === 'POST' && url.pathname === '/next-number') {
+      if (!authorized) return new Response('forbidden', { status: 403 });
+      if (!env.TURN_COUNTER) return new Response('no counter', { status: 503 });
+      const body = await request.json().catch(() => ({}));
+      const id = env.TURN_COUNTER.idFromName('global');
+      const stub = env.TURN_COUNTER.get(id);
+      const target = 'https://counter/next?barberId=' + encodeURIComponent(String(body.barberId || '')) +
+        '&day=' + encodeURIComponent(String(body.day || '')) +
+        '&floor=' + encodeURIComponent(String(body.floor || 0));
+      const response = await stub.fetch(target, { method: 'GET' });
+      const data = await response.json().catch(() => ({}));
+      return new Response(JSON.stringify({ number: Number(data.number) || 0 }), {
+        status: response.ok ? 200 : 503,
+        headers: { 'Content-Type': 'application/json' }
+      });
     }
     return new Response('barberia-turnos-notify ok');
   }
@@ -195,6 +210,8 @@ async function run(env) {
       if (sub.notifiedSoon) { sub.notifiedSoon = false; changed = true; }
       continue;
     }
+    // Si es el primero y el barbero está libre, ya se le pidió confirmar al sacar el turno.
+    if (found.type === 'waiting' && found.index === 0 && found.barber.currentNumber === 0) continue;
 
     const turnCode = sub.code || code;
     const payload = found.type === 'current'
@@ -224,7 +241,9 @@ async function runMilestones(env, state) {
   for (const [barberId, barber] of Object.entries(state.barbers || {})) {
     (Array.isArray(barber.waiting) ? barber.waiting : []).forEach((item, index) => {
       const minutesLeft = estimatedMinutesLeft(barber, index);
-      if (minutesLeft <= MINUTES_PER_TURN) upcoming.push({ barberId, item, minutesLeft });
+      if (minutesLeft <= MINUTES_PER_TURN) {
+        upcoming.push({ barberId, item, minutesLeft, skipReminder: index === 0 && barber.currentNumber === 0 });
+      }
     });
   }
   if (!upcoming.length) return;
@@ -243,6 +262,7 @@ async function runMilestones(env, state) {
 
   let changed = false;
   for (const entry of upcoming) {
+    if (entry.skipReminder) continue;
     const code = String(entry.item.code || '');
     if (!code || seen['soon:' + code]) continue;
     seen['soon:' + code] = Date.now();
@@ -499,4 +519,24 @@ async function runStaffEvents(env) {
     if (eventData.notifyClient) await pushClient(env, eventData);
   }
   await writeStaffEvents(env, events.slice(30));
+}
+
+/** Contador atómico de turnos por barbero y día. */
+export class TurnCounter {
+  constructor(state, env) {
+    this.state = state;
+    this.env = env;
+  }
+
+  async fetch(request) {
+    const url = new URL(request.url);
+    const barberId = String(url.searchParams.get('barberId') || 'general').slice(0, 60);
+    const day = String(url.searchParams.get('day') || '').slice(0, 20);
+    const floor = Math.max(0, Math.floor(Number(url.searchParams.get('floor')) || 0));
+    const key = 'counter:' + day + ':' + barberId;
+    let current = Number(await this.state.storage.get(key)) || 0;
+    current = Math.max(current, floor) + 1;
+    await this.state.storage.put(key, current);
+    return new Response(JSON.stringify({ number: current }), { headers: { 'Content-Type': 'application/json' } });
+  }
 }

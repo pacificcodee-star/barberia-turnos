@@ -12,7 +12,7 @@ import { businessDayKey, collectLeftovers, clearLeftovers } from '../queue-day.j
 import { recordTurn } from '../turn-history.js';
 import { businessParts } from '../business-time.js';
 import { readUnavailability } from '../unavailability-store.js';
-import { notifyWhatsApp, turnJoinedMessage, turnCancelledMessage, turnRenewedMessage, turnApproachMessage, turnApproachNextMessage, turnCalledMessage, turnNoShowMessage, turnThanksMessage } from '../whatsapp.js';
+import { notifyWhatsApp, turnJoinedMessage, turnCancelledMessage, turnRenewedMessage, turnApproachMessage, turnApproachNextMessage, turnConfirmRequestMessage, turnCalledMessage, turnNoShowMessage, turnThanksMessage } from '../whatsapp.js';
 import { addStaffEvent, readClientSubs, writeClientSubs } from '../push-store.js';
 
 const STATE_KEY = 'queue_state_v2';
@@ -358,6 +358,27 @@ async function recordStaffEvent(env, event) {
   await addStaffEvent(env, event);
 }
 
+// Pide el número al contador atómico del worker; si no está disponible, usa KV.
+async function reserveTurnNumber(context, env, barberId, day, floor) {
+  const wake = String(env.NOTIFY_WAKE_URL || '');
+  const secret = String(env.NOTIFY_SECRET || '');
+  if (!wake || !secret) return 0;
+  const base = wake.replace(/\/wake\/?$/, '');
+  try {
+    const res = await fetch(base + '/next-number', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + secret },
+      body: JSON.stringify({ barberId: barberId, day: day || '', floor: toInt(floor) })
+    });
+    if (!res.ok) return 0;
+    const data = await res.json().catch(() => ({}));
+    const number = toInt(data.number);
+    return number > 0 ? number : 0;
+  } catch (e) {
+    return 0;
+  }
+}
+
 // Despierta al worker para enviar el push de inmediato; si falla, el cron lo recoge.
 function wakeNotifier(context, env) {
   const url = String(env.NOTIFY_WAKE_URL || '');
@@ -496,7 +517,13 @@ export async function onRequestPost(context) {
     }
 
     const barber = ensureBarber(state, barberId);
-    const nextNumber = nextBarberNumber(state, barber);
+    const wasFree = barber.currentNumber === 0 && barber.waiting.length === 0;
+    const reservedNumber = await reserveTurnNumber(context, env, barberId, state.businessDay, barber.lastNumber);
+    const nextNumber = reservedNumber || nextBarberNumber(state, barber);
+    if (reservedNumber) {
+      barber.lastNumber = Math.max(toInt(barber.lastNumber), reservedNumber);
+      state.lastNumber = Math.max(toInt(state.lastNumber), reservedNumber);
+    }
     const code = requestedCode || makeCode(barberId, nextNumber);
     barber.waiting.push({
       number: nextNumber,
@@ -520,7 +547,21 @@ export async function onRequestPost(context) {
       number: nextNumber, code, client: String(name + ' ' + lastName).trim(), phone,
       service, duration, status: 'pendiente', by: staff ? 'equipo' : 'cliente'
     });
-    await sendWhatsApp(context, env, phone, turnJoinedMessage({ name: String(name + ' ' + lastName).trim(), number: nextNumber, businessName: config.businessName, service, code }), { type: 'join', code, instance: joinInstance });
+    const fullClientName = String(name + ' ' + lastName).trim();
+    await sendWhatsApp(context, env, phone, turnJoinedMessage({ name: fullClientName, number: nextNumber, businessName: config.businessName, service, code }), { type: 'join', code, instance: joinInstance });
+    if (wasFree) {
+      const confirmUrl = String(env.APP_URL || 'https://barberia-turnos.pages.dev').replace(/\/+$/, '') + '/turno?code=' + encodeURIComponent(code);
+      await sendWhatsApp(context, env, phone, turnConfirmRequestMessage({
+        name: fullClientName,
+        businessName: config.businessName,
+        address: config.address,
+        barber: joinBarber.name || '',
+        service: service,
+        number: nextNumber,
+        code: code,
+        url: confirmUrl
+      }), { type: 'confirm_request', code, instance: joinInstance });
+    }
     return json(state, 200);
   }
 
@@ -629,7 +670,12 @@ export async function onRequestPost(context) {
     }
 
     const barber = ensureBarber(state, barberId);
-    const nextNumber = nextBarberNumber(state, barber);
+    const reservedNumber = await reserveTurnNumber(context, env, barberId, state.businessDay, barber.lastNumber);
+    const nextNumber = reservedNumber || nextBarberNumber(state, barber);
+    if (reservedNumber) {
+      barber.lastNumber = Math.max(toInt(barber.lastNumber), reservedNumber);
+      state.lastNumber = Math.max(toInt(state.lastNumber), reservedNumber);
+    }
     const newCode = requestedNew || makeCode(barberId, nextNumber);
     const item = found.item;
     barber.waiting.push({

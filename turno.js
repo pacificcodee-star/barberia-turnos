@@ -44,6 +44,9 @@
   var btnCopiar = document.getElementById('btn-copiar');
   var btnRefrescar = document.getElementById('btn-refrescar');
   var btnConfirmar = document.getElementById('btn-confirmar');
+  var btnRenovar = document.getElementById('btn-renovar');
+  var btnCancelar = document.getElementById('btn-cancelar');
+  var tError = document.getElementById('t-error');
 
   function toInt(v) { var n = Number(v); return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0; }
   function cleanCode(v) { return String(v || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 24); }
@@ -126,6 +129,21 @@
     } catch (e) {}
   }
 
+  async function postQueue(payload) {
+    var res = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    var data = await res.json().catch(function () { return {}; });
+    if (!res.ok) {
+      var err = new Error(data.error || 'No se pudo completar la acción.');
+      err.status = res.status;
+      throw err;
+    }
+    return data;
+  }
+
   async function fetchState() {
     try {
       var url = API_URL + (currentCode ? '?code=' + encodeURIComponent(currentCode) : '');
@@ -145,7 +163,7 @@
       var b = BARBERS[i];
       var bs = getBarberState(b.id);
       if (cleanCode(bs.currentCode) === needle && bs.currentNumber > 0) {
-        return { type: 'current', barber: b, barberState: bs, number: bs.currentNumber, name: bs.currentName, lastName: bs.currentLastName, phone: bs.currentPhone, service: bs.currentService, duration: bs.currentDuration, code: bs.currentCode };
+        return { type: 'current', barber: b, barberId: b.id, barberState: bs, number: bs.currentNumber, name: bs.currentName, lastName: bs.currentLastName, phone: bs.currentPhone, service: bs.currentService, duration: bs.currentDuration, code: bs.currentCode };
       }
       for (var j = 0; j < bs.waiting.length; j++) {
         var item = bs.waiting[j];
@@ -193,6 +211,10 @@
       if (result.confirmed) tEstadoTexto.textContent = 'Asistencia confirmada';
     }
     if (btnConfirmar) btnConfirmar.hidden = !(result.type === 'waiting' && !result.confirmed);
+    var activeTurn = result.type === 'waiting' || result.type === 'current';
+    if (btnRenovar) btnRenovar.hidden = !activeTurn;
+    if (btnCancelar) btnCancelar.hidden = !activeTurn;
+    if (tError) tError.textContent = '';
 
     tCodigo.textContent = result.code;
     tQr.src = qrUrl(result.code);
@@ -241,6 +263,47 @@
   }
   if (btnRefrescar) {
     btnRefrescar.addEventListener('click', function () { refresh(); });
+  }
+  if (btnCancelar) {
+    btnCancelar.addEventListener('click', async function () {
+      var result = findTurnByCode(currentCode);
+      if (!result || !result.barberId) return;
+      if (!window.confirm('¿Cancelar tu turno?')) return;
+      btnCancelar.disabled = true;
+      try {
+        await postQueue({ action: 'cancel', barberId: result.barberId, code: result.code });
+        try { localStorage.removeItem(MY_TURN_KEY); } catch (e) {}
+        window.location.href = 'index.html';
+      } catch (e) {
+        if (tError) tError.textContent = e.message || 'No se pudo cancelar el turno.';
+      } finally { btnCancelar.disabled = false; }
+    });
+  }
+  if (btnRenovar) {
+    btnRenovar.addEventListener('click', async function () {
+      var result = findTurnByCode(currentCode);
+      if (!result || !result.barberId) return;
+      if (!window.confirm('¿Renovar tu turno? Pasarás al final de la fila con un número nuevo.')) return;
+      btnRenovar.disabled = true;
+      try {
+        var data = await postQueue({ action: 'reassign', barberId: result.barberId, code: result.code, duration: result.duration });
+        currentCode = cleanCode(data.code || '');
+        if (currentCode) {
+          try { history.replaceState(null, '', '?code=' + encodeURIComponent(currentCode)); } catch (e) {}
+          try {
+            var mine = getMyTurn();
+            if (mine) {
+              mine.code = currentCode;
+              if (data.number) mine.number = Number(data.number);
+              localStorage.setItem(MY_TURN_KEY, JSON.stringify(mine));
+            }
+          } catch (e) {}
+        }
+        await refresh();
+      } catch (e) {
+        if (tError) tError.textContent = e.message || 'No se pudo renovar el turno.';
+      } finally { btnRenovar.disabled = false; }
+    });
   }
   if (btnConfirmar) {
     btnConfirmar.addEventListener('click', async function () {

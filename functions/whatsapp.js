@@ -88,6 +88,18 @@ function turnApproachMessage(data) {
     '\n¡Te esperamos! 🙌';
 }
 
+function turnConfirmRequestMessage(data) {
+  return '💈 Hola, ' + (data.name || 'cliente') + '.\n\n' +
+    '✅ Tu barbero está disponible.\n' +
+    '📍 Confirma tu asistencia para atenderte en *' + (data.businessName || 'URBAN AFRO STYLES BARBERSHOP') + '*:\n' +
+    (data.address || 'la barbería') + '\n\n' +
+    '💈 Barbero: *' + (data.barber || '') + '*\n' +
+    '✂️ Servicio: *' + (data.service || '') + '*\n' +
+    '🔢 Turno: *#' + data.number + '*\n' +
+    '🔑 Código: *' + (data.code || '') + '*\n\n' +
+    '👉 Confirma aquí:\n' + data.url;
+}
+
 function turnCalledMessage(data) {
   return '🔔 ¡Es tu turno, ' + (data.name || 'cliente') + '!\n\n' +
     'Pasa con *' + (data.barber || 'tu barbero') + '*.\n' +
@@ -207,6 +219,7 @@ export {
   turnRenewedMessage,
   turnApproachMessage,
   turnApproachNextMessage,
+  turnConfirmRequestMessage,
   turnCalledMessage,
   turnNoShowMessage,
   turnThanksMessage
