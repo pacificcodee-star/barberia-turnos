@@ -29,7 +29,6 @@
   var lastStaffNotices = [];
   var lastTurnFocus = '';
   var turnHistory = [];
-  var automationPaused = false;
   var unavailabilityEntries = [];
   var editingUnavailabilityId = '';
   var waBarberId = '';
@@ -1157,23 +1156,6 @@
     return rows;
   }
 
-  function renderAutomation() {
-    var btn = $('turns-auto-toggle');
-    if (!btn) return;
-    btn.textContent = automationPaused ? 'Activar automatización' : 'Pausar automatización';
-    btn.setAttribute('aria-pressed', automationPaused ? 'true' : 'false');
-    btn.classList.toggle('btn-danger-ghost', automationPaused);
-    btn.classList.toggle('btn-secondary', !automationPaused);
-  }
-
-  async function loadAutomation() {
-    try {
-      var data = await request('/api/automation', { headers: authHeaders() });
-      automationPaused = data.paused === true;
-      renderAutomation();
-    } catch (e) { /* no bloquea el panel */ }
-  }
-
   function renderTurnos() {
     var all = turnRows();
     setText('turns-count-waiting', String(all.filter(function (r) { return r.status === 'waiting'; }).length));
@@ -1933,15 +1915,12 @@
         request(QUEUE_URL, { headers: authHeaders() }),
         request(STAFF_NOTIFY_URL, { headers: authHeaders() }).catch(function () { return null; }),
         isBusiness() ? request(USERS_URL, { headers: authHeaders() }).catch(function () { return { users: [] }; }) : Promise.resolve({ users: [] }),
-        request('/api/unavailability', { headers: authHeaders() }).catch(function () { return { entries: [] }; }),
-        request('/api/automation', { headers: authHeaders() }).catch(function () { return { paused: false }; })
+        request('/api/unavailability', { headers: authHeaders() }).catch(function () { return { entries: [] }; })
       ]);
       state = normalizeState(fetched[0]);
       if (fetched[1]) applyStaffNotices(fetched[1]);
       users = fetched[2].users || [];
       unavailabilityEntries = fetched[3].entries || [];
-      automationPaused = fetched[4].paused === true;
-      renderAutomation();
       ensureSelection();
       renderAll();
       startPolling();
@@ -2375,22 +2354,6 @@
       }
       var firstWaiting = getBarberState(barberId).waiting[0];
       handleTurnAction('next', barberId, firstWaiting ? firstWaiting.code : '', this);
-    });
-    $('turns-auto-toggle').addEventListener('click', async function () {
-      var btn = this;
-      setBusy(btn, true);
-      try {
-        var data = await request('/api/automation', {
-          method: 'POST',
-          headers: authHeaders(),
-          body: { token: session.token, paused: !automationPaused }
-        });
-        automationPaused = data.paused === true;
-        renderAutomation();
-        toast(automationPaused ? 'Automatización pausada.' : 'Automatización activada.');
-      } catch (err) {
-        handleError(err, 'No se pudo cambiar la automatización.');
-      } finally { setBusy(btn, false); }
     });
     $('turn-create-form').addEventListener('submit', async function (e) {
       e.preventDefault();

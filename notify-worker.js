@@ -5,7 +5,6 @@
 import { addStaffNotice, addStaffNotices } from './functions/staff-notices.js';
 import { businessDayKey, collectLeftovers, clearLeftovers } from './functions/queue-day.js';
 import { recordTurn, recordTurns } from './functions/turn-history.js';
-import { readAutomation } from './functions/automation-store.js';
 import { notifyWhatsApp, sendWhatsApp, turnThanksMessage, turnApproachNextMessage, turnConfirmSoonMessage, turnConfirmRequestMessage, turnNoShowMessage } from './functions/whatsapp.js';
 import { businessParts } from './functions/business-time.js';
 import { readClientSubs, writeClientSubs, readStaffSubs, writeStaffSubs, readStaffEvents, writeStaffEvents } from './functions/push-store.js';
@@ -27,15 +26,12 @@ export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil((async () => {
       try {
-        const automation = await readAutomation(env);
         await withTurnLock(env, async () => {
           await runBusinessDayRollover(env);
-          if (!automation.paused) {
-            await runConfirmPrompt(env);
-            await runConfirmTimeout(env);
-            await runAutoDone(env);
-            await runAutoAttend(env);
-          }
+          await runConfirmPrompt(env);
+          await runConfirmTimeout(env);
+          await runAutoDone(env);
+          await runAutoAttend(env);
         });
       } catch (error) { console.error('Mantenimiento de la fila', error); }
       try { await runStaffEvents(env); } catch (error) { console.error('Avisos del equipo', error); }
