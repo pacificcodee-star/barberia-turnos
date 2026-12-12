@@ -5,7 +5,7 @@
 import { addStaffNotice, addStaffNotices } from './functions/staff-notices.js';
 import { businessDayKey, collectLeftovers, clearLeftovers } from './functions/queue-day.js';
 import { recordTurn, recordTurns } from './functions/turn-history.js';
-import { notifyWhatsApp, sendWhatsApp, turnThanksMessage, turnApproachNextMessage, turnConfirmSoonMessage, turnNoShowMessage } from './functions/whatsapp.js';
+import { notifyWhatsApp, sendWhatsApp, turnThanksMessage, turnApproachNextMessage, turnConfirmSoonMessage, turnConfirmRequestMessage, turnNoShowMessage } from './functions/whatsapp.js';
 import { businessParts } from './functions/business-time.js';
 import { readClientSubs, writeClientSubs, readStaffSubs, writeStaffSubs, readStaffEvents, writeStaffEvents } from './functions/push-store.js';
 
@@ -28,6 +28,7 @@ export default {
       try {
         await withTurnLock(env, async () => {
           await runBusinessDayRollover(env);
+          await runConfirmPrompt(env);
           await runConfirmTimeout(env);
           await runAutoDone(env);
           await runAutoAttend(env);
@@ -211,7 +212,7 @@ function findTurn(state, code) {
   return null;
 }
 
-export { encryptPayload, vapidToken, findTurn, estimatedMinutesLeft, runStaffEvents, runMilestones, runAutoDone, runAutoAttend, runBusinessDayRollover, runWhatsAppOutbox, runConfirmTimeout };
+export { encryptPayload, vapidToken, findTurn, estimatedMinutesLeft, runStaffEvents, runMilestones, runAutoDone, runAutoAttend, runBusinessDayRollover, runWhatsAppOutbox, runConfirmTimeout, runConfirmPrompt };
 
 async function run(env) {
   if (!env.TURNOS_KV) return;
@@ -395,6 +396,40 @@ async function runAutoDone(env) {
     changed = true;
   }
 
+  if (changed) await env.TURNOS_KV.put(STATE_KEY, JSON.stringify(state));
+}
+
+/** Si el barbero está libre, pide confirmación al primero de la fila. */
+async function runConfirmPrompt(env) {
+  if (!env.TURNOS_KV) return;
+  const raw = await env.TURNOS_KV.get(STATE_KEY);
+  if (!raw) return;
+  let state;
+  try { state = JSON.parse(raw); } catch { return; }
+  let config = {};
+  try { config = JSON.parse((await env.TURNOS_KV.get(CONFIG_KEY)) || '{}'); } catch { config = {}; }
+
+  let changed = false;
+  for (const [barberId, barber] of Object.entries(state.barbers || {})) {
+    if (!barber || barber.currentNumber > 0) continue;
+    const first = (Array.isArray(barber.waiting) ? barber.waiting : [])[0];
+    if (!first || first.confirmed === true || first.confirmRequestedAt || !first.phone) continue;
+    first.confirmRequestedAt = new Date().toISOString();
+    changed = true;
+    const barberMeta = (config.barbers || []).find((item) => item.id === barberId) || {};
+    const name = String((first.name || '') + ' ' + (first.lastName || '')).trim();
+    const url = String(env.APP_URL || 'https://turniqo.site').replace(/\/+$/, '') + '/turno?code=' + encodeURIComponent(first.code);
+    await notifyWhatsApp(env, first.phone, turnConfirmRequestMessage({
+      name: name,
+      businessName: config.businessName,
+      address: config.address,
+      barber: barberMeta.name || '',
+      service: first.service,
+      number: first.number,
+      code: first.code,
+      url: url
+    }), { type: 'confirm_request', code: first.code, instance: barberMeta.whatsappInstance || '' });
+  }
   if (changed) await env.TURNOS_KV.put(STATE_KEY, JSON.stringify(state));
 }
 

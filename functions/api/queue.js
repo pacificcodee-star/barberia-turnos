@@ -140,6 +140,29 @@ async function notifyApproach(context, env, barberId, config, turn) {
   wakeNotifier(context, env);
 }
 
+async function promptFirstWaiting(context, env, barberId, state, config) {
+  const barber = state.barbers[barberId];
+  if (!barber || barber.currentNumber > 0) return false;
+  const first = (barber.waiting || [])[0];
+  if (!first || first.confirmed === true || first.confirmRequestedAt || !first.phone) return false;
+  first.confirmRequestedAt = new Date().toISOString();
+  await writeState(env, state);
+  const barberMeta = (config.barbers || []).find((item) => item.id === barberId) || {};
+  const name = String((first.name || '') + ' ' + (first.lastName || '')).trim();
+  const url = String(env.APP_URL || 'https://turniqo.site').replace(/\/+$/, '') + '/turno?code=' + encodeURIComponent(first.code);
+  await sendWhatsApp(context, env, first.phone, turnConfirmRequestMessage({
+    name: name,
+    businessName: config.businessName,
+    address: config.address,
+    barber: barberMeta.name || '',
+    service: first.service,
+    number: first.number,
+    code: first.code,
+    url: url
+  }), { type: 'confirm_request', code: first.code, instance: barberMeta.whatsappInstance || '' });
+  return true;
+}
+
 async function notifyNextTurn(context, env, barberId, barber, config, excludeCode) {
   const next = barber && Array.isArray(barber.waiting) ? barber.waiting[0] : null;
   if (!next) return;
@@ -565,7 +588,6 @@ async function handleQueuePost(context) {
     }
 
     const barber = ensureBarber(state, barberId);
-    const wasFree = barber.currentNumber === 0 && barber.waiting.length === 0;
     const reservedNumber = await reserveTurnNumber(context, env, barberId, state.businessDay, barber.lastNumber);
     const nextNumber = reservedNumber || nextBarberNumber(state, barber);
     if (reservedNumber) {
@@ -582,7 +604,7 @@ async function handleQueuePost(context) {
       duration,
       code,
       confirmed: false,
-      confirmRequestedAt: wasFree ? new Date().toISOString() : '',
+      confirmRequestedAt: '',
       joinedAt: new Date().toISOString()
     };
     barber.waiting.push(joinedItem);
@@ -599,19 +621,7 @@ async function handleQueuePost(context) {
     });
     const fullClientName = String(name + ' ' + lastName).trim();
     await sendWhatsApp(context, env, phone, turnJoinedMessage({ name: fullClientName, number: nextNumber, businessName: config.businessName, service, code }), { type: 'join', code, instance: joinInstance });
-    if (wasFree) {
-      const confirmUrl = String(env.APP_URL || 'https://turniqo.site').replace(/\/+$/, '') + '/turno?code=' + encodeURIComponent(code);
-      await sendWhatsApp(context, env, phone, turnConfirmRequestMessage({
-        name: fullClientName,
-        businessName: config.businessName,
-        address: config.address,
-        barber: joinBarber.name || '',
-        service: service,
-        number: nextNumber,
-        code: code,
-        url: confirmUrl
-      }), { type: 'confirm_request', code, instance: joinInstance });
-    }
+    await promptFirstWaiting(context, env, barberId, state, config);
     return json(state, 200);
   }
 
@@ -721,8 +731,13 @@ async function handleQueuePost(context) {
       const cancelConfig = await readConfig(env);
       const cancelInstance = ((cancelConfig.barbers || []).find((item) => item.id === barberId) || {}).whatsappInstance || '';
       await sendWhatsApp(context, env, found.item.phone, turnCancelledMessage({ name: String((found.item.name || 'Cliente') + ' ' + (found.item.lastName || '')).trim(), number: found.item.number }), { type: 'cancel', code: oldCode, instance: cancelInstance });
-      if (promoted) await notifyApproach(context, env, barberId, cancelConfig, promoted);
-      else await notifyNextTurn(context, env, barberId, state.barbers[barberId], cancelConfig, oldCode);
+      if (promoted) {
+        await notifyApproach(context, env, barberId, cancelConfig, promoted);
+      } else {
+        const nextWaiting = ((state.barbers[barberId] || {}).waiting || [])[0];
+        if (nextWaiting && nextWaiting.confirmed === true) await notifyApproach(context, env, barberId, cancelConfig, nextWaiting);
+        else await promptFirstWaiting(context, env, barberId, state, cancelConfig);
+      }
       return json(state, 200);
     }
 
@@ -770,8 +785,13 @@ async function handleQueuePost(context) {
     const renewConfig = await readConfig(env);
     const renewInstance = ((renewConfig.barbers || []).find((entry) => entry.id === barberId) || {}).whatsappInstance || '';
     await sendWhatsApp(context, env, item.phone, turnRenewedMessage({ name: item.name || 'Cliente', newNumber: nextNumber, code: newCode }), { type: 'renew', code: newCode, instance: renewInstance });
-    if (promoted) await notifyApproach(context, env, barberId, renewConfig, promoted);
-    else await notifyNextTurn(context, env, barberId, state.barbers[barberId], renewConfig, newCode);
+    if (promoted) {
+      await notifyApproach(context, env, barberId, renewConfig, promoted);
+    } else {
+      const nextWaiting = ((state.barbers[barberId] || {}).waiting || [])[0];
+      if (nextWaiting && nextWaiting.confirmed === true) await notifyApproach(context, env, barberId, renewConfig, nextWaiting);
+      else await promptFirstWaiting(context, env, barberId, state, renewConfig);
+    }
     return json({ state: state, number: nextNumber, code: newCode }, 200);
   }
 
@@ -951,11 +971,13 @@ async function handleQueuePost(context) {
     let doneNotice = null;
     let thanks = null;
     let approach = null;
+    let doneConfig = null;
     if (barber.currentNumber <= 0) return json({ error: 'No hay un turno en atención.' }, 400);
     if (barber.currentStatus === 'llamado') return json({ error: 'Primero marca Atender o confirma la asistencia.' }, 409);
     if (cleanCode(body.code) && cleanCode(barber.currentCode) !== cleanCode(body.code)) return json({ error: 'Ese turno ya cambió. Actualiza la página.' }, 409);
     if (barber.currentNumber > 0) {
       const config = await readConfig(env);
+      doneConfig = config;
       const priced = config.services.find((item) => item.name === barber.currentService);
       const barberMeta = config.barbers.find((item) => item.id === barberId);
       const extraPercent = specialPercent(config, new Date());
@@ -1003,6 +1025,7 @@ async function handleQueuePost(context) {
     }
     if (thanks) await sendWhatsApp(context, env, thanks.phone, turnThanksMessage({ businessName: thanks.businessName, name: thanks.name }), { type: 'thanks', code: thanks.code, instance: thanks.instance });
     if (approach) await notifyApproach(context, env, barberId, approach.config, approach.turn);
+    else if (doneConfig) await promptFirstWaiting(context, env, barberId, state, doneConfig);
     return json(state, 200);
   }
 
