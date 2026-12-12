@@ -1672,7 +1672,7 @@ body.has-modal { overflow: hidden; }
   --tq-paper: var(--color-surface-2);
   --tq-text: var(--color-border-strong);
   --tq-tool: var(--color-gold);
-  --tq-duration: 3s;
+  --tq-duration: 10s;
   position: relative;
   animation: tq-bounce05 var(--tq-duration) linear infinite;
 }
