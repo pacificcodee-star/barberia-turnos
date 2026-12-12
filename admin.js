@@ -1861,6 +1861,7 @@
     knownWaiting = null;
     $('dashboard').hidden = true;
     $('login-view').hidden = false;
+    if (window.turniqoLoader) window.turniqoLoader.hide();
     showLoginError(message || '');
     showGlobalError('');
     var userInput = $('login-username');
@@ -1925,6 +1926,7 @@
       startPolling();
     } finally {
       $('dash-loading').hidden = true;
+      if (window.turniqoLoader) window.turniqoLoader.hide();
     }
   }
 

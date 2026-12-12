@@ -224,6 +224,7 @@ function normalizeBarber(b) {
         duration: serviceDuration(item && item.service, item && item.duration),
         code: typeof (item && item.code) === 'string' ? cleanCode(item.code) : '',
         confirmed: !!(item && item.confirmed === true),
+        confirmRequestedAt: typeof (item && item.confirmRequestedAt) === 'string' ? item.confirmRequestedAt : '',
         joinedAt: typeof (item && item.joinedAt) === 'string' ? item.joinedAt : ''
       })).filter((item) => item.number > 0)
     : [];
@@ -572,7 +573,7 @@ async function handleQueuePost(context) {
       state.lastNumber = Math.max(toInt(state.lastNumber), reservedNumber);
     }
     const code = requestedCode || makeCode(barberId, nextNumber);
-    barber.waiting.push({
+    const joinedItem = {
       number: nextNumber,
       name,
       lastName,
@@ -581,8 +582,10 @@ async function handleQueuePost(context) {
       duration,
       code,
       confirmed: false,
+      confirmRequestedAt: wasFree ? new Date().toISOString() : '',
       joinedAt: new Date().toISOString()
-    });
+    };
+    barber.waiting.push(joinedItem);
     await writeState(env, state);
     await addStaffNotice(env, { type: 'join', actor: staff ? 'equipo' : 'cliente', barberId, number: nextNumber, code, client: String(name + ' ' + lastName).trim(), service });
     await recordStaffEvent(env, { type: 'join', barberId, number: nextNumber, code, name: String(name + ' ' + lastName).trim(), service, notifyStaff: !staff, notifyClient: false });

@@ -1164,6 +1164,7 @@
     render();
     if (selectedBarberId) barberSelect.value = selectedBarberId;
     startPolling();
+    if (window.turniqoLoader) window.turniqoLoader.hide();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

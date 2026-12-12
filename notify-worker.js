@@ -5,7 +5,7 @@
 import { addStaffNotice, addStaffNotices } from './functions/staff-notices.js';
 import { businessDayKey, collectLeftovers, clearLeftovers } from './functions/queue-day.js';
 import { recordTurn, recordTurns } from './functions/turn-history.js';
-import { notifyWhatsApp, sendWhatsApp, turnThanksMessage, turnApproachNextMessage, turnConfirmSoonMessage } from './functions/whatsapp.js';
+import { notifyWhatsApp, sendWhatsApp, turnThanksMessage, turnApproachNextMessage, turnConfirmSoonMessage, turnNoShowMessage } from './functions/whatsapp.js';
 import { businessParts } from './functions/business-time.js';
 import { readClientSubs, writeClientSubs, readStaffSubs, writeStaffSubs, readStaffEvents, writeStaffEvents } from './functions/push-store.js';
 
@@ -28,6 +28,7 @@ export default {
       try {
         await withTurnLock(env, async () => {
           await runBusinessDayRollover(env);
+          await runConfirmTimeout(env);
           await runAutoDone(env);
           await runAutoAttend(env);
         });
@@ -210,7 +211,7 @@ function findTurn(state, code) {
   return null;
 }
 
-export { encryptPayload, vapidToken, findTurn, estimatedMinutesLeft, runStaffEvents, runMilestones, runAutoDone, runAutoAttend, runBusinessDayRollover, runWhatsAppOutbox };
+export { encryptPayload, vapidToken, findTurn, estimatedMinutesLeft, runStaffEvents, runMilestones, runAutoDone, runAutoAttend, runBusinessDayRollover, runWhatsAppOutbox, runConfirmTimeout };
 
 async function run(env) {
   if (!env.TURNOS_KV) return;
@@ -395,6 +396,55 @@ async function runAutoDone(env) {
   }
 
   if (changed) await env.TURNOS_KV.put(STATE_KEY, JSON.stringify(state));
+}
+
+/** Si el cliente no confirma en 15 minutos, el turno pasa a no asistió. */
+async function runConfirmTimeout(env) {
+  if (!env.TURNOS_KV) return;
+  const raw = await env.TURNOS_KV.get(STATE_KEY);
+  if (!raw) return;
+  let state;
+  try { state = JSON.parse(raw); } catch { return; }
+  let seen = {};
+  try { seen = JSON.parse((await env.TURNOS_KV.get('staff_milestone_seen_v1')) || '{}') || {}; } catch { seen = {}; }
+  let config = {};
+  try { config = JSON.parse((await env.TURNOS_KV.get(CONFIG_KEY)) || '{}'); } catch { config = {}; }
+
+  const now = Date.now();
+  const limit = 15 * 60000;
+  const removed = [];
+  for (const [barberId, barber] of Object.entries(state.barbers || {})) {
+    if (!barber || !Array.isArray(barber.waiting)) continue;
+    barber.waiting = barber.waiting.filter((item) => {
+      if (!item || item.confirmed === true) return true;
+      const requestedAt = Date.parse(item.confirmRequestedAt || '') || Number(seen['soon:' + String(item.code || '')] || 0);
+      if (!requestedAt || now - requestedAt < limit) return true;
+      removed.push({ barberId, item });
+      return false;
+    });
+  }
+  if (!removed.length) return;
+
+  await env.TURNOS_KV.put(STATE_KEY, JSON.stringify(state));
+  await addStaffNotices(env, removed.map(({ barberId, item }) => ({
+    type: 'noshow', actor: 'equipo', barberId,
+    number: item.number, code: item.code,
+    client: String((item.name || '') + ' ' + (item.lastName || '')).trim(),
+    service: item.service || ''
+  })));
+  await recordTurns(env, removed.map(({ item }) => ({
+    id: item.code || '',
+    status: 'no_asistio',
+    by: 'sistema'
+  })).filter((item) => item.id));
+
+  for (const { barberId, item } of removed.slice(0, 10)) {
+    const barberMeta = (config.barbers || []).find((barber) => barber.id === barberId) || {};
+    const name = String((item.name || '') + ' ' + (item.lastName || '')).trim();
+    await notifyWhatsApp(env, item.phone, turnNoShowMessage({ name, number: item.number }), {
+      type: 'noshow', code: item.code, instance: barberMeta.whatsappInstance || ''
+    });
+  }
 }
 
 /** Reintenta los WhatsApp que fallaron, con espera creciente. */

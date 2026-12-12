@@ -337,10 +337,12 @@
       loadingEl.hidden = true;
       notFoundEl.hidden = false;
       viewEl.hidden = true;
+      if (window.turniqoLoader) window.turniqoLoader.hide();
       return;
     }
     await refresh();
     startPolling();
+    if (window.turniqoLoader) window.turniqoLoader.hide();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

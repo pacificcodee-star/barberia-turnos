@@ -22,6 +22,12 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body class="dash-body">
+  <div class="page-loader" id="page-loader" role="status" aria-label="Cargando">
+    <div class="page-loader-inner">
+      <img class="page-loader-logo" src="logo.png" alt="" width="120" height="60">
+      <span class="page-loader-bar" aria-hidden="true"></span>
+    </div>
+  </div>
   <a class="skip-link" href="#contenido">Saltar al contenido</a>
 
   <div id="login-view" class="dash-login">
@@ -949,6 +955,7 @@
   </div>
 
   <noscript><p class="noscript-banner">Necesitas activar JavaScript para usar el panel.</p></noscript>
+  <script src="loader.js" defer></script>
   <script src="staff-push.js" defer></script>
   <script src="admin.js" defer></script>
   <script src="pwa.js" defer></script>
