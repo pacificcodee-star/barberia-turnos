@@ -446,10 +446,11 @@ async function runConfirmTimeout(env) {
   try { config = JSON.parse((await env.TURNOS_KV.get(CONFIG_KEY)) || '{}'); } catch { config = {}; }
 
   const now = Date.now();
-  const limit = 15 * 60000;
   const removed = [];
   for (const [barberId, barber] of Object.entries(state.barbers || {})) {
     if (!barber || !Array.isArray(barber.waiting)) continue;
+    // Con el barbero libre se espera 5 minutos; si está atendiendo, 15.
+    const limit = (barber.currentNumber === 0 ? 5 : 15) * 60000;
     barber.waiting = barber.waiting.filter((item) => {
       if (!item || item.confirmed === true) return true;
       const requestedAt = Date.parse(item.confirmRequestedAt || '') || Number(seen['soon:' + String(item.code || '')] || 0);
