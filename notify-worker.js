@@ -28,6 +28,8 @@ export default {
       try {
         await withTurnLock(env, async () => {
           await runBusinessDayRollover(env);
+          await runConfirmPrompt(env);
+          await runConfirmTimeout(env);
           await runAutoDone(env);
           await runAutoAttend(env);
         });
@@ -275,12 +277,19 @@ async function runMilestones(env, state) {
   Object.keys(seen).forEach((key) => { if (Number(seen[key]) < cutoff) delete seen[key]; });
 
   let barberNames = {};
+  let barberInstances = {};
+  let businessAddress = '';
   try {
     const cfg = JSON.parse((await env.TURNOS_KV.get(CONFIG_KEY)) || '{}');
-    (cfg.barbers || []).forEach((barber) => { barberNames[barber.id] = barber.name; });
-  } catch { barberNames = {}; }
+    businessAddress = cfg.address || '';
+    (cfg.barbers || []).forEach((barber) => {
+      barberNames[barber.id] = barber.name;
+      barberInstances[barber.id] = barber.whatsappInstance || '';
+    });
+  } catch { barberNames = {}; barberInstances = {}; businessAddress = ''; }
 
   let changed = false;
+  let stateChanged = false;
   for (const entry of upcoming) {
     if (entry.skipReminder) continue;
     const code = String(entry.item.code || '');
@@ -298,8 +307,22 @@ async function runMilestones(env, state) {
       tag: 'staff-soon-' + code,
       url: '/acceso'
     }, entry.barberId);
+    const confirmUrl = String(env.APP_URL || 'https://turniqo.site').replace(/\/+$/, '') + '/turno?code=' + encodeURIComponent(code);
+    await notifyWhatsApp(env, entry.item.phone, turnConfirmSoonMessage({
+      name: client,
+      number: entry.item.number,
+      address: businessAddress,
+      barber: barberNames[entry.barberId] || '',
+      service: entry.item.service || '',
+      url: confirmUrl
+    }), { type: 'confirm_soon', code, instance: barberInstances[entry.barberId] || '' });
+    if (!entry.item.confirmRequestedAt) {
+      entry.item.confirmRequestedAt = new Date().toISOString();
+      stateChanged = true;
+    }
   }
   if (changed) await env.TURNOS_KV.put(MILESTONE_KEY, JSON.stringify(seen));
+  if (stateChanged) await env.TURNOS_KV.put(STATE_KEY, JSON.stringify(state));
 }
 
 function specialPercentFor(config, date) {
