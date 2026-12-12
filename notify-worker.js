@@ -493,7 +493,7 @@ async function runWhatsAppOutbox(env) {
   if (!env.TURNOS_KV || typeof env.TURNOS_KV.list !== 'function') return;
   const list = await env.TURNOS_KV.list({ prefix: 'whatsapp_pending_' });
   const now = Date.now();
-  for (const key of (list.keys || []).slice(0, 20)) {
+  for (const key of (list.keys || []).slice(0, 50)) {
     const raw = await env.TURNOS_KV.get(key.name);
     if (!raw) continue;
     let pending;
@@ -507,7 +507,7 @@ async function runWhatsAppOutbox(env) {
     if (result.ok) { await env.TURNOS_KV.delete(key.name); continue; }
 
     pending.attempts = (Number(pending.attempts) || 0) + 1;
-    pending.nextAt = now + Math.min(60, 5 * pending.attempts) * 60000;
+    pending.nextAt = now + Math.min(600, 30 * pending.attempts) * 1000;
     pending.lastError = String(result.reason || result.status || 'error');
     if (pending.attempts >= 10) await env.TURNOS_KV.delete(key.name);
     else await env.TURNOS_KV.put(key.name, JSON.stringify(pending));

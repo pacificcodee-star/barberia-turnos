@@ -19,7 +19,8 @@ async function sendWhatsApp(env, phone, message, options) {
     const res = await fetch(url + '/message/sendText/' + encodeURIComponent(instance), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'apikey': key },
-      body: JSON.stringify({ number: phone, text: message })
+      body: JSON.stringify({ number: phone, text: message }),
+      signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined
     });
     return { ok: res.ok, status: res.status, instance };
   }
@@ -31,7 +32,8 @@ async function sendWhatsApp(env, phone, message, options) {
     const res = await fetch('https://graph.facebook.com/v20.0/' + phoneNumberId + '/messages', {
       method: 'POST',
       headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messaging_product: 'whatsapp', to: phone, type: 'text', text: { body: message } })
+      body: JSON.stringify({ messaging_product: 'whatsapp', to: phone, type: 'text', text: { body: message } }),
+      signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined
     });
     return { ok: res.ok, status: res.status };
   }
@@ -43,12 +45,21 @@ async function sendWhatsApp(env, phone, message, options) {
 async function notifyWhatsApp(env, to, message, meta) {
   const phone = normalizePhone(to, env.WHATSAPP_DEFAULT_COUNTRY);
   if (!phone || !message) return { ok: false, reason: 'empty' };
-  let result;
-  try { result = await sendWhatsApp(env, phone, message, { instance: meta && meta.instance }); } catch (error) { result = { ok: false, error: error.message }; }
+  let result = { ok: false };
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try { result = await sendWhatsApp(env, phone, message, { instance: meta && meta.instance }); }
+    catch (error) { result = { ok: false, error: error.message }; }
+    if (result.ok) return result;
+    if (result.reason === 'not-configured') break;
+    const status = Number(result.status) || 0;
+    if (status >= 400 && status < 500 && status !== 429) break;
+    if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, attempt === 0 ? 1000 : 3000));
+  }
   if (!result.ok && env.TURNOS_KV) {
     const key = 'whatsapp_pending_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
     await env.TURNOS_KV.put(key, JSON.stringify({
       to: phone, message, at: new Date().toISOString(), meta: meta || {},
+      nextAt: Date.now() + 30000,
       reason: result.reason || result.status || 'error'
     }), { expirationTtl: 604800 });
   }
