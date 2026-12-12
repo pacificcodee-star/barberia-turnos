@@ -18,5 +18,5 @@
 
   window.turniqoLoader = { hide: hide, show: show };
   // Red de seguridad: nunca dejar la página tapada si algo falla.
-  window.setTimeout(hide, 12000);
+  window.setTimeout(hide, 5000);
 })();
