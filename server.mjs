@@ -51,6 +51,14 @@ const TURNOS_KV = {
     delete kvStore[key];
     delete kvExpires[key];
     persistKv();
+  },
+  async list(options) {
+    const prefix = options && options.prefix ? options.prefix : '';
+    const keys = Object.keys(kvStore)
+      .filter((key) => key.startsWith(prefix))
+      .sort()
+      .map((name) => ({ name }));
+    return { keys };
   }
 };
 

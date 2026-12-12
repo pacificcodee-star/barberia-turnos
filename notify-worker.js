@@ -5,7 +5,7 @@
 import { addStaffNotice, addStaffNotices } from './functions/staff-notices.js';
 import { businessDayKey, collectLeftovers, clearLeftovers } from './functions/queue-day.js';
 import { recordTurn, recordTurns } from './functions/turn-history.js';
-import { notifyWhatsApp, turnThanksMessage, turnApproachNextMessage, turnConfirmSoonMessage } from './functions/whatsapp.js';
+import { notifyWhatsApp, sendWhatsApp, turnThanksMessage, turnApproachNextMessage, turnConfirmSoonMessage } from './functions/whatsapp.js';
 import { businessParts } from './functions/business-time.js';
 import { readClientSubs, writeClientSubs, readStaffSubs, writeStaffSubs, readStaffEvents, writeStaffEvents } from './functions/push-store.js';
 
@@ -34,6 +34,7 @@ export default {
       } catch (error) { console.error('Mantenimiento de la fila', error); }
       try { await runStaffEvents(env); } catch (error) { console.error('Avisos del equipo', error); }
       try { await run(env); } catch (error) { console.error('Avisos de turnos', error); }
+      try { await runWhatsAppOutbox(env); } catch (error) { console.error('Reintento de WhatsApp', error); }
     })());
   },
   async fetch(request, env, ctx) {
@@ -209,7 +210,7 @@ function findTurn(state, code) {
   return null;
 }
 
-export { encryptPayload, vapidToken, findTurn, estimatedMinutesLeft, runStaffEvents, runMilestones, runAutoDone, runAutoAttend, runBusinessDayRollover };
+export { encryptPayload, vapidToken, findTurn, estimatedMinutesLeft, runStaffEvents, runMilestones, runAutoDone, runAutoAttend, runBusinessDayRollover, runWhatsAppOutbox };
 
 async function run(env) {
   if (!env.TURNOS_KV) return;
@@ -394,6 +395,32 @@ async function runAutoDone(env) {
   }
 
   if (changed) await env.TURNOS_KV.put(STATE_KEY, JSON.stringify(state));
+}
+
+/** Reintenta los WhatsApp que fallaron, con espera creciente. */
+async function runWhatsAppOutbox(env) {
+  if (!env.TURNOS_KV || typeof env.TURNOS_KV.list !== 'function') return;
+  const list = await env.TURNOS_KV.list({ prefix: 'whatsapp_pending_' });
+  const now = Date.now();
+  for (const key of (list.keys || []).slice(0, 20)) {
+    const raw = await env.TURNOS_KV.get(key.name);
+    if (!raw) continue;
+    let pending;
+    try { pending = JSON.parse(raw); } catch { await env.TURNOS_KV.delete(key.name); continue; }
+    if (!pending.to || !pending.message) { await env.TURNOS_KV.delete(key.name); continue; }
+    if (pending.nextAt && Number(pending.nextAt) > now) continue;
+    const at = Date.parse(pending.at || '');
+    if (Number.isFinite(at) && now - at > 86400000) { await env.TURNOS_KV.delete(key.name); continue; }
+
+    const result = await sendWhatsApp(env, pending.to, pending.message, { instance: pending.meta && pending.meta.instance });
+    if (result.ok) { await env.TURNOS_KV.delete(key.name); continue; }
+
+    pending.attempts = (Number(pending.attempts) || 0) + 1;
+    pending.nextAt = now + Math.min(60, 5 * pending.attempts) * 60000;
+    pending.lastError = String(result.reason || result.status || 'error');
+    if (pending.attempts >= 10) await env.TURNOS_KV.delete(key.name);
+    else await env.TURNOS_KV.put(key.name, JSON.stringify(pending));
+  }
 }
 
 async function withTurnLock(env, fn) {
