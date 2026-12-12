@@ -28,8 +28,6 @@ export default {
       try {
         await withTurnLock(env, async () => {
           await runBusinessDayRollover(env);
-          await runConfirmPrompt(env);
-          await runConfirmTimeout(env);
           await runAutoDone(env);
           await runAutoAttend(env);
         });
@@ -277,16 +275,10 @@ async function runMilestones(env, state) {
   Object.keys(seen).forEach((key) => { if (Number(seen[key]) < cutoff) delete seen[key]; });
 
   let barberNames = {};
-  let barberInstances = {};
-  let businessAddress = '';
   try {
     const cfg = JSON.parse((await env.TURNOS_KV.get(CONFIG_KEY)) || '{}');
-    businessAddress = cfg.address || '';
-    (cfg.barbers || []).forEach((barber) => {
-      barberNames[barber.id] = barber.name;
-      barberInstances[barber.id] = barber.whatsappInstance || '';
-    });
-  } catch { barberNames = {}; barberInstances = {}; businessAddress = ''; }
+    (cfg.barbers || []).forEach((barber) => { barberNames[barber.id] = barber.name; });
+  } catch { barberNames = {}; }
 
   let changed = false;
   for (const entry of upcoming) {
@@ -306,16 +298,6 @@ async function runMilestones(env, state) {
       tag: 'staff-soon-' + code,
       url: '/acceso'
     }, entry.barberId);
-    const confirmUrl = String(env.APP_URL || 'https://turniqo.site').replace(/\/+$/, '') + '/turno?code=' + encodeURIComponent(code);
-    await notifyWhatsApp(env, entry.item.phone, turnConfirmSoonMessage({
-      name: client,
-      number: entry.item.number,
-      address: businessAddress,
-      barber: barberNames[entry.barberId] || '',
-      service: entry.item.service || '',
-      url: confirmUrl
-    }), { type: 'confirm_soon', code, instance: barberInstances[entry.barberId] || '' });
-
   }
   if (changed) await env.TURNOS_KV.put(MILESTONE_KEY, JSON.stringify(seen));
 }

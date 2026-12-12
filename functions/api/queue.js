@@ -621,7 +621,6 @@ async function handleQueuePost(context) {
     });
     const fullClientName = String(name + ' ' + lastName).trim();
     await sendWhatsApp(context, env, phone, turnJoinedMessage({ name: fullClientName, number: nextNumber, businessName: config.businessName, service, code }), { type: 'join', code, instance: joinInstance });
-    await promptFirstWaiting(context, env, barberId, state, config);
     return json(state, 200);
   }
 
@@ -736,7 +735,6 @@ async function handleQueuePost(context) {
       } else {
         const nextWaiting = ((state.barbers[barberId] || {}).waiting || [])[0];
         if (nextWaiting && nextWaiting.confirmed === true) await notifyApproach(context, env, barberId, cancelConfig, nextWaiting);
-        else await promptFirstWaiting(context, env, barberId, state, cancelConfig);
       }
       return json(state, 200);
     }
@@ -790,7 +788,6 @@ async function handleQueuePost(context) {
     } else {
       const nextWaiting = ((state.barbers[barberId] || {}).waiting || [])[0];
       if (nextWaiting && nextWaiting.confirmed === true) await notifyApproach(context, env, barberId, renewConfig, nextWaiting);
-      else await promptFirstWaiting(context, env, barberId, state, renewConfig);
     }
     return json({ state: state, number: nextNumber, code: newCode }, 200);
   }
@@ -1025,7 +1022,6 @@ async function handleQueuePost(context) {
     }
     if (thanks) await sendWhatsApp(context, env, thanks.phone, turnThanksMessage({ businessName: thanks.businessName, name: thanks.name }), { type: 'thanks', code: thanks.code, instance: thanks.instance });
     if (approach) await notifyApproach(context, env, barberId, approach.config, approach.turn);
-    else if (doneConfig) await promptFirstWaiting(context, env, barberId, state, doneConfig);
     return json(state, 200);
   }
 

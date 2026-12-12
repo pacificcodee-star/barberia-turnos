@@ -71,7 +71,6 @@
   var btnAnother = document.getElementById('btn-otro-turno');
   var btnCancelTurn = document.getElementById('btn-cancelar-turno');
   var btnReassignTurn = document.getElementById('btn-reasignar-turno');
-  var btnConfirmTurn = document.getElementById('btn-confirmar-turno');
   var confirmModal = document.getElementById('confirm-modal');
   var confirmTitle = document.getElementById('confirm-title');
   var confirmMessage = document.getElementById('confirm-message');
@@ -788,7 +787,6 @@
       (bs.currentNumber === mine.number && bs.currentStatus === 'atendiendo');
     if (btnCancelTurn) btnCancelTurn.hidden = !activeTurn || confirmedTurn;
     if (btnReassignTurn) btnReassignTurn.hidden = !activeTurn || confirmedTurn;
-    if (btnConfirmTurn) btnConfirmTurn.hidden = !activeTurn || !waitingItem || waitingItem.confirmed === true;
 
     if (bs.currentNumber === mine.number) {
       if (myStatusEl) myStatusEl.classList.add('is-ready');
@@ -1036,20 +1034,6 @@
         confirmLabel: 'Sí, cancelar',
         onConfirm: cancelMyTurn
       });
-    });
-  }
-  if (btnConfirmTurn) {
-    btnConfirmTurn.addEventListener('click', async function () {
-      var mine = getMyTurn();
-      if (!mine) return;
-      setBusy(btnConfirmTurn, true);
-      try {
-        state = await apiPost({ action: 'confirm', barberId: mine.barberId, code: mine.code });
-        saveLocal(state);
-        render();
-      } catch (e) {
-        if (formError) formError.textContent = e && e.message ? e.message : 'No se pudo confirmar la asistencia.';
-      } finally { setBusy(btnConfirmTurn, false); }
     });
   }
   if (btnReassignTurn) {
