@@ -1836,3 +1836,6 @@ body.has-modal { overflow: hidden; }
     animation: none;
   }
 }
+
+.dash-head-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
