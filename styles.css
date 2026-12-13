@@ -1671,6 +1671,7 @@ body.has-modal { overflow: hidden; }
 /* From Uiverse.io by SouravBandyopadhyay - https://uiverse.io/SouravBandyopadhyay/rude-sloth-38
    MIT License, Copyright (c) SouravBandyopadhyay */
 .tq-hourglass {
+  --tq-hourglass-duration: 4.5s;
   position: relative;
   inline-size: 130px;
   block-size: 130px;
@@ -1687,7 +1688,7 @@ body.has-modal { overflow: hidden; }
   block-size: 70px;
   transform-style: preserve-3d;
   perspective: 1000px;
-  animation: tq-hourglass-rotate 2s ease-in 0s infinite;
+  animation: tq-hourglass-rotate var(--tq-hourglass-duration) ease-in 0s infinite;
 }
 .tq-hourglass-container div,
 .tq-hourglass-container div::before,
@@ -1745,7 +1746,7 @@ body.has-modal { overflow: hidden; }
   block-size: 6px;
   border-radius: 50%;
   background: #10251c;
-  animation: tq-hide-curves 2s ease-in 0s infinite;
+  animation: tq-hide-curves var(--tq-hourglass-duration) ease-in 0s infinite;
 }
 .tq-hourglass-curves::before { left: 15px; }
 .tq-hourglass-curves::after { left: 29px; }
@@ -1763,7 +1764,7 @@ body.has-modal { overflow: hidden; }
   left: 24px;
   inline-size: 3px;
   background: #f0d9a8;
-  animation: tq-sand-stream-1 2s ease-in 0s infinite;
+  animation: tq-sand-stream-1 var(--tq-hourglass-duration) ease-in 0s infinite;
 }
 .tq-hourglass-sand-stream::after {
   content: "";
@@ -1774,7 +1775,7 @@ body.has-modal { overflow: hidden; }
   border-left: 6px solid transparent;
   border-right: 6px solid transparent;
   border-bottom: 6px solid #f0d9a8;
-  animation: tq-sand-stream-2 2s ease-in 0s infinite;
+  animation: tq-sand-stream-2 var(--tq-hourglass-duration) ease-in 0s infinite;
 }
 @keyframes tq-sand-stream-1 {
   0% { height: 0; top: 35px; }
@@ -1804,11 +1805,11 @@ body.has-modal { overflow: hidden; }
   top: 8px;
   inline-size: 39px;
   border-radius: 3px 3px 30px 30px;
-  animation: tq-sand-fillup 2s ease-in 0s infinite;
+  animation: tq-sand-fillup var(--tq-hourglass-duration) ease-in 0s infinite;
 }
 .tq-hourglass-sand::after {
   border-radius: 30px 30px 3px 3px;
-  animation: tq-sand-deplete 2s ease-in 0s infinite;
+  animation: tq-sand-deplete var(--tq-hourglass-duration) ease-in 0s infinite;
 }
 @keyframes tq-sand-fillup {
   0% { opacity: 0; height: 0; }
