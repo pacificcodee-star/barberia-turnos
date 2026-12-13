@@ -1654,6 +1654,20 @@ body.has-modal { overflow: hidden; }
 
 /* Animación de carga de página */
 
+/* Pantalla de carga */
+.page-loader {
+  position: fixed; inset: 0; z-index: 100;
+  display: grid; place-items: center;
+  inline-size: 100%;
+  block-size: 100vh;
+  block-size: 100dvh;
+  background: var(--color-bg);
+  transition: opacity var(--duration-base) var(--ease-out);
+}
+.page-loader.is-hidden { opacity: 0; pointer-events: none; }
+.page-loader[hidden] { display: none; }
+.page-loader-inner { display: grid; justify-items: center; gap: calc(var(--spacing) * 4); }
+
 /* From Uiverse.io by gsperandio - https://uiverse.io/gsperandio/shaggy-kangaroo-12
    MIT License, Copyright (c) 2026 gsperandio (Gustavo Sperandio) */
 .tq-cubes-loader {
