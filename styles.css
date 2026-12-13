@@ -1671,7 +1671,7 @@ body.has-modal { overflow: hidden; }
 /* From Uiverse.io by SouravBandyopadhyay - https://uiverse.io/SouravBandyopadhyay/rude-sloth-38
    MIT License, Copyright (c) SouravBandyopadhyay */
 .tq-hourglass {
-  --tq-hourglass-duration: 6s;
+  --tq-hourglass-duration: 10s;
   position: relative;
   inline-size: 130px;
   block-size: 130px;
