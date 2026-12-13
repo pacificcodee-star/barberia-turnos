@@ -243,6 +243,7 @@
     base.currentStartedAt = typeof b.currentStartedAt === 'string' ? b.currentStartedAt : '';
     base.currentCode = typeof b.currentCode === 'string' ? b.currentCode : '';
     base.currentStatus = typeof b.currentStatus === 'string' ? b.currentStatus : '';
+    base.approachAt = typeof b.approachAt === 'string' ? b.approachAt : '';
     base.servedCount = toInt(b.servedCount);
     base.waiting = Array.isArray(b.waiting) ? b.waiting.map(function (item) {
       return {
@@ -1102,13 +1103,15 @@
     turnBarbers().forEach(function (b) {
       var bs = getBarberState(b.id);
       if (bs.currentNumber > 0) {
-        var called = bs.currentStatus === 'llamado';
+        var approaching = bs.currentStatus === 'acercandose';
+        var called = bs.currentStatus === 'llamado' || approaching;
         rows.push({
-          kind: 'current', status: called ? 'called' : 'current', statusLabel: called ? 'Llamado' : 'Atendiendo',
+          kind: 'current', status: called ? 'called' : 'current',
+          statusLabel: approaching ? 'Acercándose' : (called ? 'Llamado' : 'Atendiendo'),
           barberId: b.id, barberName: b.name, number: bs.currentNumber,
           name: String(bs.currentName + ' ' + (bs.currentLastName || '')).trim() || 'Cliente',
           phone: bs.currentPhone || '', service: bs.currentService || 'Servicio por definir',
-          code: bs.currentCode || '', at: bs.currentStartedAt || '', barberWhatsapp: b.whatsapp || ''
+          code: bs.currentCode || '', at: bs.currentStartedAt || bs.approachAt || '', barberWhatsapp: b.whatsapp || ''
         });
       }
       bs.waiting.forEach(function (item, index) {

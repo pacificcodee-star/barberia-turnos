@@ -34,6 +34,7 @@ const DEFAULT_BARBER = () => ({
   currentStartedAt: '',
   currentCode: '',
   currentStatus: '',
+  approachAt: '',
   servedCount: 0,
   waiting: []
 });
@@ -181,9 +182,10 @@ function promoteConfirmed(barber) {
   barber.currentPhone = first.phone || '';
   barber.currentService = first.service || '';
   barber.currentDuration = serviceDuration(first.service, first.duration);
-  barber.currentStartedAt = new Date().toISOString();
+  barber.currentStartedAt = '';
   barber.currentCode = first.code || '';
-  barber.currentStatus = 'atendiendo';
+  barber.currentStatus = 'acercandose';
+  barber.approachAt = new Date().toISOString();
   return first;
 }
 
@@ -236,6 +238,7 @@ function normalizeBarber(b) {
   base.currentStartedAt = typeof b.currentStartedAt === 'string' ? b.currentStartedAt : '';
   base.currentCode = typeof b.currentCode === 'string' ? cleanCode(b.currentCode) : '';
   base.currentStatus = typeof b.currentStatus === 'string' ? b.currentStatus.slice(0, 20) : '';
+  base.approachAt = typeof b.approachAt === 'string' ? b.approachAt : '';
   base.servedCount = toInt(b.servedCount);
   base.waiting = Array.isArray(b.waiting)
     ? b.waiting.map((item) => ({
@@ -372,6 +375,7 @@ function removeTurn(state, barberId, code) {
     barber.currentStartedAt = '';
     barber.currentCode = '';
     barber.currentStatus = '';
+    barber.approachAt = '';
     return { item };
   }
   return null;
@@ -655,9 +659,10 @@ async function handleQueuePost(context) {
         barber.currentPhone = waiting.phone || '';
         barber.currentService = waiting.service || '';
         barber.currentDuration = serviceDuration(waiting.service, waiting.duration);
-        barber.currentStartedAt = new Date().toISOString();
+        barber.currentStartedAt = '';
         barber.currentCode = waiting.code || '';
-        barber.currentStatus = 'atendiendo';
+        barber.currentStatus = 'acercandose';
+        barber.approachAt = new Date().toISOString();
       }
     } else if (cleanCode(barber.currentCode) === code && barber.currentNumber > 0) {
       if (barber.currentStatus === 'atendiendo') return json(state, 200);
@@ -697,7 +702,7 @@ async function handleQueuePost(context) {
     const waitingMatch = owner && (owner.waiting || []).find((item) => cleanCode(item.code) === oldCode);
     const currentMatch = owner && cleanCode(owner.currentCode) === oldCode && owner.currentNumber > 0;
     const alreadyConfirmed = (waitingMatch && waitingMatch.confirmed === true) ||
-      (currentMatch && owner.currentStatus === 'atendiendo');
+      (currentMatch && (owner.currentStatus === 'atendiendo' || owner.currentStatus === 'acercandose'));
     if (!staff && alreadyConfirmed) {
       return json({ error: 'Tu asistencia ya está confirmada. No puedes cancelar ni renovar el turno.' }, 409);
     }
@@ -887,6 +892,7 @@ async function handleQueuePost(context) {
     barber.currentStartedAt = '';
     barber.currentCode = '';
     barber.currentStatus = '';
+    barber.approachAt = '';
     promoteConfirmed(barber);
     await writeState(env, state);
     if (missed.code) await recordTurn(env, { id: missed.code, status: 'no_asistio', by: 'equipo' });
@@ -974,7 +980,7 @@ async function handleQueuePost(context) {
     let approach = null;
     let doneConfig = null;
     if (barber.currentNumber <= 0) return json({ error: 'No hay un turno en atención.' }, 400);
-    if (barber.currentStatus === 'llamado') return json({ error: 'Primero marca Atender o confirma la asistencia.' }, 409);
+    if (barber.currentStatus === 'llamado' || barber.currentStatus === 'acercandose') return json({ error: 'Primero marca Atender cuando el cliente llegue.' }, 409);
     if (cleanCode(body.code) && cleanCode(barber.currentCode) !== cleanCode(body.code)) return json({ error: 'Ese turno ya cambió. Actualiza la página.' }, 409);
     if (barber.currentNumber > 0) {
       const config = await readConfig(env);
@@ -1015,6 +1021,7 @@ async function handleQueuePost(context) {
       barber.currentStartedAt = '';
       barber.currentCode = '';
       barber.currentStatus = '';
+      barber.approachAt = '';
       const promoted = promoteConfirmed(barber);
       if (promoted) approach = { turn: promoted, config: config };
     }
