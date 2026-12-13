@@ -17,7 +17,7 @@
     ],
     services: [
       { name: 'Corte', duration: 20 },
-      { name: 'Corte y barba', duration: 35 },
+      { name: 'Corte + barba', duration: 35 },
       { name: 'Barba', duration: 15 },
       { name: 'Cejas / perfilado', duration: 10 }
     ]

@@ -16,7 +16,7 @@ const VAPID_SUBJECT = 'https://turniqo.site';
 const MINUTES_PER_TURN = 15;
 const SERVICE_MINUTES = {
   'Corte': 20,
-  'Corte y barba': 35,
+  'Corte + barba': 35,
   'Barba': 15,
   'Cejas / perfilado': 10
 };

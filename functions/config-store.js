@@ -14,7 +14,7 @@ const DEFAULT_CONFIG = {
   ],
   services: [
     { id: 'corte', name: 'Corte', description: 'Corte clásico o moderno', price: 25000, duration: 20 },
-    { id: 'corte-barba', name: 'Corte y barba', description: 'Corte completo + barba', price: 35000, duration: 35 },
+    { id: 'corte-barba', name: 'Corte + barba', description: 'Corte completo + barba', price: 35000, duration: 35 },
     { id: 'barba', name: 'Barba', description: 'Arreglo y perfilado', price: 15000, duration: 15 },
     { id: 'cejas', name: 'Cejas / perfilado', description: 'Detalle y acabado', price: 10000, duration: 10 }
   ],

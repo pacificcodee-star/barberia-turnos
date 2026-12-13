@@ -18,7 +18,7 @@ import { addStaffEvent, readClientSubs, writeClientSubs } from '../push-store.js
 const STATE_KEY = 'queue_state_v2';
 const SERVICE_MINUTES = {
   'Corte': 20,
-  'Corte y barba': 35,
+  'Corte + barba': 35,
   'Barba': 15,
   'Cejas / perfilado': 10
 };
