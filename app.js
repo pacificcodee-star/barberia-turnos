@@ -307,17 +307,70 @@
     return remaining !== Infinity && Number(duration || 15) > remaining;
   }
 
-  function barberUnavailableNow(barberId) {
-    if (!barberId) return false;
+  // Bloqueos de hoy del barbero, unidos y ordenados por hora de inicio.
+  function barberBlocksToday(barberId) {
+    if (!barberId) return [];
     var now = businessParts(new Date());
-    return (Array.isArray(UNAVAILABILITY) ? UNAVAILABILITY : []).some(function (entry) {
+    var blocks = (Array.isArray(UNAVAILABILITY) ? UNAVAILABILITY : []).filter(function (entry) {
       if (!entry || entry.barberId !== barberId) return false;
-      var matches = entry.date ? entry.date === now.dateKey : Number(entry.day) === now.day;
-      if (!matches) return false;
-      var start = timeToMinutes(entry.start);
-      var end = timeToMinutes(entry.end);
-      return now.minutes >= start && now.minutes < end;
+      return entry.date ? entry.date === now.dateKey : Number(entry.day) === now.day;
+    }).map(function (entry) {
+      return { start: timeToMinutes(entry.start), end: timeToMinutes(entry.end) };
+    }).sort(function (a, b) { return a.start - b.start; });
+    var merged = [];
+    blocks.forEach(function (block) {
+      var last = merged[merged.length - 1];
+      if (last && block.start <= last.end) last.end = Math.max(last.end, block.end);
+      else merged.push({ start: block.start, end: block.end });
     });
+    return merged;
+  }
+
+  // Estado del barbero ahora mismo: bloqueado hasta cierta hora o minutos libres antes de su próximo bloqueo.
+  function barberWindow(barberId) {
+    var now = businessParts(new Date());
+    var blocks = barberBlocksToday(barberId);
+    var info = { blocked: false, availableAt: null, freeMinutes: null };
+    for (var i = 0; i < blocks.length; i++) {
+      var block = blocks[i];
+      if (now.minutes >= block.start && now.minutes < block.end) {
+        info.blocked = true;
+        info.availableAt = block.end;
+        return info;
+      }
+      if (block.start > now.minutes) {
+        info.freeMinutes = block.start - now.minutes;
+        return info;
+      }
+    }
+    return info;
+  }
+
+  function barberUnavailableNow(barberId) {
+    return barberWindow(barberId).blocked;
+  }
+
+  function minutesToLabel(minutes) {
+    var total = Number(minutes);
+    if (!isFinite(total) || total < 0) return '';
+    var h = Math.floor(total / 60) % 24;
+    var m = total % 60;
+    return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+  }
+
+  function barberAvailabilityText(barberId) {
+    var info = barberWindow(barberId);
+    if (!info.blocked || info.availableAt === null) return '';
+    if (info.availableAt >= 23 * 60 + 59) return 'vuelve mañana';
+    return 'desde las ' + minutesToLabel(info.availableAt);
+  }
+
+  // El servicio no cabe antes del próximo bloqueo del barbero.
+  function serviceBlockedByBarber(duration) {
+    if (!selectedBarberId) return false;
+    var info = barberWindow(selectedBarberId);
+    if (info.blocked) return true;
+    return info.freeMinutes !== null && Number(duration || 15) > info.freeMinutes;
   }
 
   async function loadUnavailability() {
@@ -423,6 +476,7 @@
     CONFIG.services.forEach(function (item) {
       var finalPrice = effectivePrice(item.price);
       var tooLong = serviceTooLong(item.duration || 15);
+      var blockedSoon = !tooLong && serviceBlockedByBarber(item.duration || 15);
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'service-option';
@@ -431,11 +485,11 @@
       btn.dataset.duration = String(item.duration || 15);
       btn.setAttribute('role', 'radio');
       btn.setAttribute('aria-checked', 'false');
-      btn.disabled = !selectedBarberId || tooLong;
+      btn.disabled = !selectedBarberId || tooLong || blockedSoon;
       btn.innerHTML =
         '<span class="service-option-main">' +
           '<span class="service-option-name">' + escapeHtml(item.name) + '</span>' +
-          '<span class="service-option-desc">' + escapeHtml(item.description || '') + (tooLong ? ' · No alcanza hoy' : '') + '</span>' +
+          '<span class="service-option-desc">' + escapeHtml(item.description || '') + (tooLong ? ' · No alcanza hoy' : (blockedSoon ? ' · No alcanza antes del bloqueo' : '')) + '</span>' +
         '</span>' +
         '<span class="service-option-meta">' +
           '<span class="service-option-time">' + (item.duration || 15) + ' min</span>' +
@@ -615,13 +669,15 @@
       var bs = getBarberState(b.id);
       var isBusy = bs.currentNumber > 0;
       var waiting = bs.waiting.length;
-      var available = isOpenNow() && !barberUnavailableNow(b.id);
+      var windowInfo = barberWindow(b.id);
+      var available = isOpenNow() && !windowInfo.blocked;
+      var unavailableText = windowInfo.blocked ? barberAvailabilityText(b.id) : '';
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'barber-card';
       btn.setAttribute('aria-pressed', selectedBarberId === b.id ? 'true' : 'false');
       btn.dataset.barberId = b.id;
-      btn.setAttribute('aria-label', !available ? b.name + ', no disponible' : (selectedBarberId === b.id ? 'Seleccionado: ' : 'Seleccionar a ') + b.name);
+      btn.setAttribute('aria-label', !available ? b.name + ', no disponible' + (unavailableText ? ', ' + unavailableText : '') : (selectedBarberId === b.id ? 'Seleccionado: ' : 'Seleccionar a ') + b.name);
 
       var head = document.createElement('div');
       head.className = 'barber-card-head';
@@ -662,7 +718,7 @@
       if (!available) btn.classList.add('is-unavailable');
       var meta = document.createElement('div');
       meta.className = 'barber-meta';
-      meta.innerHTML = '<span class="barber-availability ' + (!available ? 'is-closed' : (isBusy ? 'is-busy' : '')) + '"><span class="avail-dot" aria-hidden="true"></span><span>' + (!available ? 'No disponible' : (isBusy ? (bs.currentStatus === 'acercandose' ? 'En camino' : (bs.currentStatus === 'llamado' ? 'Llamado' : 'Atendiendo')) : 'Disponible')) + '</span></span>' +
+      meta.innerHTML = '<span class="barber-availability ' + (!available ? 'is-closed' : (isBusy ? 'is-busy' : '')) + '"><span class="avail-dot" aria-hidden="true"></span><span>' + (!available ? 'No disponible' + (unavailableText ? ' · ' + unavailableText : '') : (isBusy ? (bs.currentStatus === 'acercandose' ? 'En camino' : (bs.currentStatus === 'llamado' ? 'Llamado' : 'Atendiendo')) : 'Disponible')) + '</span></span>' +
         '<span class="barber-meta-item"><span class="barber-meta-value">' + waiting + '</span><span class="barber-meta-label">en espera</span></span>';
 
       btn.appendChild(head); btn.appendChild(meta);
@@ -719,15 +775,20 @@
     for (var k = 0; k < serviceOptionBtns.length; k++) {
       if (serviceOptionBtns[k].dataset.service === serviceInput.value) { selectedBtn = serviceOptionBtns[k]; break; }
     }
-    if (selectedBtn && serviceTooLong(selectedBtn.dataset.duration)) {
+    if (selectedBtn && (serviceTooLong(selectedBtn.dataset.duration) || serviceBlockedByBarber(selectedBtn.dataset.duration))) {
+      var closing = serviceTooLong(selectedBtn.dataset.duration);
       clearServiceSelection();
-      serviceError.textContent = 'Ese servicio ya no alcanza antes del cierre.';
+      serviceError.textContent = closing
+        ? 'Ese servicio ya no alcanza antes del cierre.'
+        : (barberUnavailableNow(selectedBarberId)
+          ? 'El barbero no está disponible ahora.'
+          : 'Ese servicio no alcanza antes del bloqueo del barbero.');
       selectedBtn = null;
     }
     var hasService = !!serviceInput.value;
     var ready = hasBarber && hasService;
     for (var i = 0; i < serviceOptionBtns.length; i++) {
-      serviceOptionBtns[i].disabled = !hasBarber || serviceTooLong(serviceOptionBtns[i].dataset.duration);
+      serviceOptionBtns[i].disabled = !hasBarber || serviceTooLong(serviceOptionBtns[i].dataset.duration) || serviceBlockedByBarber(serviceOptionBtns[i].dataset.duration);
     }
     nameInput.disabled = !ready;
     lastNameInput.disabled = !ready;
@@ -925,6 +986,16 @@
       ok = false;
     } else if (serviceTooLong(serviceDuration(service))) {
       serviceError.textContent = 'Ese servicio no alcanza antes del cierre. Elige uno más corto.';
+      serviceInput.setAttribute('aria-invalid', 'true');
+      if (ok) serviceInput.focus();
+      ok = false;
+    } else if (barberUnavailableNow(barberId)) {
+      serviceError.textContent = 'El barbero no está disponible ahora' + (barberAvailabilityText(barberId) ? ' (' + barberAvailabilityText(barberId) + ')' : '') + '.';
+      serviceInput.setAttribute('aria-invalid', 'true');
+      if (ok) serviceInput.focus();
+      ok = false;
+    } else if (serviceBlockedByBarber(serviceDuration(service))) {
+      serviceError.textContent = 'Ese servicio no alcanza antes del bloqueo del barbero. Elige uno más corto.';
       serviceInput.setAttribute('aria-invalid', 'true');
       if (ok) serviceInput.focus();
       ok = false;

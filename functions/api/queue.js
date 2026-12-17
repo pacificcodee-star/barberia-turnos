@@ -575,12 +575,28 @@ async function handleQueuePost(context) {
 
     if (!staff) {
       const clock = businessParts(new Date());
-      const blocked = (await readUnavailability(env)).entries.some((entry) => {
-        if (entry.barberId !== barberId) return false;
-        const matches = entry.date ? entry.date === clock.dateKey : Number(entry.day) === clock.day;
-        return matches && clock.minutes >= timeToMinutes(entry.start) && clock.minutes < timeToMinutes(entry.end);
-      });
-      if (blocked) return json({ error: 'El barbero no está disponible en este horario.' }, 400);
+      const blocks = (await readUnavailability(env)).entries
+        .filter((entry) => {
+          if (entry.barberId !== barberId) return false;
+          return entry.date ? entry.date === clock.dateKey : Number(entry.day) === clock.day;
+        })
+        .map((entry) => ({ start: timeToMinutes(entry.start), end: timeToMinutes(entry.end) }))
+        .sort((a, b) => a.start - b.start)
+        .reduce((merged, block) => {
+          const last = merged[merged.length - 1];
+          if (last && block.start <= last.end) last.end = Math.max(last.end, block.end);
+          else merged.push(block);
+          return merged;
+        }, []);
+      const timeLabel = (minutes) => String(Math.floor(minutes / 60) % 24).padStart(2, '0') + ':' + String(minutes % 60).padStart(2, '0');
+      for (const block of blocks) {
+        if (clock.minutes >= block.start && clock.minutes < block.end) {
+          return json({ error: 'El barbero no está disponible ahora. Vuelve a las ' + timeLabel(block.end) + '.' }, 400);
+        }
+        if (block.start > clock.minutes && duration > block.start - clock.minutes) {
+          return json({ error: 'Faltan ' + (block.start - clock.minutes) + ' minutos para un bloqueo del barbero y este servicio dura ' + duration + '. Elige uno más corto.' }, 400);
+        }
+      }
     }
 
     const requestedCode = cleanCode(body.code);
