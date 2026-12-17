@@ -330,7 +330,7 @@
   function barberWindow(barberId) {
     var now = businessParts(new Date());
     var blocks = barberBlocksToday(barberId);
-    var info = { blocked: false, availableAt: null, freeMinutes: null };
+    var info = { blocked: false, availableAt: null, freeMinutes: null, nextBlockAt: null };
     for (var i = 0; i < blocks.length; i++) {
       var block = blocks[i];
       if (now.minutes >= block.start && now.minutes < block.end) {
@@ -340,6 +340,7 @@
       }
       if (block.start > now.minutes) {
         info.freeMinutes = block.start - now.minutes;
+        info.nextBlockAt = block.start;
         return info;
       }
     }
@@ -670,14 +671,19 @@
       var isBusy = bs.currentNumber > 0;
       var waiting = bs.waiting.length;
       var windowInfo = barberWindow(b.id);
-      var available = isOpenNow() && !windowInfo.blocked;
-      var unavailableText = windowInfo.blocked ? barberAvailabilityText(b.id) : '';
+      var closedNow = !isOpenNow();
+      var available = !closedNow && !windowInfo.blocked;
+      var availabilityText = windowInfo.blocked
+        ? 'No disponible · ' + barberAvailabilityText(b.id)
+        : (closedNow ? 'No disponible'
+          : (isBusy ? (bs.currentStatus === 'acercandose' ? 'En camino' : (bs.currentStatus === 'llamado' ? 'Llamado' : 'Atendiendo'))
+            : 'Disponible' + (windowInfo.nextBlockAt !== null ? ' · hasta las ' + minutesToLabel(windowInfo.nextBlockAt) : '')));
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'barber-card';
       btn.setAttribute('aria-pressed', selectedBarberId === b.id ? 'true' : 'false');
       btn.dataset.barberId = b.id;
-      btn.setAttribute('aria-label', !available ? b.name + ', no disponible' + (unavailableText ? ', ' + unavailableText : '') : (selectedBarberId === b.id ? 'Seleccionado: ' : 'Seleccionar a ') + b.name);
+      btn.setAttribute('aria-label', !available ? b.name + ', ' + availabilityText.toLowerCase() : (selectedBarberId === b.id ? 'Seleccionado: ' : 'Seleccionar a ') + b.name);
 
       var head = document.createElement('div');
       head.className = 'barber-card-head';
@@ -718,7 +724,7 @@
       if (!available) btn.classList.add('is-unavailable');
       var meta = document.createElement('div');
       meta.className = 'barber-meta';
-      meta.innerHTML = '<span class="barber-availability ' + (!available ? 'is-closed' : (isBusy ? 'is-busy' : '')) + '"><span class="avail-dot" aria-hidden="true"></span><span>' + (!available ? 'No disponible' + (unavailableText ? ' · ' + unavailableText : '') : (isBusy ? (bs.currentStatus === 'acercandose' ? 'En camino' : (bs.currentStatus === 'llamado' ? 'Llamado' : 'Atendiendo')) : 'Disponible')) + '</span></span>' +
+      meta.innerHTML = '<span class="barber-availability ' + (!available ? 'is-closed' : (isBusy ? 'is-busy' : '')) + '"><span class="avail-dot" aria-hidden="true"></span><span>' + availabilityText + '</span></span>' +
         '<span class="barber-meta-item"><span class="barber-meta-value">' + waiting + '</span><span class="barber-meta-label">en espera</span></span>';
 
       btn.appendChild(head); btn.appendChild(meta);
