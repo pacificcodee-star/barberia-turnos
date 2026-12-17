@@ -47,7 +47,9 @@
 
     <main class="dash-login-main" id="contenido" tabindex="-1">
       <header class="dash-login-brand">
-        <img src="logo.png" alt="Turniqo">
+        <a href="/" aria-label="Ir al inicio">
+          <img src="logo.png" alt="Turniqo">
+        </a>
       </header>
       <section class="dash-login-card" aria-labelledby="login-titulo">
         <p class="section-kicker">Acceso privado</p>
@@ -82,10 +84,10 @@
   <div id="dashboard" class="dash-shell" hidden>
     <aside class="dash-sidebar" id="dashboard-sidebar">
       <div class="dash-sidebar-brand">
-        <div class="dash-brand-main">
+        <a class="dash-brand-main" href="/" aria-label="Ir al inicio">
           <img src="logo.png" alt="Turniqo">
           <small>Panel de gestión</small>
-        </div>
+        </a>
         <button type="button" class="dash-sidebar-toggle" id="sidebar-toggle" aria-label="Contraer menú" aria-expanded="true" aria-controls="dashboard-sidebar" title="Contraer menú">
           <svg viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true"><path d="M12 4 6 10l6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>

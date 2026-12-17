@@ -1497,7 +1497,7 @@ body.has-modal { overflow: hidden; }
 /* Menú lateral contraíble (estado guardado en localStorage) */
 .dash-body .dash-shell { transition: grid-template-columns var(--duration-base) var(--ease-out); }
 .dash-body .dash-sidebar-brand { flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; }
-.dash-brand-main { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.dash-brand-main { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; text-decoration: none; color: inherit; }
 .dash-sidebar-toggle {
   flex: 0 0 32px; display: grid; place-items: center;
   width: 32px; height: 32px; padding: 0;
