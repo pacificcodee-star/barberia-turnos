@@ -43,6 +43,8 @@
   var tCodigo = document.getElementById('t-codigo');
   var btnCopiar = document.getElementById('btn-copiar');
   var btnRefrescar = document.getElementById('btn-refrescar');
+  var btnSacarOtro = document.getElementById('btn-sacar-otro');
+  var btnNuevoTurno = document.getElementById('btn-nuevo-turno');
   var btnConfirmar = document.getElementById('btn-confirmar');
   var btnRenovar = document.getElementById('btn-renovar');
   var btnCancelar = document.getElementById('btn-cancelar');
@@ -329,7 +331,13 @@
 
   async function init() {
     await loadConfig();
-    currentCode = getCodeFromUrl();
+    var codeFromUrl = getCodeFromUrl();
+    currentCode = codeFromUrl;
+    if (codeFromUrl) {
+      // Llegó por el enlace del turno (p. ej. confirmación por WhatsApp):
+      // solo se dejan las acciones del turno, sin botones para sacar otro.
+      [btnSacarOtro, btnNuevoTurno, btnRefrescar].forEach(function (el) { if (el) el.hidden = true; });
+    }
     if (!currentCode) {
       var mine = getMyTurn();
       if (mine && mine.code) currentCode = cleanCode(mine.code);
