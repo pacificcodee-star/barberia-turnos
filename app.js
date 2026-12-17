@@ -809,6 +809,7 @@
     nameInput.value = '';
     lastNameInput.value = '';
     phoneInput.value = '';
+    resetDataScroll();
     clearFieldErrors();
   }
 
@@ -886,6 +887,13 @@
     lastAnnouncedKey = msg + '|' + selectedBarberId;
   }
 
+  function scrollToStep(id) {
+    var section = document.getElementById(id);
+    if (!section) return;
+    var top = section.getBoundingClientRect().top + window.scrollY - 90;
+    window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+  }
+
   function selectBarber(id, scroll) {
     if (!isOpenNow() || barberUnavailableNow(id)) return;
     selectedBarberId = id;
@@ -896,13 +904,7 @@
     renderSummary();
     syncFormState();
     renderMyTurn();
-    if (scroll) {
-      var section = document.getElementById('paso-servicio');
-      if (section) {
-        var top = section.getBoundingClientRect().top + window.scrollY - 90;
-        window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
-      }
-    }
+    if (scroll) scrollToStep('paso-servicio');
   }
 
   function findTurnByCode(code) {
@@ -1059,6 +1061,7 @@
       setMyTurn({ number: myNumber, name: name, lastName: lastName, phone: myPhone, service: service, duration: serviceDuration(service), barberId: barberId, code: myCode });
       form.reset();
       clearServiceSelection();
+      resetDataScroll();
       barberSelect.value = barberId;
       selectedBarberId = barberId;
       render();
@@ -1077,6 +1080,7 @@
       var btn = e.target.closest ? e.target.closest('.service-option') : null;
       if (!btn || btn.disabled) return;
       setService(btn.dataset.service || '');
+      scrollToStep('paso-datos');
     });
   }
   nameInput.addEventListener('input', function () { nameError.textContent = ''; nameInput.removeAttribute('aria-invalid'); });
@@ -1087,6 +1091,16 @@
     if (digits.indexOf('57') === 0 && digits.length > 10) digits = digits.slice(2);
     phoneInput.value = digits.slice(0, 10);
   });
+  // Al completar los datos, acercar el botón de confirmar sin que el cliente tenga que buscar.
+  var dataComplete = false;
+  function resetDataScroll() { dataComplete = false; }
+  function maybeScrollToSubmit() {
+    if (dataComplete) return;
+    if (!nameInput.value.trim() || !lastNameInput.value.trim() || !isValidCoPhone(cleanPhone(phoneInput.value))) return;
+    dataComplete = true;
+    if (submitBtn) submitBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  [nameInput, lastNameInput, phoneInput].forEach(function (el) { el.addEventListener('input', maybeScrollToSubmit); });
   barberSelect.addEventListener('change', function () {
     barberError.textContent = ''; barberSelect.removeAttribute('aria-invalid');
     if (barberSelect.value) selectBarber(barberSelect.value, false);
@@ -1099,6 +1113,7 @@
     clearFieldErrors();
     form.reset();
     clearServiceSelection();
+    resetDataScroll();
     if (keepBarber) { selectedBarberId = keepBarber; barberSelect.value = keepBarber; }
     else { selectedBarberId = ''; }
     render();
