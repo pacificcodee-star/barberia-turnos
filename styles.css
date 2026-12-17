@@ -1755,3 +1755,43 @@ body.has-modal { overflow: hidden; }
   .page-loader .container { animation-duration: 6s; }
   .page-loader .loader { animation-duration: 4s; }
 }
+
+/* Brillo giratorio y onda del texto en los botones.
+   From Uiverse.io by marcelodolza - https://uiverse.io/marcelodolza/fat-zebra-11
+   MIT License, Copyright (c) marcelodolza (Marcelo Dolza)
+   Adaptado: se conserva el diseño base de los botones del sitio. */
+.tq-fx::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  padding: 1.5px;
+  border-radius: inherit;
+  background: conic-gradient(from 180deg, transparent 60%, currentColor 80%, transparent 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  pointer-events: none;
+  animation: tq-btn-shine 2s linear infinite;
+  animation-play-state: paused;
+}
+.tq-fx:hover::after { opacity: 0.85; animation-play-state: running; }
+@keyframes tq-btn-shine { to { transform: rotate(360deg); } }
+
+.tq-letter { display: inline-block; }
+:where(.tq-fx) { position: relative; }
+@media (hover: hover) {
+  .tq-fx:hover .tq-letter { animation: tq-btn-wave 0.5s ease calc(var(--i) * 0.02s); }
+}
+@keyframes tq-btn-wave {
+  30% { transform: translateY(4px); }
+  50% { transform: translateY(-3px); }
+  100% { transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tq-fx::after { animation: none; }
+  .tq-fx:hover .tq-letter { animation: none; }
+}
