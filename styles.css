@@ -210,7 +210,7 @@ input:focus-visible, select:focus-visible { outline: var(--focus-ring-width) sol
 .hero-accent { color: var(--color-accent); }
 .hero-lead { font-size: clamp(1rem, 0.95rem + 0.3vw, 1.15rem); line-height: 1.75; color: var(--color-fg-muted); max-width: 42rem; text-wrap: pretty; }
 .hero-schedule {
-  display: block; width: min(100%, 680px);
+  display: block; width: 100%;
   margin-top: calc(var(--spacing) * 5);
   padding: calc(var(--spacing) * 4) calc(var(--spacing) * 5);
   border-radius: var(--radius-lg);
