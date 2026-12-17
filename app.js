@@ -362,8 +362,8 @@
   function barberAvailabilityText(barberId) {
     var info = barberWindow(barberId);
     if (!info.blocked || info.availableAt === null) return '';
-    if (info.availableAt >= 23 * 60 + 59) return 'vuelve mañana';
-    return 'desde las ' + minutesToLabel(info.availableAt);
+    if (info.availableAt >= 23 * 60 + 59) return 'hasta mañana';
+    return 'hasta las ' + minutesToLabel(info.availableAt);
   }
 
   // El servicio no cabe antes del próximo bloqueo del barbero.
