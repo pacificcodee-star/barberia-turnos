@@ -872,13 +872,21 @@ button, [role="button"] { user-select: none; -webkit-user-select: none; -webkit-
 .btn:active:not(:disabled) { transform: scale(0.98); transition: transform 120ms var(--ease-out, ease-out); }
 
 @media (max-width: 520px) {
-  .header-inner { padding-block: 10px; min-height: 0; gap: 10px; }
+  /* Cápsula liquid glass en móvil (estructura de Code-Tomato/liquidglass) */
+  .header-inner {
+    gap: 8px; min-height: 0; padding: 4px;
+    border: 1px solid rgba(148, 148, 148, 0.6);
+    border-radius: var(--radius-full);
+    background: rgba(233, 233, 236, 0.3);
+  }
+  .header-inner .brand { padding-inline: 10px; }
   .brand-logo { display: none; }
   .site-header .brand:not(:has(.brand-name)) { display: none; }
   .brand-overline { font-size: 0.62rem; letter-spacing: 0.06em; }
   .brand-title { font-size: 1.1rem; }
   .header-right-lookup, .lookup-form { width: 100%; }
-  .lookup-input { width: 100%; min-height: 44px; font-size: 16px; }
+  .lookup-input { width: 100%; min-height: 44px; font-size: 16px; border-radius: var(--radius-full); border-color: rgba(148, 148, 148, 0.35); }
+  .lookup-btn { border-radius: var(--radius-full); }
   .hero { padding-block: 24px 32px; }
   .hero-title { font-size: clamp(2rem, 9vw, 2.6rem); }
   .card-step { padding: 18px; }
