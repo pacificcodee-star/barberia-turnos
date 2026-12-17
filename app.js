@@ -390,6 +390,16 @@
     return names.slice(0, -1).join(', ') + ' y ' + names[names.length - 1];
   }
 
+  function scheduleDaysLabel(days) {
+    var names = days.map(function (d) { return DAY_LABELS[d]; });
+    if (names.length <= 2) return joinDayNames(names);
+    var contiguous = true;
+    for (var i = 1; i < days.length; i++) {
+      if (DAY_ORDER.indexOf(days[i]) !== DAY_ORDER.indexOf(days[i - 1]) + 1) { contiguous = false; break; }
+    }
+    return contiguous ? names[0] + ' a ' + names[names.length - 1] : joinDayNames(names);
+  }
+
   function renderSchedule() {
     var el = document.getElementById('hero-schedule');
     if (!el) return;
@@ -403,21 +413,42 @@
       if (last && last.key === key) last.days.push(day);
       else groups.push({ key: key, days: [day], entry: entry });
     });
-    var text = groups.map(function (group) {
-      var names = group.days.map(function (d) { return DAY_LABELS[d]; });
-      return joinDayNames(names) + ' ' + (group.entry.closed ? 'cerrado' : group.entry.open + '–' + group.entry.close);
-    }).join(' · ');
     var open = isOpenNow();
     el.textContent = '';
+    el.classList.toggle('is-closed', !open);
+
+    var title = document.createElement('p');
+    title.className = 'hero-schedule-title';
     var icon = document.createElement('span');
     icon.className = 'hero-schedule-icon';
     icon.setAttribute('aria-hidden', 'true');
     icon.innerHTML = '<svg viewBox="0 0 20 20" width="16" height="16" fill="none"><circle cx="10" cy="10" r="7" stroke="currentColor" stroke-width="1.5"/><path d="M10 6v4.5l3 1.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-    var label = document.createElement('span');
-    label.textContent = text + (open ? ' · Abierto ahora' : ' · Cerrado ahora');
-    el.appendChild(icon);
-    el.appendChild(label);
-    el.classList.toggle('is-closed', !open);
+    var titleText = document.createElement('span');
+    titleText.textContent = 'Horario de atención';
+    var status = document.createElement('span');
+    status.className = 'hero-schedule-status';
+    status.textContent = open ? 'Abierto ahora' : 'Cerrado ahora';
+    title.appendChild(icon);
+    title.appendChild(titleText);
+    title.appendChild(status);
+
+    var list = document.createElement('ul');
+    list.className = 'hero-schedule-list';
+    groups.forEach(function (group) {
+      var li = document.createElement('li');
+      var days = document.createElement('span');
+      days.className = 'hero-schedule-days';
+      days.textContent = scheduleDaysLabel(group.days);
+      var hours = document.createElement('span');
+      hours.className = 'hero-schedule-hours';
+      hours.textContent = group.entry.closed ? 'Cerrado' : group.entry.open + '–' + group.entry.close;
+      li.appendChild(days);
+      li.appendChild(hours);
+      list.appendChild(li);
+    });
+
+    el.appendChild(title);
+    el.appendChild(list);
     el.hidden = false;
   }
 
