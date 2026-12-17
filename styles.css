@@ -873,7 +873,8 @@ button, [role="button"] { user-select: none; -webkit-user-select: none; -webkit-
 
 @media (max-width: 520px) {
   .header-inner { padding-block: 10px; min-height: 0; gap: 10px; }
-  .brand-logo { height: 38px; max-width: 104px; }
+  .brand-logo { display: none; }
+  .site-header .brand:not(:has(.brand-name)) { display: none; }
   .brand-overline { font-size: 0.62rem; letter-spacing: 0.06em; }
   .brand-title { font-size: 1.1rem; }
   .header-right-lookup, .lookup-form { width: 100%; }
