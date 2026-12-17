@@ -2420,7 +2420,11 @@
 
     var navs = document.querySelectorAll('.dash-nav-item');
     for (var i = 0; i < navs.length; i++) {
-      navs[i].addEventListener('click', function () { setModule(this.getAttribute('data-module')); });
+      navs[i].addEventListener('click', function () {
+        setModule(this.getAttribute('data-module'));
+        var panel = $('contenido-panel');
+        if (panel) panel.focus();
+      });
     }
 
     $('op-barber').addEventListener('change', function () {
