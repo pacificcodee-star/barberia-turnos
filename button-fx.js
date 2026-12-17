@@ -1,10 +1,10 @@
-/* Onda en el texto y brillo al pasar el mouse por los botones.
+/* Onda en el texto y brillo al pasar el mouse por el botón de confirmar turno.
    From Uiverse.io by marcelodolza - https://uiverse.io/marcelodolza/fat-zebra-11
    MIT License, Copyright (c) marcelodolza (Marcelo Dolza) */
 (function () {
   'use strict';
 
-  var SELECTOR = '.btn, button';
+  var SELECTOR = '#btn-sacar';
   var SKIP = '.tq-no-fx';
   var LETTER = 'tq-letter';
 

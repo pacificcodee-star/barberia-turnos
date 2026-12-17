@@ -1811,3 +1811,25 @@ body.has-modal { overflow: hidden; }
   .tq-fx::after { animation: none; }
   .tq-fx:hover .tq-letter { animation: none; }
 }
+
+/* Ripple del botón de confirmar turno.
+   From Uiverse.io by mi-series */
+#btn-sacar { overflow: hidden; }
+#btn-sacar .animation {
+  position: absolute; inset: 0; margin: auto;
+  width: 0; height: 0;
+  border-radius: 100%;
+  animation: tq-ripple 0.6s linear infinite;
+  pointer-events: none;
+}
+@keyframes tq-ripple {
+  0% {
+    box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.1), 0 0 0 20px rgba(255, 255, 255, 0.1), 0 0 0 40px rgba(255, 255, 255, 0.1), 0 0 0 60px rgba(255, 255, 255, 0.1);
+  }
+  100% {
+    box-shadow: 0 0 0 20px rgba(255, 255, 255, 0.1), 0 0 0 40px rgba(255, 255, 255, 0.1), 0 0 0 60px rgba(255, 255, 255, 0.1), 0 0 0 80px rgba(255, 255, 255, 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #btn-sacar .animation { animation: none; }
+}
