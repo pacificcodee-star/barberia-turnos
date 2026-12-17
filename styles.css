@@ -1624,9 +1624,20 @@ body.has-modal { overflow: hidden; }
   .dash-body .dash-nav-section { display: contents; }
   .dash-body .dash-nav-title { display: none; }
   .dash-body .dash-nav-item {
+    position: relative; z-index: 1;
     flex: 1 1 0; flex-direction: row; align-items: center; justify-content: center; gap: 0;
     width: auto; min-height: 48px; padding: 8px 4px;
     font-size: .64rem; font-weight: 600; white-space: nowrap;
+  }
+  .dash-body .dash-nav::before {
+    content: ""; position: absolute; left: 0; top: 0; z-index: 0;
+    width: var(--pill-w, 0); height: var(--pill-h, 0);
+    transform: translate(var(--pill-x, 0), var(--pill-y, 0));
+    border-radius: var(--radius-full);
+    background: rgba(255, 255, 255, 0.85);
+    box-shadow: 0 1px 2px rgba(27, 24, 20, 0.08);
+    transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1), width 0.35s cubic-bezier(0.4, 0, 0.2, 1), height 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    pointer-events: none;
   }
   .dash-body .dash-nav-item > span {
     position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
@@ -1634,7 +1645,8 @@ body.has-modal { overflow: hidden; }
   }
   .dash-body .dash-nav-item svg { width: 22px; height: 22px; }
   .dash-body .dash-nav-item.is-active::before { display: none; }
-  .dash-body .dash-nav-item.is-active { animation: nav-pop 0.35s var(--ease-out); }
+  .dash-body .dash-nav-item.is-active { background: transparent; color: var(--color-fg); }
+  .dash-body .dash-nav-item.is-active svg { animation: nav-pop 0.35s var(--ease-out); }
   .dash-body .dash-sidebar-foot {
     position: fixed; left: 0; right: 0; top: 0; z-index: 55;
     flex-direction: row; align-items: center; justify-content: space-between;
@@ -1659,7 +1671,7 @@ body.has-modal { overflow: hidden; }
 }
 @media (prefers-reduced-motion: reduce) {
   .dash-module:not([hidden]) { animation: none; }
-  .dash-body .dash-nav-item.is-active { animation: none; }
+  .dash-body .dash-nav-item.is-active svg { animation: none; }
 }
 
 /* Aviso de instalación PWA */
@@ -1767,7 +1779,7 @@ body.has-modal { overflow: hidden; }
 .tq-fx::after {
   content: "";
   position: absolute;
-  inset: -2px;
+  inset: 0;
   padding: 1.5px;
   border-radius: inherit;
   background: conic-gradient(from 180deg, transparent 60%, currentColor 80%, transparent 100%);

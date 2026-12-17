@@ -1814,6 +1814,19 @@
     }
   }
 
+  // Posiciona la píldora deslizante del nav inferior móvil sobre el módulo activo.
+  function updateNavPill() {
+    var nav = document.querySelector('.dash-nav');
+    if (!nav) return;
+    if (window.innerWidth > 900) return;
+    var active = nav.querySelector('.dash-nav-item.is-active');
+    if (!active) return;
+    nav.style.setProperty('--pill-x', active.offsetLeft + 'px');
+    nav.style.setProperty('--pill-y', active.offsetTop + 'px');
+    nav.style.setProperty('--pill-w', active.offsetWidth + 'px');
+    nav.style.setProperty('--pill-h', active.offsetHeight + 'px');
+  }
+
   function setModule(name) {
     if (!isBusiness() && ['barberos', 'servicios', 'configuracion'].indexOf(name) >= 0) name = 'inicio';
     applyModuleVisibility(name);
@@ -1854,6 +1867,7 @@
       moduleIcon.innerHTML = MODULE_ICONS[name] || MODULE_ICONS.inicio;
       moduleIcon.setAttribute('data-tone', name === 'barberos' ? 'violet' : (name === 'servicios' ? 'amber' : (name === 'reportes' ? 'blue' : (name === 'configuracion' ? 'slate' : 'brand'))));
     }
+    updateNavPill();
     renderModule(name);
   }
 
@@ -2426,6 +2440,7 @@
         if (panel) panel.focus();
       });
     }
+    window.addEventListener('resize', updateNavPill);
 
     $('op-barber').addEventListener('change', function () {
       selectedBarberId = this.value;
