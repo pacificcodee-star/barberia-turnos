@@ -1599,7 +1599,7 @@ body.has-modal { overflow: hidden; }
 .nt-foot { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; padding: 12px; border: 0; border-top: 1px solid var(--color-border); background: transparent; color: var(--color-accent); font: inherit; font-size: .82rem; font-weight: 700; cursor: pointer; }
 @media (hover: hover) { .nt-foot:hover { background: var(--color-surface-2); } }
 @media (max-width: 575px) {
-  .staff-bell-dialog { inset: auto 10px calc(70px + env(safe-area-inset-bottom)) 10px; display: flex; flex-direction: column; width: auto; max-height: min(76vh, 620px); border-radius: 20px; }
+  .staff-bell-dialog { inset: auto 10px calc(92px + env(safe-area-inset-bottom)) 10px; display: flex; flex-direction: column; width: auto; max-height: min(76vh, 620px); border-radius: 20px; }
   .staff-bell-dialog:not([open]) { display: none; }
   .nt-list { flex: 1 1 auto; min-height: 0; max-height: none; }
 }
@@ -1609,12 +1609,18 @@ body.has-modal { overflow: hidden; }
   .dash-body .dash-sidebar { gap: 0; padding: 0; background: transparent; border: 0; overflow: visible; }
   .dash-body .dash-sidebar-brand { display: none; }
   .dash-body .dash-nav {
-    position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
+    position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 60;
     display: flex; flex-direction: row; gap: 4px;
-    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
-    background: var(--color-surface); border-top: 1px solid var(--color-border);
-    overflow-x: auto;
+    padding: 6px;
+    border: 1px solid rgba(148, 148, 148, 0.55);
+    border-radius: var(--radius-full);
+    background: rgba(255, 255, 255, 0.55);
+    -webkit-backdrop-filter: blur(30px) saturate(180%);
+    backdrop-filter: blur(30px) saturate(180%);
+    box-shadow: 0 10px 40px rgba(27, 24, 20, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+    overflow-x: auto; scrollbar-width: none;
   }
+  .dash-body .dash-nav::-webkit-scrollbar { display: none; }
   .dash-body .dash-nav-section { display: contents; }
   .dash-body .dash-nav-title { display: none; }
   .dash-body .dash-nav-item {
@@ -1623,19 +1629,33 @@ body.has-modal { overflow: hidden; }
     font-size: .64rem; font-weight: 600; white-space: nowrap;
   }
   .dash-body .dash-nav-item svg { width: 20px; height: 20px; }
-  .dash-body .dash-nav-item.is-active::before {
-    left: 50%; top: auto; bottom: 0; width: 28px; height: 3px; transform: translateX(-50%);
-    border-radius: 3px 3px 0 0;
-  }
+  .dash-body .dash-nav-item.is-active::before { display: none; }
+  .dash-body .dash-nav-item.is-active { animation: nav-pop 0.35s var(--ease-out); }
   .dash-body .dash-sidebar-foot {
     position: fixed; left: 0; right: 0; top: 0; z-index: 55;
     flex-direction: row; align-items: center; justify-content: space-between;
     padding: 10px 16px; background: var(--color-surface);
     border-top: 0; border-bottom: 1px solid var(--color-border);
   }
-  .dash-body .dash-main { padding-top: 76px; padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
+  .dash-body .dash-main { padding-top: 76px; padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
   .dash-body .dash-topbar { position: static; padding-top: 0; }
-  .staff-push-prompt { bottom: calc(72px + env(safe-area-inset-bottom)); }
+  .staff-push-prompt { bottom: calc(96px + env(safe-area-inset-bottom)); }
+}
+
+/* Animaciones del panel: cambio de módulo y píldora activa */
+.dash-module:not([hidden]) { animation: module-in 0.32s var(--ease-out); }
+@keyframes module-in {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes nav-pop {
+  0% { transform: scale(0.9); }
+  55% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dash-module:not([hidden]) { animation: none; }
+  .dash-body .dash-nav-item.is-active { animation: none; }
 }
 
 /* Aviso de instalación PWA */
@@ -1653,7 +1673,7 @@ body.has-modal { overflow: hidden; }
 .install-text span { color: var(--color-fg-muted); font-size: var(--text-xs); line-height: 1.4; }
 .install-actions { display: flex; gap: 6px; flex: none; }
 .install-prompt.is-help .install-text span { color: var(--color-fg); font-weight: 600; }
-@media (max-width: 900px) { .install-prompt { bottom: calc(76px + env(safe-area-inset-bottom)); } }
+@media (max-width: 900px) { .install-prompt { bottom: calc(96px + env(safe-area-inset-bottom)); } }
 @media (max-width: 560px) {
   .install-prompt { flex-wrap: wrap; }
   .install-text { flex-basis: calc(100% - 52px); }
