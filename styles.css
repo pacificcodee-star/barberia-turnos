@@ -310,7 +310,7 @@ input:focus-visible, select:focus-visible { outline: var(--focus-ring-width) sol
 
 .barber-card-body { min-width: 0; }
 .barber-top { display: flex; align-items: flex-start; justify-content: space-between; gap: calc(var(--spacing) * 3); margin-bottom: calc(var(--spacing) * 3); }
-.barber-name { font-family: var(--font-serif); font-size: 1.15rem; line-height: 1.2; font-weight: 700; color: var(--color-fg); margin-bottom: 2px; }
+.barber-name { font-family: var(--font-sans); font-size: 1.15rem; line-height: 1.2; font-weight: 700; color: var(--color-fg); margin-bottom: 2px; }
 .barber-role { font-size: 0.8rem; color: var(--color-fg-muted); line-height: 1.4; }
 .barber-selected-mark {
   flex: 0 0 auto; width: 24px; height: 24px; border-radius: 50%;
