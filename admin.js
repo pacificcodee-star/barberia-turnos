@@ -1172,8 +1172,16 @@
 
     var barbers = turnBarbers();
     var barberSelect = $('turns-barber');
-    fillSelect(barberSelect, [{ value: 'all', label: 'Todos' }].concat(barbers.map(function (b) { return { value: b.id, label: b.name }; })), turnsBarber);
-    turnsBarber = barberSelect.value || 'all';
+    if (!isBusiness() && String(currentUser().barberId || '')) {
+      // El barbero solo ve su propio nombre; el negocio ve todos.
+      turnsBarber = String(currentUser().barberId || '');
+      fillSelect(barberSelect, barbers.map(function (b) { return { value: b.id, label: b.name }; }), turnsBarber);
+      barberSelect.disabled = true;
+    } else {
+      fillSelect(barberSelect, [{ value: 'all', label: 'Todos' }].concat(barbers.map(function (b) { return { value: b.id, label: b.name }; })), turnsBarber);
+      turnsBarber = barberSelect.value || 'all';
+      barberSelect.disabled = false;
+    }
 
     var createBarber = $('turn-create-barber');
     fillSelect(createBarber, barbers.map(function (b) { return { value: b.id, label: b.name }; }), createBarber.value);
