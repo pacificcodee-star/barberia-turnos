@@ -48,6 +48,17 @@
     return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
   }
 
+  // Hora "HH:MM" en formato de 12 horas con a. m. / p. m.
+  function timeLabel12(value) {
+    var parts = String(value || '').split(':');
+    var h = Number(parts[0]);
+    var m = Number(parts[1]);
+    if (!isFinite(h) || !isFinite(m)) return String(value || '');
+    var suffix = h >= 12 ? 'p. m.' : 'a. m.';
+    var h12 = h % 12 || 12;
+    return h12 + ':' + (m < 10 ? '0' : '') + m + ' ' + suffix;
+  }
+
   function money(v) {
     return '$' + Math.round(toInt(v)).toLocaleString('es-CO');
   }
@@ -517,7 +528,7 @@
       body.innerHTML = '<tr><td colspan="4" class="dash-empty-row">Aún no hay ventas registradas.</td></tr>';
       return;
     }
-    var timeFmt = new Intl.DateTimeFormat('es-CO', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Bogota' });
+    var timeFmt = new Intl.DateTimeFormat('es-CO', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'America/Bogota' });
     sales.forEach(function (s) {
       var tr = document.createElement('tr');
       var at = new Date(s.at);
@@ -1087,7 +1098,7 @@
   function turnTimeLabel(value) {
     var date = new Date(value || '');
     if (Number.isNaN(date.getTime())) return '—';
-    return new Intl.DateTimeFormat('es-CO', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Bogota' }).format(date);
+    return new Intl.DateTimeFormat('es-CO', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'America/Bogota' }).format(date);
   }
 
   function turnRows() {
@@ -1358,7 +1369,7 @@
     list.forEach(function (entry) {
       var tr = document.createElement('tr');
       tr.appendChild(textCell(unavailabilityDayLabel(entry)));
-      tr.appendChild(textCell(entry.start === '00:00' && entry.end === '23:59' ? 'Todo el día' : entry.start + ' – ' + entry.end));
+      tr.appendChild(textCell(entry.start === '00:00' && entry.end === '23:59' ? 'Todo el día' : timeLabel12(entry.start) + ' – ' + timeLabel12(entry.end)));
       tr.appendChild(textCell(entry.note || '—'));
       var actions = document.createElement('td');
       actions.className = 'dash-row-actions';
@@ -1561,7 +1572,7 @@
     if (!value) return '';
     var date = new Date(value);
     if (isNaN(date.getTime())) return '';
-    return date.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Bogota' });
+    return date.toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'America/Bogota' });
   }
 
   var WA_AVATAR_COLORS = ['#d9d3f0', '#cde7f0', '#f0d5cd', '#d8e8c8', '#f0e6c8', '#f3d3e6'];
@@ -3095,7 +3106,7 @@
     var clockTimeEl = $('dash-clock-time');
     var clockDateEl = $('dash-clock-date');
     if (clockTimeEl || clockDateEl) {
-      var timeFmt = new Intl.DateTimeFormat('es-CO', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, timeZone: 'America/Bogota' });
+      var timeFmt = new Intl.DateTimeFormat('es-CO', { hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true, timeZone: 'America/Bogota' });
       var shortDateFmt = new Intl.DateTimeFormat('es-CO', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'America/Bogota' });
       var tickClock = function () {
         var now = new Date();

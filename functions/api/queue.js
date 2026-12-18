@@ -588,7 +588,12 @@ async function handleQueuePost(context) {
           else merged.push(block);
           return merged;
         }, []);
-      const timeLabel = (minutes) => String(Math.floor(minutes / 60) % 24).padStart(2, '0') + ':' + String(minutes % 60).padStart(2, '0');
+      const timeLabel = (minutes) => {
+        const h = Math.floor(minutes / 60) % 24;
+        const m = minutes % 60;
+        const h12 = h % 12 || 12;
+        return h12 + ':' + String(m).padStart(2, '0') + (h >= 12 ? ' p. m.' : ' a. m.');
+      };
       for (const block of blocks) {
         if (clock.minutes >= block.start && clock.minutes < block.end) {
           return json({ error: 'El barbero no está disponible ahora. Vuelve a las ' + timeLabel(block.end) + '.' }, 400);

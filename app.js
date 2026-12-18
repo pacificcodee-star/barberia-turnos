@@ -351,12 +351,22 @@
     return barberWindow(barberId).blocked;
   }
 
+  function timeLabel12(value) {
+    var parts = String(value || '').split(':');
+    var h = Number(parts[0]);
+    var m = Number(parts[1]);
+    if (!isFinite(h) || !isFinite(m)) return String(value || '');
+    var suffix = h >= 12 ? 'p. m.' : 'a. m.';
+    var h12 = h % 12 || 12;
+    return h12 + ':' + (m < 10 ? '0' : '') + m + ' ' + suffix;
+  }
+
   function minutesToLabel(minutes) {
     var total = Number(minutes);
     if (!isFinite(total) || total < 0) return '';
     var h = Math.floor(total / 60) % 24;
     var m = total % 60;
-    return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+    return timeLabel12((h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m);
   }
 
   function barberAvailabilityText(barberId) {
@@ -441,7 +451,7 @@
       days.textContent = scheduleDaysLabel(group.days);
       var hours = document.createElement('span');
       hours.className = 'hero-schedule-hours';
-      hours.textContent = group.entry.closed ? 'Cerrado' : group.entry.open + '–' + group.entry.close;
+      hours.textContent = group.entry.closed ? 'Cerrado' : timeLabel12(group.entry.open) + ' – ' + timeLabel12(group.entry.close);
       li.appendChild(days);
       li.appendChild(hours);
       list.appendChild(li);

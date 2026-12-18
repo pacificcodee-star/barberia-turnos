@@ -165,7 +165,7 @@
   function timeLabel(value) {
     var date = new Date(value || '');
     if (Number.isNaN(date.getTime())) return '';
-    return new Intl.DateTimeFormat('es-CO', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Bogota' }).format(date);
+    return new Intl.DateTimeFormat('es-CO', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'America/Bogota' }).format(date);
   }
 
   function dayLabel(value) {
