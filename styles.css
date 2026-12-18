@@ -1944,7 +1944,8 @@ body.has-modal { overflow: hidden; }
 .wa-app-title { margin: 0; font-size: 1.25rem; font-weight: 800; letter-spacing: -0.02em; }
 .wa-app-badge { margin-left: auto; padding: 1px 9px; border-radius: var(--radius-full); background: #ece4fb; color: #6b4bb8; font-size: 0.64rem; font-weight: 700; }
 
-.wa-chat-list { flex: 1; min-height: 0; overflow-y: auto; margin: 0; padding: 0 0 16px; list-style: none; background: #fff; }
+.wa-chat-list { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; margin: 0; padding: 0 0 16px; list-style: none; background: #fff; }
+.wa-chat-list::-webkit-scrollbar { display: none; }
 .wa-chat-item { display: flex; align-items: center; gap: 9px; padding: 8px 12px; cursor: pointer; transition: background-color 0.15s ease; }
 .wa-chat-item:hover { background: #f6f4fb; }
 .wa-avatar { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%; background: #d9d3f0; color: #3d3358; font-size: 0.78rem; font-weight: 800; }
@@ -1968,7 +1969,8 @@ body.has-modal { overflow: hidden; }
 .wa-avatar-sm { width: 22px; height: 22px; font-size: .58rem; }
 .wa-chat-head-info strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.78rem; }
 .wa-chat-head-info small { font-size: 0.6rem; color: #8a8f8c; }
-.wa-messages { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; padding: 8px 8px 14px; background: #fff; }
+.wa-messages { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 4px; padding: 8px 8px 14px; background: #fff; }
+.wa-messages::-webkit-scrollbar { display: none; }
 .wa-messages-empty { margin: auto; color: #8a8f8c; font-size: 0.68rem; }
 .wa-date { align-self: center; margin: 6px 0; padding: 2px 10px; border-radius: var(--radius-full); background: #cfa8f7; color: #fff; font-size: 0.54rem; font-weight: 700; }
 .wa-bubble { max-width: 82%; padding: 6px 9px 4px; border-radius: 14px; font-size: 0.7rem; line-height: 1.35; }
