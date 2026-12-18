@@ -663,59 +663,6 @@
     });
   }
 
-  function renderTodayTurns() {
-    var card = $('today-turns-card');
-    var list = $('today-turns');
-    if (!card || !list) return;
-    var ids = isBusiness()
-      ? configBarbers().map(function (b) { return b.id; })
-      : [currentUser().barberId].filter(Boolean);
-    var items = [];
-    ids.forEach(function (id) {
-      var barber = getBarber(id);
-      getBarberState(id).waiting.forEach(function (item) {
-        items.push({
-          number: item.number,
-          name: String(item.name + ' ' + (item.lastName || '')).trim() || 'Cliente',
-          service: item.service || 'Servicio por definir',
-          barber: barber ? barber.name : '',
-          joinedAt: item.joinedAt
-        });
-      });
-    });
-    items.sort(function (a, b) { return a.number - b.number; });
-    if (!isBusiness()) { card.hidden = true; return; }
-    card.hidden = false;
-    setText('today-turns-count', String(items.length));
-    list.innerHTML = '';
-    if (!items.length) {
-      list.innerHTML = '<li class="dash-empty-state"><p class="dash-empty-title">No hay turnos pendientes</p><p>Cuando un cliente saque turno aparecerá aquí.</p></li>';
-      return;
-    }
-    items.slice(0, 6).forEach(function (item, index) {
-      var li = document.createElement('li');
-      li.className = 'agenda-item';
-      var time = document.createElement('span');
-      time.className = 'agenda-time';
-      time.textContent = '#' + item.number;
-      var text = document.createElement('div');
-      text.className = 'agenda-text';
-      var name = document.createElement('strong');
-      name.textContent = item.name;
-      var meta = document.createElement('span');
-      meta.textContent = item.service + ' · ' + item.barber;
-      text.appendChild(name);
-      text.appendChild(meta);
-      var badge = document.createElement('span');
-      badge.className = 'badge-soft ' + (index === 0 ? 'gold' : 'blue');
-      badge.textContent = index === 0 ? 'Siguiente' : 'En espera';
-      li.appendChild(time);
-      li.appendChild(text);
-      li.appendChild(badge);
-      list.appendChild(li);
-    });
-  }
-
   function lastDays(days) {
     var result = [];
     var formatter = new Intl.DateTimeFormat('es-CO', { weekday: 'short' });
@@ -2155,7 +2102,7 @@
       if (name === 'reportes') { renderReports(); return; }
       renderKpis();
       renderChart();
-      if (isBusiness()) { renderQueueStatus(); renderTodayTurns(); }
+      if (isBusiness()) { renderQueueStatus(); }
       renderLastSales();
       renderTopServices();
       renderDistribution();
@@ -2173,7 +2120,7 @@
     if (currentModule === 'inicio') {
       renderKpis();
       renderChart();
-      if (isBusiness()) { renderQueueStatus(); renderTodayTurns(); }
+      if (isBusiness()) { renderQueueStatus(); }
       renderLastSales();
       renderTopServices();
       renderDistribution();
@@ -2846,7 +2793,7 @@
       var notifyDialog = $('staff-notify-dialog');
       if (notifyDialog && notifyDialog.open) notifyDialog.close();
       setModule('inicio');
-      var target = isBusiness() ? $('today-turns-card') : $('operations-card');
+      var target = $('operations-card');
       if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
 
