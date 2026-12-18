@@ -2010,16 +2010,9 @@ body.has-modal { overflow: hidden; }
 .offline-card .btn { margin-top: calc(var(--spacing) * 2); min-width: 180px; }
 @media (prefers-reduced-motion: reduce) { .offline-card { animation: none; } }
 
-/* Barra de scroll del panel: delgada, azul claro y con puntas redondeadas */
-html:has(.dash-body) { scrollbar-width: thin; scrollbar-color: #7cc4f7 transparent; }
-html:has(.dash-body)::-webkit-scrollbar { width: 6px; height: 6px; }
-html:has(.dash-body)::-webkit-scrollbar-track { background: transparent; }
-html:has(.dash-body)::-webkit-scrollbar-thumb {
-  background: #7cc4f7;
-  border: 1px solid transparent;
-  background-clip: padding-box;
-  border-radius: var(--radius-full);
-}
+/* Barra de scroll estilo overlay minimal de Windows 11
+   Inspirada en https://github.com/saionjisekai/css-scrollbar-like-win11 */
+html:has(.dash-body),
 .dash-body .dash-table-wrap,
 .dash-body .dash-nav,
 .dash-body .dash-modal,
@@ -2027,16 +2020,34 @@ html:has(.dash-body)::-webkit-scrollbar-thumb {
   scrollbar-width: thin;
   scrollbar-color: #7cc4f7 transparent;
 }
+html:has(.dash-body)::-webkit-scrollbar,
 .dash-body .dash-table-wrap::-webkit-scrollbar,
 .dash-body .dash-nav::-webkit-scrollbar,
 .dash-body .dash-modal::-webkit-scrollbar,
-.staff-bell-dialog .nt-list::-webkit-scrollbar { width: 6px; height: 6px; }
+.staff-bell-dialog .nt-list::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+  background: transparent;
+}
+html:has(.dash-body)::-webkit-scrollbar-track,
+.dash-body .dash-table-wrap::-webkit-scrollbar-track,
+.dash-body .dash-nav::-webkit-scrollbar-track,
+.dash-body .dash-modal::-webkit-scrollbar-track,
+.staff-bell-dialog .nt-list::-webkit-scrollbar-track { background: transparent; }
+html:has(.dash-body)::-webkit-scrollbar-thumb,
 .dash-body .dash-table-wrap::-webkit-scrollbar-thumb,
 .dash-body .dash-nav::-webkit-scrollbar-thumb,
 .dash-body .dash-modal::-webkit-scrollbar-thumb,
 .staff-bell-dialog .nt-list::-webkit-scrollbar-thumb {
-  background: #7cc4f7;
-  border: 1px solid transparent;
+  background-color: #7cc4f7;
+  border: 2px solid transparent;
   background-clip: padding-box;
-  border-radius: var(--radius-full);
+  border-radius: 10px;
 }
+html:has(.dash-body)::-webkit-scrollbar-thumb:hover,
+.dash-body .dash-table-wrap::-webkit-scrollbar-thumb:hover,
+.dash-body .dash-nav::-webkit-scrollbar-thumb:hover,
+.dash-body .dash-modal::-webkit-scrollbar-thumb:hover,
+.staff-bell-dialog .nt-list::-webkit-scrollbar-thumb:hover { background-color: #4fa3e8; }
+html:has(.dash-body)::-webkit-scrollbar-corner { background: transparent; }
+html:has(.dash-body)::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
