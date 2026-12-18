@@ -1973,7 +1973,7 @@
     var body = $('top-clients-rows');
     if (!body) return;
     body.innerHTML = '';
-    var list = clientStats.slice(0, 8);
+    var list = clientStats.slice(0, 5);
     if (!list.length) {
       body.innerHTML = '<tr><td colspan="4" class="dash-empty-row">Aún no hay clientes atendidos.</td></tr>';
       return;
