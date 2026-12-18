@@ -553,49 +553,6 @@
     renderSpark('kpi-waiting-spark', ids.map(function (id) { return getBarberState(id).waiting.length; }), '#16a34a');
   }
 
-  function renderQueueStatus() {
-    var listEl = $('queue-status-list');
-    if (!listEl) return;
-    var barbers = configBarbers();
-    var totalWaiting = 0;
-    var attending = 0;
-    var closed = !isBusinessOpenNow();
-    listEl.innerHTML = '';
-    if (!barbers.length) {
-      listEl.innerHTML = '<div class="dash-empty-state"><p class="dash-empty-title">Sin barberos</p><p>Registra el equipo en el módulo Barberos.</p></div>';
-      setText('queue-status-total', '0');
-      setText('queue-status-desc', 'Sin barberos registrados.');
-      setText('queue-status-note', '');
-      return;
-    }
-    barbers.forEach(function (b) {
-      var bs = getBarberState(b.id);
-      totalWaiting += bs.waiting.length;
-      if (bs.currentNumber > 0) attending++;
-      var row = document.createElement('div');
-      row.className = 'data-row';
-      var main = document.createElement('div');
-      main.className = 'data-row-main';
-      var name = document.createElement('strong');
-      name.textContent = b.name;
-      var meta = document.createElement('small');
-      meta.textContent = closed
-        ? 'Cerrado en este horario'
-        : (bs.currentNumber > 0 ? 'Atendiendo #' + bs.currentNumber : 'Disponible') + ' · ' + bs.waiting.length + ' en espera';
-      main.appendChild(name);
-      main.appendChild(meta);
-      var badge = document.createElement('span');
-      badge.className = 'badge-soft ' + (closed ? '' : (bs.currentNumber > 0 ? 'amber' : 'green'));
-      badge.textContent = closed ? 'Cerrado' : (bs.currentNumber > 0 ? 'Ocupado' : 'Disponible');
-      row.appendChild(main);
-      row.appendChild(badge);
-      listEl.appendChild(row);
-    });
-    setText('queue-status-total', String(totalWaiting));
-    setText('queue-status-desc', closed ? 'Negocio cerrado en este horario.' : attending + ' atendiendo · ' + totalWaiting + ' en espera');
-    setText('queue-status-note', closed ? 'Las filas se reactivan al abrir.' : 'Actualizado en vivo cada 5 segundos.');
-  }
-
   function renderLastSales() {
     var body = $('last-sales-rows');
     if (!body) return;
@@ -805,18 +762,6 @@
         '<path class="dash-chart-line" d="' + line + '"/>' +
         dots + labels +
       '</svg>';
-
-    var details = $('chart-data');
-    if (details) {
-      if (data.length > 31) {
-        details.innerHTML = '<summary>Ver datos de la gráfica</summary><p class="dash-chart-note">Demasiados días para listarlos. Cambia a 7D, 30D o 90D para ver el detalle.</p>';
-      } else {
-        var rows = data.map(function (d) {
-          return '<tr><th scope="row">' + escapeHtml(d.label) + '</th><td>' + escapeHtml(money(d.value)) + '</td></tr>';
-        }).join('');
-        details.innerHTML = '<summary>Ver datos de la gráfica</summary><table><thead><tr><th scope="col">Día</th><th scope="col">Ganancia</th></tr></thead><tbody>' + rows + '</tbody></table>';
-      }
-    }
   }
 
   function renderOperations() {
@@ -2102,7 +2047,6 @@
       if (name === 'reportes') { renderReports(); return; }
       renderKpis();
       renderChart();
-      if (isBusiness()) { renderQueueStatus(); }
       renderLastSales();
       renderTopServices();
       renderDistribution();
@@ -2120,7 +2064,6 @@
     if (currentModule === 'inicio') {
       renderKpis();
       renderChart();
-      if (isBusiness()) { renderQueueStatus(); }
       renderLastSales();
       renderTopServices();
       renderDistribution();
