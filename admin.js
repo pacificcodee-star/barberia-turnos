@@ -29,6 +29,7 @@
   var lastStaffNotices = [];
   var lastTurnFocus = '';
   var turnHistory = [];
+  var clientStats = [];
   var unavailabilityEntries = [];
   var editingUnavailabilityId = '';
   var waBarberId = '';
@@ -1888,8 +1889,32 @@
     try {
       var data = await request('/api/turn-history', { headers: authHeaders() });
       turnHistory = Array.isArray(data.turns) ? data.turns : [];
+      clientStats = Array.isArray(data.clients) ? data.clients : [];
     } catch (err) { /* el historial no bloquea reportes */ }
     renderReportTable();
+    renderTopClients();
+  }
+
+  // Clientes que más servicios han comprado, agrupados por celular en el servidor.
+  function renderTopClients() {
+    var body = $('top-clients-rows');
+    if (!body) return;
+    body.innerHTML = '';
+    var list = clientStats.slice(0, 8);
+    if (!list.length) {
+      body.innerHTML = '<tr><td colspan="4" class="dash-empty-row">Aún no hay clientes atendidos.</td></tr>';
+      return;
+    }
+    list.forEach(function (c) {
+      var tr = document.createElement('tr');
+      tr.appendChild(textCell(c.name || 'Cliente'));
+      tr.appendChild(textCell(c.phone ? '+57 ' + c.phone : '—'));
+      tr.appendChild(textCell(String(toInt(c.count))));
+      var total = textCell(money(c.total));
+      total.className = 'dash-money';
+      tr.appendChild(total);
+      body.appendChild(tr);
+    });
   }
 
   function renderReports() {
@@ -1925,6 +1950,7 @@
       if (isBusiness()) { renderQueueStatus(); renderTodayTurns(); }
       renderLastSales();
       renderTopServices();
+      loadTurnHistory();
     } catch (err) {
       console.error('No se pudo renderizar el módulo ' + name, err);
       showGlobalError('No se pudo actualizar una parte del módulo. Actualiza la página e intenta de nuevo.');
