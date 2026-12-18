@@ -1,5 +1,5 @@
 /* Service worker: app shell + notificaciones push */
-const CACHE_NAME = 'barberia-turnos-v110';
+const CACHE_NAME = 'barberia-turnos-v111';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -75,47 +75,4 @@ self.addEventListener('fetch', (event) => {
 
 self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
-});
-
-self.addEventListener('push', (event) => {
-  let data = {};
-  try { data = event.data ? event.data.json() : {}; } catch (e) { data = {}; }
-  const title = data.title || 'Turniqo';
-  const options = {
-    body: data.body || '',
-    icon: '/icon-192.png',
-    badge: '/icon-192.png',
-    tag: data.tag || 'turno',
-    renotify: true,
-    requireInteraction: true,
-    vibrate: [300, 120, 300],
-    lang: 'es',
-    silent: false,
-    timestamp: Date.now(),
-    data: { url: data.url || '/turno' }
-  };
-  event.waitUntil(Promise.all([
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-      .then((list) => list.forEach((client) => client.postMessage({ type: 'turniqo-push', payload: data }))),
-    self.registration.showNotification(title, options)
-  ]));
-});
-
-self.addEventListener('notificationclick', (event) => {
-  event.notification.close();
-  const target = new URL((event.notification.data && event.notification.data.url) || '/turno', self.location.origin).href;
-  event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (windows) => {
-      const open = windows.find((client) => client.url === target)
-        || windows.find((client) => client.url.startsWith(self.location.origin));
-      if (open) {
-        await open.focus();
-        if (open.url !== target && 'navigate' in open) {
-          try { await open.navigate(target); } catch (e) {}
-        }
-        return open;
-      }
-      return self.clients.openWindow(target);
-    })
-  );
 });

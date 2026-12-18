@@ -85,8 +85,6 @@ const env = {
   WHATSAPP_CLOUD_TOKEN: process.env.WHATSAPP_CLOUD_TOKEN || '',
   WHATSAPP_PHONE_NUMBER_ID: process.env.WHATSAPP_PHONE_NUMBER_ID || '',
   WHATSAPP_WEBHOOK_SECRET: process.env.WHATSAPP_WEBHOOK_SECRET || '',
-  VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY || '',
-  VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY || '',
   NOTIFY_SECRET: process.env.NOTIFY_SECRET || '',
   NOTIFY_WAKE_URL: process.env.NOTIFY_WAKE_URL || ''
 };
@@ -107,8 +105,6 @@ await load('/api/auth', 'auth.js', ['POST']);
 await load('/api/config', 'config.js', ['GET', 'POST']);
 await load('/api/users', 'users.js', ['GET', 'POST', 'PUT', 'DELETE']);
 await load('/api/queue', 'queue.js', ['GET', 'POST']);
-await load('/api/notify', 'notify.js', ['POST']);
-await load('/api/staff-notify', 'staff-notify.js', ['POST', 'DELETE']);
 await load('/api/staff-notifications', 'staff-notifications.js', ['GET', 'POST']);
 await load('/api/unavailability', 'unavailability.js', ['GET', 'POST']);
 await load('/api/whatsapp-instance', 'whatsapp-instance.js', ['GET', 'POST']);
@@ -159,13 +155,6 @@ function publicFile(pathname) {
   return file;
 }
 
-function injectVapid(html) {
-  if (!env.VAPID_PUBLIC_KEY) return html;
-  const meta = '<meta name="vapid-public-key" content="' + env.VAPID_PUBLIC_KEY.replace(/"/g, '&quot;') + '">';
-  const cleaned = html.replace(/<meta\s+name=["']vapid-public-key["'][^>]*>\s*/gi, '');
-  return /<\/head>/i.test(cleaned) ? cleaned.replace(/<\/head>/i, meta + '\n</head>') : cleaned;
-}
-
 // ---------------------------------------------------------------------------
 // Servidor
 // ---------------------------------------------------------------------------
@@ -209,7 +198,6 @@ const server = http.createServer(async (req, res) => {
     let content;
     try { content = fs.readFileSync(file); } catch { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('No encontrado'); return; }
     const ext = path.extname(file).toLowerCase();
-    if (ext === '.html') content = Buffer.from(injectVapid(content.toString('utf8')));
     res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': ext === '.html' ? 'no-store' : 'public, max-age=3600' });
     res.end(content);
   } catch (error) {

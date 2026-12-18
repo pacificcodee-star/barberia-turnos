@@ -9,7 +9,6 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Turniqo Panel" />
-  <meta name="vapid-public-key" content="BG5jmpLSqdVbdfCmN2DSF70DPG_WSQx3bHSFPIfM6qSwm67vLuee_gPx27-XFcw8XGG2H0ln2___kjPq21Yxmeg" />
   <link rel="manifest" href="panel.webmanifest" />
   <link rel="apple-touch-icon" href="icon-192.png" />
   <meta name="robots" content="noindex">
@@ -1025,28 +1024,9 @@
         <svg viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
       </button>
     </div>
-    <div class="nt-device" id="staff-device" data-state="checking">
-      <span class="nt-device-ico" aria-hidden="true"><svg viewBox="0 0 20 20" width="16" height="16" fill="none"><path d="M10 3a4.5 4.5 0 0 0-4.5 4.5c0 3-1 4.2-1.5 5h12c-.5-.8-1.5-2-1.5-5A4.5 4.5 0 0 0 10 3Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8.3 15.5a1.8 1.8 0 0 0 3.4 0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>
-      <div class="nt-device-text">
-        <strong>Avisos en este dispositivo</strong>
-        <span id="staff-notify-status" role="status" aria-live="polite">Comprobando…</span>
-      </div>
-      <button type="button" class="btn btn-gold btn-small" id="staff-notify-enable">Activar</button>
-      <button type="button" class="btn btn-secondary btn-small" id="staff-notify-test" hidden>Probar</button>
-      <button type="button" class="btn btn-ghost btn-small" id="staff-notify-disable" hidden>Desactivar</button>
-    </div>
     <div class="nt-list" id="staff-notify-list"></div>
     <button type="button" class="nt-foot" id="staff-notify-foot">Ver turnos de hoy <span aria-hidden="true">→</span></button>
   </dialog>
-
-  <div class="staff-push-prompt" id="staff-push-prompt" role="dialog" aria-labelledby="staff-push-title" hidden>
-    <div>
-      <strong id="staff-push-title">Activa los avisos del equipo</strong>
-      <span id="staff-push-status" role="status" aria-live="polite">Recibe avisos cuando entre un turno nuevo.</span>
-    </div>
-    <button type="button" class="btn btn-gold btn-small" id="staff-push-enable">Activar avisos</button>
-    <button type="button" class="btn btn-ghost btn-small" id="staff-push-close">Ahora no</button>
-  </div>
 
   <noscript><p class="noscript-banner">Necesitas activar JavaScript para usar el panel.</p></noscript>
   <script src="loader.js" defer></script>

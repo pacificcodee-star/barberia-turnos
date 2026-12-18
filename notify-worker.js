@@ -151,30 +151,8 @@ async function vapidToken(audience, privateKeyB64) {
 }
 
 async function sendPush(sub, payload, env) {
-  if (!env.VAPID_PRIVATE_KEY) { console.error('Falta VAPID_PRIVATE_KEY'); return 'error'; }
-  const audience = new URL(sub.endpoint).origin;
-  const token = await vapidToken(audience, env.VAPID_PRIVATE_KEY);
-  const body = await encryptPayload(sub, payload);
-  let res;
-  try {
-    res = await fetch(sub.endpoint, {
-      method: 'POST',
-      headers: {
-        'Authorization': 'vapid t=' + token + ', k=' + (env.VAPID_PUBLIC_KEY || VAPID_PUBLIC_KEY),
-        'Content-Type': 'application/octet-stream',
-        'Content-Encoding': 'aes128gcm',
-        'TTL': '86400',
-        'Urgency': 'high'
-      },
-      body
-    });
-  } catch (error) {
-    console.error('Push error', error.message);
-    return 'error';
-  }
-  if (res.status === 404 || res.status === 410) return 'gone';
-  if (!res.ok) { console.error('Push fallido', res.status, await res.text()); return 'error'; }
-  return 'sent';
+  // Notificaciones del navegador desactivadas: no se envía nada.
+  return 'skip';
 }
 
 function serviceDuration(service, explicit) {

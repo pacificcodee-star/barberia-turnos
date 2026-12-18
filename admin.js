@@ -36,7 +36,6 @@
   var waBarberId = '';
   var pollTimer = null;
   var busy = false;
-  var knownWaiting = null;
 
   function $(id) { return document.getElementById(id); }
 
@@ -2167,45 +2166,6 @@
     }
   }
 
-  function notifyWaitingChanges() {
-    var current = [];
-    var ids = isBusiness()
-      ? configBarbers().map(function (b) { return b.id; })
-      : [currentUser().barberId].filter(Boolean);
-    ids.forEach(function (id) {
-      getBarberState(id).waiting.forEach(function (item) {
-        current.push({
-          code: item.code || (id + '-' + item.number),
-          number: item.number,
-          name: String(item.name + ' ' + (item.lastName || '')).trim() || 'Cliente',
-          service: item.service || 'Servicio por definir',
-          barberId: id
-        });
-      });
-    });
-    var byCode = {};
-    current.forEach(function (item) { byCode[item.code] = item; });
-    if (knownWaiting === null) { knownWaiting = current; return; }
-    var before = {};
-    knownWaiting.forEach(function (item) { before[item.code] = item; });
-    var added = current.filter(function (item) { return !before[item.code]; });
-    var removed = knownWaiting.filter(function (item) { return !byCode[item.code]; });
-    knownWaiting = current;
-    if (!window.staffPush) return;
-    added.forEach(function (item) {
-      var renewed = removed.filter(function (old) {
-        return old.name === item.name && old.service === item.service && old.barberId === item.barberId;
-      })[0];
-      if (renewed) window.staffPush.notifyLocal('Turno renovado', '#' + renewed.number + ' → #' + item.number + ' ' + item.name);
-      else window.staffPush.notifyLocal('Nuevo turno en la fila', '#' + item.number + ' ' + item.name + ' · ' + item.service);
-    });
-    removed.forEach(function (item) {
-      var renewed = added.filter(function (next) {
-        return next.name === item.name && next.service === item.service && next.barberId === item.barberId;
-      })[0];
-      if (!renewed) window.staffPush.notifyLocal('Turno cancelado', '#' + item.number + ' ' + item.name + ' · ' + item.service);
-    });
-  }
 
   function renderDynamic() {
     ensureSelection();
@@ -2221,8 +2181,7 @@
       renderTurnos();
     } else if (currentModule === 'reportes') {
       renderReports();
-    }
-    notifyWaitingChanges();
+    }
   }
 
   function renderAll() {
@@ -2342,8 +2301,7 @@
   function showLogin(message) {
     window.dispatchEvent(new Event('turniqo:session-ended'));
     clearSession();
-    stopPolling();
-    knownWaiting = null;
+    stopPolling();
     $('dashboard').hidden = true;
     $('login-view').hidden = false;
     if (window.turniqoLoader) window.turniqoLoader.hide();
@@ -2795,8 +2753,7 @@
       try {
         var data = await request(AUTH_URL, { method: 'POST', body: { username: username, password: password } });
         saveSession(data);
-        $('login-password').value = '';
-        knownWaiting = null;
+        $('login-password').value = '';
         window.dispatchEvent(new Event('turniqo:session'));
         showDashboard();
         await loadAll();
