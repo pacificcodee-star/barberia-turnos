@@ -1795,23 +1795,70 @@
     return map[status] || [status || '—', ''];
   }
 
-  function renderHistoryTable() {
-    var body = $('history-rows');
+  function reportFilters() {
+    var range = $('report-range') ? $('report-range').value : '7';
+    var barber = $('report-barber') ? $('report-barber').value : 'all';
+    var cutoff = range === 'all' ? null : new Date(Date.now() - toInt(range) * 24 * 60 * 60 * 1000);
+    return { barber: barber, cutoff: cutoff };
+  }
+
+  // Turnos del periodo ordenados de menor a mayor por número de turno.
+  function reportTurnRows() {
+    var filters = reportFilters();
+    return turnHistory.filter(function (item) {
+      if (!item) return false;
+      if (filters.barber && filters.barber !== 'all' && item.barberId !== filters.barber) return false;
+      if (!filters.cutoff) return true;
+      var at = new Date(item.updatedAt || item.createdAt || '');
+      return !Number.isNaN(at.getTime()) && at >= filters.cutoff;
+    }).slice().sort(function (a, b) {
+      return (toInt(a.number) - toInt(b.number)) || String(a.updatedAt).localeCompare(String(b.updatedAt));
+    });
+  }
+
+  async function deleteReportTurn(item, btn) {
+    if (!item) return;
+    var label = '#' + toInt(item.number) + ' · ' + (item.service || 'servicio') + (toInt(item.price) ? ' (' + money(item.price) + ')' : '');
+    if (!window.confirm('¿Eliminar el turno ' + label + '? Si estaba atendido, se restará del valor real.')) return;
+    setText('report-error', '');
+    setBusy(btn, true);
+    try {
+      state = normalizeState(await request(QUEUE_URL, {
+        method: 'POST',
+        body: { action: 'delete', barberId: item.barberId, code: item.code || item.id, token: session.token }
+      }));
+      renderDynamic();
+      toast('Turno eliminado. Valor actualizado.');
+    } catch (e) {
+      if (e && e.status === 401) showLogin('Tu sesión terminó. Ingresa de nuevo.');
+      else setText('report-error', e.message || 'No se pudo eliminar el turno.');
+    } finally {
+      setBusy(btn, false);
+    }
+  }
+
+  function renderReportTable() {
+    var body = $('report-rows');
     if (!body) return;
+    var rows = reportTurnRows();
     body.innerHTML = '';
-    if (!turnHistory.length) {
-      body.innerHTML = '<tr><td colspan="6" class="dash-empty-row">Todavía no hay turnos en el historial.</td></tr>';
+    if (!rows.length) {
+      body.innerHTML = '<tr><td colspan="8" class="dash-empty-row">No hay turnos en este periodo.</td></tr>';
       return;
     }
-    var formatter = new Intl.DateTimeFormat('es-CO', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Bogota' });
-    turnHistory.forEach(function (item) {
+    var dateFmt = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Bogota' });
+    rows.forEach(function (item) {
       var tr = document.createElement('tr');
-      tr.appendChild(textCell(item.updatedAt ? formatter.format(new Date(item.updatedAt)) : '—'));
       tr.appendChild(textCell('#' + toInt(item.number)));
+      tr.appendChild(textCell(item.updatedAt ? dateFmt.format(new Date(item.updatedAt)) : '—'));
       tr.appendChild(textCell(item.client || 'Cliente'));
       var owner = getBarber(item.barberId);
       tr.appendChild(textCell(item.barberName || (owner ? owner.name : '') || item.barberId || '—'));
       tr.appendChild(textCell(item.service || '—'));
+      var value = document.createElement('td');
+      value.className = 'dash-money';
+      value.textContent = toInt(item.price) ? money(item.price) : '—';
+      tr.appendChild(value);
       var status = document.createElement('td');
       var info = historyStatus(item.status);
       var badge = document.createElement('span');
@@ -1819,6 +1866,20 @@
       badge.textContent = info[0];
       status.appendChild(badge);
       tr.appendChild(status);
+      var actions = document.createElement('td');
+      if (item.status === 'finalizado') {
+        var del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'dash-icon-btn is-danger';
+        del.setAttribute('aria-label', 'Eliminar turno #' + toInt(item.number));
+        del.title = 'Eliminar turno';
+        del.innerHTML = '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" aria-hidden="true"><path d="M4 6h12M8 6V4.5A1.5 1.5 0 0 1 9.5 3h1A1.5 1.5 0 0 1 12 4.5V6m-6.5 0 .7 9a1.5 1.5 0 0 0 1.5 1.4h4.6a1.5 1.5 0 0 0 1.5-1.4l.7-9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
+        del.addEventListener('click', function () { deleteReportTurn(item, del); });
+        actions.appendChild(del);
+      } else {
+        actions.textContent = '—';
+      }
+      tr.appendChild(actions);
       body.appendChild(tr);
     });
   }
@@ -1827,89 +1888,26 @@
     try {
       var data = await request('/api/turn-history', { headers: authHeaders() });
       turnHistory = Array.isArray(data.turns) ? data.turns : [];
-      renderHistoryTable();
     } catch (err) { /* el historial no bloquea reportes */ }
-  }
-
-  async function deleteSale(sale, btn) {
-    if (!sale) return;
-    var label = (sale.service || 'servicio') + ' de ' + (sale.client || 'cliente') + ' (' + money(sale.price) + ')';
-    if (!window.confirm('¿Eliminar la venta de ' + label + '? Se restará del total del reporte.')) return;
-    setText('report-error', '');
-    setBusy(btn, true);
-    try {
-      state = normalizeState(await request(QUEUE_URL, {
-        method: 'POST',
-        body: { action: 'delete', barberId: sale.barberId, saleId: sale.id, token: session.token }
-      }));
-      renderDynamic();
-      toast('Venta eliminada. Total actualizado.');
-    } catch (e) {
-      if (e && e.status === 401) showLogin('Tu sesión terminó. Ingresa de nuevo.');
-      else setText('report-error', e.message || 'No se pudo eliminar la venta.');
-    } finally {
-      setBusy(btn, false);
-    }
+    renderReportTable();
   }
 
   function renderReports() {
     var sales = scopedSales();
-    var range = $('report-range') ? $('report-range').value : '7';
-    var barber = $('report-barber') ? $('report-barber').value : 'all';
-    var cutoff = range === 'all' ? null : new Date(Date.now() - toInt(range) * 24 * 60 * 60 * 1000);
-    var filtered = sales.filter(function (s) {
-      if (barber && barber !== 'all' && s.barberId !== barber) return false;
-      if (!cutoff) return true;
+    var filters = reportFilters();
+    var filteredSales = sales.filter(function (s) {
+      if (filters.barber && filters.barber !== 'all' && s.barberId !== filters.barber) return false;
+      if (!filters.cutoff) return true;
       var at = new Date(s.at);
-      return !Number.isNaN(at.getTime()) && at >= cutoff;
-    }).slice().sort(function (a, b) { return String(b.at).localeCompare(String(a.at)); });
-
-    setText('report-total', money(sumSales(filtered)));
-    setText('report-count', String(filtered.length));
-    setText('report-average', filtered.length ? money(sumSales(filtered) / filtered.length) : '$0');
-    $('report-desc').textContent = isBusiness()
-      ? 'Detalle de los turnos terminados en el periodo seleccionado.'
-      : 'Detalle de tus turnos terminados en el periodo seleccionado.';
-
-    var body = $('report-rows');
-    body.innerHTML = '';
-    if (!filtered.length) {
-      body.innerHTML = '<tr><td colspan="7" class="dash-empty-row">No hay ventas en este periodo.</td></tr>';
-      return;
-    }
-    var rowDateFmt = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Bogota' });
-    filtered.forEach(function (s) {
-      var tr = document.createElement('tr');
-      [
-        s.at ? rowDateFmt.format(new Date(s.at)) : '—',
-        (getBarber(s.barberId) || {}).name || s.barberName || 'Barbero',
-        s.client || 'Cliente',
-        s.service || '—',
-        money(s.price)
-      ].forEach(function (text, index) {
-        var td = document.createElement('td');
-        td.textContent = text;
-        if (index === 4) td.className = 'dash-money';
-        tr.appendChild(td);
-      });
-      var statusTd = document.createElement('td');
-      var badge = document.createElement('span');
-      badge.className = 'badge-soft green';
-      badge.textContent = 'Atendido';
-      statusTd.appendChild(badge);
-      tr.appendChild(statusTd);
-      var actionsTd = document.createElement('td');
-      var del = document.createElement('button');
-      del.type = 'button';
-      del.className = 'dash-icon-btn is-danger';
-      del.setAttribute('aria-label', 'Eliminar venta de ' + (s.service || 'servicio'));
-      del.title = 'Eliminar venta';
-      del.innerHTML = '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" aria-hidden="true"><path d="M4 6h12M8 6V4.5A1.5 1.5 0 0 1 9.5 3h1A1.5 1.5 0 0 1 12 4.5V6m-6.5 0 .7 9a1.5 1.5 0 0 0 1.5 1.4h4.6a1.5 1.5 0 0 0 1.5-1.4l.7-9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
-      del.addEventListener('click', function () { deleteSale(s, del); });
-      actionsTd.appendChild(del);
-      tr.appendChild(actionsTd);
-      body.appendChild(tr);
+      return !Number.isNaN(at.getTime()) && at >= filters.cutoff;
     });
+    setText('report-total', money(sumSales(filteredSales)));
+    setText('report-count', String(filteredSales.length));
+    setText('report-average', filteredSales.length ? money(sumSales(filteredSales) / filteredSales.length) : '$0');
+    $('report-desc').textContent = isBusiness()
+      ? 'Todos los turnos del periodo, del menor al mayor. Solo los atendidos suman al total.'
+      : 'Tus turnos del periodo, del menor al mayor. Solo los atendidos suman al total.';
+    renderReportTable();
     loadTurnHistory();
   }
 
@@ -3111,14 +3109,13 @@
 
     $('report-range').addEventListener('change', renderReports);
     $('report-barber').addEventListener('change', renderReports);
-    $('history-refresh').addEventListener('click', loadTurnHistory);
     $('report-export').addEventListener('click', function () {
       var rows = Array.prototype.slice.call($('report-rows').querySelectorAll('tr'));
       if (!rows.length) return;
-      var lines = [['Fecha', 'Barbero', 'Cliente', 'Servicio', 'Valor'].join(',')];
+      var lines = [['Turno', 'Fecha', 'Cliente', 'Barbero', 'Servicio', 'Valor', 'Estado'].join(',')];
       rows.forEach(function (tr) {
-        var cells = Array.prototype.slice.call(tr.querySelectorAll('td'));
-        if (cells.length < 5) return;
+        var cells = Array.prototype.slice.call(tr.querySelectorAll('td')).slice(0, 7);
+        if (cells.length < 7) return;
         lines.push(cells.map(function (td) { return '"' + td.textContent.replace(/"/g, '""') + '"'; }).join(','));
       });
       var blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
