@@ -1,7 +1,7 @@
 /** Cloudflare Pages Function: /api/whatsapp-instance (conexión de WhatsApp por barbero). */
 import { verifyToken } from '../session.js';
 import { readConfig } from '../config-store.js';
-import { isEvolutionConfigured, instanceState, connectInstance, setInstanceWebhook } from '../whatsapp.js';
+import { isEvolutionConfigured, instanceState, connectInstance, restartInstance, setInstanceWebhook } from '../whatsapp.js';
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -65,6 +65,12 @@ export async function onRequestPost(context) {
   const action = String(body.action || 'connect');
   if (action === 'connect') {
     const result = await connectInstance(env, instance);
+    if (!result.ok && result.error) result.error = 'Evolution: ' + result.error;
+    return json(result, result.ok ? 200 : 502);
+  }
+  if (action === 'restart') {
+    const result = await restartInstance(env, instance);
+    if (!result.ok && result.error) result.error = 'Evolution: ' + result.error;
     return json(result, result.ok ? 200 : 502);
   }
   if (action === 'webhook') {

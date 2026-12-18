@@ -44,6 +44,15 @@ export async function onRequestPost(context) {
     return json({ error: 'Usuario o contraseña incorrectos.' }, 401);
   }
 
+  // Un barbero inactivo no puede iniciar sesión.
+  if (user.role === 'barbero') {
+    const cfg = await readConfig(env);
+    const barber = (cfg.barbers || []).find((b) => b.id === user.barberId);
+    if (barber && barber.active === false) {
+      return json({ error: 'Tu acceso está inactivo. Pide al negocio que active tu perfil para entrar.' }, 403);
+    }
+  }
+
   const now = Date.now();
   const expiresAt = now + SESSION_HOURS * 60 * 60 * 1000;
   const secret = String(env.AUTH_SECRET || env.ADMIN_PIN || '1234');

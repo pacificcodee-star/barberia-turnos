@@ -174,6 +174,15 @@ async function evolutionRequest(env, method, path, body) {
   return { ok: res.ok, status: res.status, data: data };
 }
 
+// Texto del error que devuelve Evolution API, para mostrarlo en el panel.
+function evolutionError(response) {
+  const data = response && response.data;
+  if (!data) return '';
+  const detail = data.response && data.response.message;
+  if (Array.isArray(detail)) return detail.join(' ');
+  return String(detail || data.message || data.error || '');
+}
+
 async function ensureInstance(env, instance) {
   const list = await evolutionRequest(env, 'GET', '/instance/fetchInstances');
   if (list.ok && Array.isArray(list.data) && list.data.some((item) => (item.name || item.instanceName) === instance)) {
@@ -195,9 +204,9 @@ async function instanceState(env, instance) {
 
 async function connectInstance(env, instance) {
   const ensured = await ensureInstance(env, instance);
-  if (!ensured.ok) return { ok: false, reason: 'instance', state: null, qr: null };
+  if (!ensured.ok) return { ok: false, reason: 'instance', state: null, qr: null, error: evolutionError(ensured) };
   const response = await evolutionRequest(env, 'GET', '/instance/connect/' + encodeURIComponent(instance));
-  if (!response.ok) return { ok: false, reason: 'connect', state: null, qr: null };
+  if (!response.ok) return { ok: false, reason: 'connect', state: null, qr: null, status: response.status, error: evolutionError(response) };
   const data = response.data || {};
   return {
     ok: true,
@@ -205,6 +214,12 @@ async function connectInstance(env, instance) {
     qr: data.base64 || null,
     pairingCode: data.pairingCode || null
   };
+}
+
+// Reinicia la instancia: suele destrabar conexiones que no muestran el QR.
+async function restartInstance(env, instance) {
+  const response = await evolutionRequest(env, 'POST', '/instance/restart/' + encodeURIComponent(instance));
+  return { ok: response.ok, status: response.status, error: response.ok ? '' : evolutionError(response) };
 }
 
 async function setInstanceWebhook(env, instance, url) {
@@ -232,6 +247,7 @@ export {
   ensureInstance,
   instanceState,
   connectInstance,
+  restartInstance,
   setInstanceWebhook,
   notifyWhatsApp,
   turnJoinedMessage,

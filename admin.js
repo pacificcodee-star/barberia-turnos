@@ -3128,6 +3128,18 @@
         $('wa-connect-error').textContent = err.message || 'No se pudo conectar WhatsApp.';
       } finally { setBusy(btn, false); }
     });
+    $('wa-restart').addEventListener('click', async function () {
+      var btn = this;
+      setBusy(btn, true);
+      $('wa-connect-error').textContent = '';
+      try {
+        await request('/api/whatsapp-instance', { method: 'POST', body: { token: session.token, barberId: waBarberId, action: 'restart' } });
+        toast('Instancia reiniciada.');
+        loadWhatsAppStatus();
+      } catch (err) {
+        $('wa-connect-error').textContent = err.message || 'No se pudo reiniciar la instancia.';
+      } finally { setBusy(btn, false); }
+    });
     $('wa-webhook').addEventListener('click', async function () {
       var btn = this;
       setBusy(btn, true);
