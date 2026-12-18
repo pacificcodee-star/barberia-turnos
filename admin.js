@@ -734,7 +734,7 @@
     var offset = 0;
     var segments = entries.map(function (item, index) {
       var fraction = item.count / total;
-      var seg = '<circle class="dist-seg" cx="60" cy="60" r="' + radius + '" fill="none" stroke="' + colors[index] + '" stroke-width="14" stroke-dasharray="' + (fraction * circumference).toFixed(2) + ' ' + circumference.toFixed(2) + '" stroke-dashoffset="' + (-offset * circumference).toFixed(2) + '" transform="rotate(-90 60 60)" style="animation-delay:' + (index * 0.12) + 's"></circle>';
+      var seg = '<circle class="dist-seg" cx="60" cy="60" r="' + radius + '" fill="none" stroke="' + colors[index] + '" stroke-width="14" stroke-linecap="round" stroke-dasharray="' + (fraction * circumference).toFixed(2) + ' ' + circumference.toFixed(2) + '" stroke-dashoffset="' + (-offset * circumference).toFixed(2) + '" transform="rotate(-90 60 60)" style="animation-delay:' + (index * 0.12) + 's"></circle>';
       offset += fraction;
       return seg;
     }).join('');
@@ -805,10 +805,10 @@
         var p1 = pts[i];
         var p2 = pts[i + 1];
         var p3 = pts[i + 2] || p2;
-        var c1x = p1.x + (p2.x - p0.x) / 6;
-        var c1y = p1.y + (p2.y - p0.y) / 6;
-        var c2x = p2.x - (p3.x - p1.x) / 6;
-        var c2y = p2.y - (p3.y - p1.y) / 6;
+        var c1x = p1.x + (p2.x - p0.x) / 4.5;
+        var c1y = p1.y + (p2.y - p0.y) / 4.5;
+        var c2x = p2.x - (p3.x - p1.x) / 4.5;
+        var c2y = p2.y - (p3.y - p1.y) / 4.5;
         path += ' C ' + c1x.toFixed(1) + ' ' + c1y.toFixed(1) + ', ' + c2x.toFixed(1) + ' ' + c2y.toFixed(1) + ', ' + p2.x.toFixed(1) + ' ' + p2.y.toFixed(1);
       }
       return path;
