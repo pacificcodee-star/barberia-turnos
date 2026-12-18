@@ -2275,6 +2275,7 @@
     nav.style.setProperty('--pill-y', active.offsetTop + 'px');
     nav.style.setProperty('--pill-w', active.offsetWidth + 'px');
     nav.style.setProperty('--pill-h', active.offsetHeight + 'px');
+    nav.classList.add('is-pill-ready');
   }
 
   function setModule(name) {
