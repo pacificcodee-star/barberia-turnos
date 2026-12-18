@@ -1288,6 +1288,8 @@ body.modal-open { overflow: hidden; }
 }
 .team-actions { display: flex; gap: 6px; flex: 0 0 auto; }
 .dash-icon-btn { display: inline-grid; place-items: center; inline-size: 36px; block-size: 36px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); color: var(--color-fg-muted); cursor: pointer; transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out); }
+.dash-icon-btn.is-danger { color: var(--color-danger); }
+.dash-icon-btn.is-danger:hover { background: var(--color-danger-soft); border-color: var(--color-danger); }
 @media (hover: hover) {
   .dash-icon-btn:hover { background: var(--color-surface-2); color: var(--color-fg); }
   .dash-icon-btn.is-danger:hover { background: var(--color-danger-soft); border-color: var(--color-danger); color: var(--color-danger); }

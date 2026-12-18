@@ -1831,6 +1831,27 @@
     } catch (err) { /* el historial no bloquea reportes */ }
   }
 
+  async function deleteSale(sale, btn) {
+    if (!sale) return;
+    var label = (sale.service || 'servicio') + ' de ' + (sale.client || 'cliente') + ' (' + money(sale.price) + ')';
+    if (!window.confirm('¿Eliminar la venta de ' + label + '? Se restará del total del reporte.')) return;
+    setText('report-error', '');
+    setBusy(btn, true);
+    try {
+      state = normalizeState(await request(QUEUE_URL, {
+        method: 'POST',
+        body: { action: 'delete', barberId: sale.barberId, saleId: sale.id, token: session.token }
+      }));
+      renderDynamic();
+      toast('Venta eliminada. Total actualizado.');
+    } catch (e) {
+      if (e && e.status === 401) showLogin('Tu sesión terminó. Ingresa de nuevo.');
+      else setText('report-error', e.message || 'No se pudo eliminar la venta.');
+    } finally {
+      setBusy(btn, false);
+    }
+  }
+
   function renderReports() {
     var sales = scopedSales();
     var range = $('report-range') ? $('report-range').value : '7';
@@ -1853,13 +1874,14 @@
     var body = $('report-rows');
     body.innerHTML = '';
     if (!filtered.length) {
-      body.innerHTML = '<tr><td colspan="5" class="dash-empty-row">No hay ventas en este periodo.</td></tr>';
+      body.innerHTML = '<tr><td colspan="7" class="dash-empty-row">No hay ventas en este periodo.</td></tr>';
       return;
     }
+    var rowDateFmt = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Bogota' });
     filtered.forEach(function (s) {
       var tr = document.createElement('tr');
       [
-        s.at ? new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Bogota' }).format(new Date(s.at)) : '—',
+        s.at ? rowDateFmt.format(new Date(s.at)) : '—',
         (getBarber(s.barberId) || {}).name || s.barberName || 'Barbero',
         s.client || 'Cliente',
         s.service || '—',
@@ -1870,6 +1892,22 @@
         if (index === 4) td.className = 'dash-money';
         tr.appendChild(td);
       });
+      var statusTd = document.createElement('td');
+      var badge = document.createElement('span');
+      badge.className = 'badge-soft green';
+      badge.textContent = 'Atendido';
+      statusTd.appendChild(badge);
+      tr.appendChild(statusTd);
+      var actionsTd = document.createElement('td');
+      var del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'dash-icon-btn is-danger';
+      del.setAttribute('aria-label', 'Eliminar venta de ' + (s.service || 'servicio'));
+      del.title = 'Eliminar venta';
+      del.innerHTML = '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" aria-hidden="true"><path d="M4 6h12M8 6V4.5A1.5 1.5 0 0 1 9.5 3h1A1.5 1.5 0 0 1 12 4.5V6m-6.5 0 .7 9a1.5 1.5 0 0 0 1.5 1.4h4.6a1.5 1.5 0 0 0 1.5-1.4l.7-9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
+      del.addEventListener('click', function () { deleteSale(s, del); });
+      actionsTd.appendChild(del);
+      tr.appendChild(actionsTd);
       body.appendChild(tr);
     });
     loadTurnHistory();
