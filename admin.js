@@ -3081,9 +3081,13 @@
     bindEvents();
     setUnavailabilityRanges();
     applySidebarState(isSidebarCollapsed(), false);
-    var dateEl = $('dash-date');
-    if (dateEl) {
-      dateEl.textContent = new Intl.DateTimeFormat('es-CO', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric', timeZone: 'America/Bogota' }).format(new Date());
+    var clockEl = $('dash-clock');
+    if (clockEl) {
+      var tickClock = function () {
+        clockEl.textContent = new Intl.DateTimeFormat('es-CO', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'America/Bogota' }).format(new Date());
+      };
+      tickClock();
+      window.setInterval(tickClock, 15000);
     }
     var saved = readSession();
     if (!saved) { showLogin(''); return; }
