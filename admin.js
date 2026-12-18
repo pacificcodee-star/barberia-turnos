@@ -1545,7 +1545,6 @@
       if (badge) badge.className = 'badge-soft ' + (data.state === 'open' ? 'green' : (data.state === 'connecting' ? 'amber' : ''));
       $('wa-connect').disabled = !data.configured || !data.instance;
       $('wa-webhook').disabled = !data.configured || !data.instance;
-      $('wa-send').disabled = !data.configured || !data.instance;
       setText('wa-status', !data.configured
         ? 'Falta configurar Evolution API en Cloudflare.'
         : (!data.instance
@@ -1556,39 +1555,6 @@
     }
   }
 
-  async function loadWhatsAppLog() {
-    var body = $('wa-log-rows');
-    if (!body) return;
-    try {
-      var data = await request('/api/whatsapp-send', { headers: authHeaders() });
-      var list = Array.isArray(data.messages) ? data.messages : [];
-      body.innerHTML = '';
-      if (!list.length) {
-        body.innerHTML = '<tr><td colspan="5" class="dash-empty-row">Todavía no hay mensajes enviados.</td></tr>';
-        return;
-      }
-      var formatter = new Intl.DateTimeFormat('es-CO', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Bogota' });
-      list.forEach(function (item) {
-        var tr = document.createElement('tr');
-        tr.appendChild(textCell(item.at ? formatter.format(new Date(item.at)) : '—'));
-        var owner = getBarber(item.barberId);
-        tr.appendChild(textCell(owner ? owner.name : item.barberId || '—'));
-        tr.appendChild(textCell('+' + item.to));
-        var message = textCell(item.message);
-        message.className = 'wa-log-message';
-        tr.appendChild(message);
-        var status = document.createElement('td');
-        var badge = document.createElement('span');
-        badge.className = 'badge-soft ' + (item.ok ? 'green' : 'red');
-        badge.textContent = item.ok ? 'Enviado' : 'No enviado';
-        status.appendChild(badge);
-        tr.appendChild(status);
-        body.appendChild(tr);
-      });
-    } catch (err) {
-      body.innerHTML = '<tr><td colspan="5" class="dash-empty-row">No se pudieron cargar los mensajes.</td></tr>';
-    }
-  }
 
   // --- Chats de WhatsApp (maqueta de iPhone) ---
   var waChats = [];
@@ -1740,8 +1706,7 @@
     var select = $('wa-barber');
     if (!select) return;
     fillSelect(select, turnBarbers().map(function (b) { return { value: b.id, label: b.name }; }), select.value || waBarberId);
-    loadWhatsAppStatus();
-    loadWhatsAppLog();
+    loadWhatsAppStatus();
     loadWaChats();
     updatePhoneClock();
   }
@@ -2897,8 +2862,7 @@
 
     $('wa-barber').addEventListener('change', function () {
       waBarberId = this.value;
-      loadWhatsAppStatus();
-      loadWhatsAppLog();
+      loadWhatsAppStatus();
     });
     $('wa-refresh').addEventListener('click', function () { loadWhatsAppStatus(); loadWaChats(); });
     $('wa-chats-refresh').addEventListener('click', loadWaChats);
@@ -2922,6 +2886,21 @@
         $('wa-chat-send').disabled = false;
       }
     });
+    var waTabs = document.querySelectorAll('.wa-tab');
+    for (var wt = 0; wt < waTabs.length; wt++) {
+      waTabs[wt].addEventListener('click', function () {
+        var name = this.getAttribute('data-wa-tab');
+        var tabs = document.querySelectorAll('.wa-tab');
+        for (var k = 0; k < tabs.length; k++) {
+          var active = tabs[k] === this;
+          tabs[k].classList.toggle('is-active', active);
+          tabs[k].setAttribute('aria-selected', active ? 'true' : 'false');
+        }
+        $('wa-panel-chat').hidden = name !== 'chat';
+        $('wa-panel-connect').hidden = name !== 'connect';
+        if (name === 'chat') { loadWaChats(); updatePhoneClock(); }
+      });
+    }
     $('wa-connect').addEventListener('click', async function () {
       var btn = this;
       $('wa-connect-error').textContent = '';
@@ -2948,26 +2927,6 @@
       } catch (err) {
         $('wa-connect-error').textContent = err.message || 'No se pudo configurar el webhook.';
       } finally { setBusy(btn, false); }
-    });
-    $('wa-send-form').addEventListener('submit', async function (e) {
-      e.preventDefault();
-      $('wa-error').textContent = '';
-      var to = $('wa-to').value.trim();
-      var message = $('wa-message').value.trim();
-      if (!to || !message) { $('wa-error').textContent = 'Completa el número y el mensaje.'; return; }
-      setBusy($('wa-send'), true);
-      try {
-        await request('/api/whatsapp-send', { method: 'POST', body: { token: session.token, barberId: waBarberId, to: to, message: message } });
-        $('wa-message').value = '';
-        toast('WhatsApp enviado.');
-        loadWhatsAppLog();
-      } catch (err) {
-        $('wa-error').textContent = err.message || 'No se pudo enviar el WhatsApp.';
-        loadWhatsAppLog();
-      } finally { setBusy($('wa-send'), false); }
-    });
-    $('wa-to').addEventListener('input', function () {
-      this.value = this.value.replace(/[^\d+\s-]/g, '');
     });
 
     $('config-logo-file').addEventListener('change', async function () {

@@ -608,7 +608,68 @@
       </section>
 
       <section class="dash-module" id="module-whatsapp" data-module-panel="whatsapp" hidden>
-        <div class="dash-grid dash-grid-two">
+        <div class="wa-tabs" role="tablist" aria-label="WhatsApp">
+          <button type="button" class="wa-tab is-active" id="wa-tab-chat" role="tab" aria-selected="true" aria-controls="wa-panel-chat" data-wa-tab="chat">Chat</button>
+          <button type="button" class="wa-tab" id="wa-tab-connect" role="tab" aria-selected="false" aria-controls="wa-panel-connect" data-wa-tab="connect">Conexión</button>
+        </div>
+
+        <div class="wa-tab-panel" id="wa-panel-chat" role="tabpanel" aria-labelledby="wa-tab-chat">
+          <article class="dash-card wa-phone-card">
+            <div class="dash-card-head">
+              <div class="dash-card-heading">
+                <span class="head-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="16" height="16" fill="none"><rect x="5.5" y="2" width="9" height="16" rx="2.5" stroke="currentColor" stroke-width="1.5"/><path d="M8.5 15.5h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>
+                <h2 class="dash-card-title">Chats de WhatsApp</h2>
+              </div>
+              <button type="button" class="btn btn-ghost btn-small" id="wa-chats-refresh">Actualizar</button>
+            </div>
+            <div class="dash-card-body wa-phone-wrap">
+              <div class="iphone">
+                <div class="iphone-screen">
+                  <div class="iphone-island" aria-hidden="true"></div>
+                  <div class="iphone-status" aria-hidden="true">
+                    <span id="wa-phone-clock">--:--</span>
+                    <span class="iphone-status-icons">
+                      <svg width="14" height="10" viewBox="0 0 14 10" fill="currentColor"><rect x="0" y="6" width="3" height="4" rx="1"/><rect x="3.5" y="4" width="3" height="6" rx="1"/><rect x="7" y="2" width="3" height="8" rx="1"/><rect x="10.5" y="0" width="3" height="10" rx="1"/></svg>
+                      <svg width="13" height="10" viewBox="0 0 13 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M1 3.2a8.5 8.5 0 0 1 11 0M3 5.4a5.5 5.5 0 0 1 7 0M5 7.6a2.4 2.4 0 0 1 3 0"/></svg>
+                      <svg width="18" height="10" viewBox="0 0 18 10" fill="none"><rect x=".5" y=".5" width="14" height="9" rx="2.5" stroke="currentColor"/><rect x="2" y="2" width="9" height="6" rx="1.2" fill="currentColor"/><path d="M16 3.5v3a2 2 0 0 0 0-3Z" fill="currentColor"/></svg>
+                    </span>
+                  </div>
+
+                  <div class="wa-app" id="wa-chat-list-view">
+                    <div class="wa-app-head">
+                      <h3 class="wa-app-title">Chats</h3>
+                      <span class="wa-app-badge" id="wa-chat-count">0</span>
+                    </div>
+                    <ul class="wa-chat-list" id="wa-chat-list"></ul>
+                    <p class="wa-chat-empty" id="wa-chat-empty" hidden>Sin chats todavía. Los mensajes que entren o salgan aparecerán aquí.</p>
+                  </div>
+
+                  <div class="wa-app" id="wa-chat-view" hidden>
+                    <div class="wa-app-head wa-chat-head">
+                      <button type="button" class="wa-back" id="wa-chat-back" aria-label="Volver a los chats">
+                        <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><path d="M12 4 6 10l6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                      </button>
+                      <div class="wa-chat-head-info">
+                        <strong id="wa-chat-name">Chat</strong>
+                        <small id="wa-chat-sub">+57</small>
+                      </div>
+                    </div>
+                    <div class="wa-messages" id="wa-messages" aria-live="polite"></div>
+                    <p class="wa-chat-error" id="wa-chat-error" role="alert" aria-live="polite"></p>
+                    <form class="wa-input-bar" id="wa-chat-form" novalidate>
+                      <input class="wa-input" id="wa-chat-input" type="text" maxlength="800" placeholder="Mensaje" autocomplete="off">
+                      <button type="submit" class="wa-send" id="wa-chat-send" aria-label="Enviar mensaje">
+                        <svg viewBox="0 0 20 20" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="m2.5 17.5 15-7.5-15-7.5v6l10 1.5-10 1.5v6Z"/></svg>
+                      </button>
+                    </form>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <div class="wa-tab-panel" id="wa-panel-connect" role="tabpanel" aria-labelledby="wa-tab-connect" hidden>
           <article class="dash-card dash-card-split">
             <div class="dash-card-head">
               <div class="dash-card-heading">
@@ -637,100 +698,7 @@
               <p class="field-error" id="wa-connect-error" role="alert" aria-live="polite"></p>
             </div>
           </article>
-
-          <article class="dash-card dash-card-split">
-            <div class="dash-card-head">
-              <div class="dash-card-heading">
-                <span class="head-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="16" height="16" fill="none"><path d="m3 10 14-6-4 13-3-5-7-2Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></span>
-                <h2 class="dash-card-title">Enviar mensaje</h2>
-              </div>
-            </div>
-            <div class="dash-card-body">
-              <form id="wa-send-form" class="dash-form" novalidate>
-                <div class="field">
-                  <label class="field-label" for="wa-to">WhatsApp del cliente</label>
-                  <input class="input" id="wa-to" type="tel" inputmode="tel" maxlength="20" placeholder="300 000 0000" required>
-                </div>
-                <div class="field">
-                  <label class="field-label" for="wa-message">Mensaje</label>
-                  <textarea class="input" id="wa-message" rows="4" maxlength="800" required placeholder="Escribe el mensaje..."></textarea>
-                </div>
-                <button type="submit" class="btn btn-gold" id="wa-send"><span class="btn-label">Enviar WhatsApp</span></button>
-                <p class="field-error" id="wa-error" role="alert" aria-live="polite"></p>
-              </form>
-            </div>
-          </article>
         </div>
-
-        <article class="dash-card dash-card-split wa-phone-card">
-          <div class="dash-card-head">
-            <div class="dash-card-heading">
-              <span class="head-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="16" height="16" fill="none"><rect x="5.5" y="2" width="9" height="16" rx="2.5" stroke="currentColor" stroke-width="1.5"/><path d="M8.5 15.5h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>
-              <h2 class="dash-card-title">Chats de WhatsApp</h2>
-            </div>
-            <button type="button" class="btn btn-ghost btn-small" id="wa-chats-refresh">Actualizar</button>
-          </div>
-          <div class="dash-card-body wa-phone-wrap">
-            <div class="iphone">
-              <div class="iphone-screen">
-                <div class="iphone-island" aria-hidden="true"></div>
-                <div class="iphone-status" aria-hidden="true">
-                  <span id="wa-phone-clock">--:--</span>
-                  <span class="iphone-status-icons">
-                    <svg width="14" height="10" viewBox="0 0 14 10" fill="currentColor"><rect x="0" y="6" width="3" height="4" rx="1"/><rect x="3.5" y="4" width="3" height="6" rx="1"/><rect x="7" y="2" width="3" height="8" rx="1"/><rect x="10.5" y="0" width="3" height="10" rx="1"/></svg>
-                    <svg width="13" height="10" viewBox="0 0 13 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M1 3.2a8.5 8.5 0 0 1 11 0M3 5.4a5.5 5.5 0 0 1 7 0M5 7.6a2.4 2.4 0 0 1 3 0"/></svg>
-                    <svg width="18" height="10" viewBox="0 0 18 10" fill="none"><rect x=".5" y=".5" width="14" height="9" rx="2.5" stroke="currentColor"/><rect x="2" y="2" width="9" height="6" rx="1.2" fill="currentColor"/><path d="M16 3.5v3a2 2 0 0 0 0-3Z" fill="currentColor"/></svg>
-                  </span>
-                </div>
-
-                <div class="wa-app" id="wa-chat-list-view">
-                  <div class="wa-app-head">
-                    <h3 class="wa-app-title">Chats</h3>
-                    <span class="wa-app-badge" id="wa-chat-count">0</span>
-                  </div>
-                  <ul class="wa-chat-list" id="wa-chat-list"></ul>
-                  <p class="wa-chat-empty" id="wa-chat-empty" hidden>Sin chats todavía. Los mensajes que entren o salgan aparecerán aquí.</p>
-                </div>
-
-                <div class="wa-app" id="wa-chat-view" hidden>
-                  <div class="wa-app-head wa-chat-head">
-                    <button type="button" class="wa-back" id="wa-chat-back" aria-label="Volver a los chats">
-                      <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><path d="M12 4 6 10l6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                    </button>
-                    <div class="wa-chat-head-info">
-                      <strong id="wa-chat-name">Chat</strong>
-                      <small id="wa-chat-sub">+57</small>
-                    </div>
-                  </div>
-                  <div class="wa-messages" id="wa-messages" aria-live="polite"></div>
-                  <form class="wa-input-bar" id="wa-chat-form" novalidate>
-                    <input class="wa-input" id="wa-chat-input" type="text" maxlength="800" placeholder="Mensaje" autocomplete="off">
-                    <button type="submit" class="wa-send" id="wa-chat-send" aria-label="Enviar mensaje">
-                      <svg viewBox="0 0 20 20" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="m2.5 17.5 15-7.5-15-7.5v6l10 1.5-10 1.5v6Z"/></svg>
-                    </button>
-                  </form>
-                  <p class="wa-chat-error" id="wa-chat-error" role="alert" aria-live="polite"></p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </article>
-
-        <article class="dash-card dash-card-split">
-          <div class="dash-card-head">
-            <div class="dash-card-heading">
-              <span class="head-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="16" height="16" fill="none"><path d="M3 5h14M3 10h14M3 15h9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>
-              <h2 class="dash-card-title">Últimos mensajes enviados</h2>
-            </div>
-          </div>
-          <div class="dash-table-wrap">
-            <table class="dash-table">
-              <caption class="visually-hidden">Mensajes de WhatsApp enviados</caption>
-              <thead><tr><th scope="col">Hora</th><th scope="col">Barbero</th><th scope="col">Para</th><th scope="col">Mensaje</th><th scope="col">Estado</th></tr></thead>
-              <tbody id="wa-log-rows"></tbody>
-            </table>
-          </div>
-        </article>
       </section>
 
       <section class="dash-module" id="module-servicios" data-module-panel="servicios" data-role="business" hidden>
