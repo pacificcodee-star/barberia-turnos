@@ -1800,8 +1800,23 @@
   function reportFilters() {
     var range = $('report-range') ? $('report-range').value : '7';
     var barber = $('report-barber') ? $('report-barber').value : 'all';
-    var cutoff = range === 'all' ? null : new Date(Date.now() - toInt(range) * 24 * 60 * 60 * 1000);
-    return { barber: barber, cutoff: cutoff };
+    var from = range === 'custom' && $('report-from') ? $('report-from').value : '';
+    var to = range === 'custom' && $('report-to') ? $('report-to').value : '';
+    var cutoff = (range === 'all' || range === 'custom') ? null : new Date(Date.now() - toInt(range) * 24 * 60 * 60 * 1000);
+    return { barber: barber, cutoff: cutoff, from: from, to: to };
+  }
+
+  function inReportRange(value, filters) {
+    var at = new Date(value);
+    var valid = !Number.isNaN(at.getTime());
+    if (filters.cutoff && (!valid || at < filters.cutoff)) return false;
+    if (filters.from || filters.to) {
+      if (!valid) return false;
+      var key = dateKey(at);
+      if (filters.from && key < filters.from) return false;
+      if (filters.to && key > filters.to) return false;
+    }
+    return true;
   }
 
   // Turnos del periodo ordenados de menor a mayor por número de turno.
@@ -1810,9 +1825,7 @@
     return turnHistory.filter(function (item) {
       if (!item) return false;
       if (filters.barber && filters.barber !== 'all' && item.barberId !== filters.barber) return false;
-      if (!filters.cutoff) return true;
-      var at = new Date(item.updatedAt || item.createdAt || '');
-      return !Number.isNaN(at.getTime()) && at >= filters.cutoff;
+      return inReportRange(item.updatedAt || item.createdAt || '', filters);
     }).slice().sort(function (a, b) {
       return (toInt(a.number) - toInt(b.number)) || String(a.updatedAt).localeCompare(String(b.updatedAt));
     });
@@ -1982,9 +1995,7 @@
     var filters = reportFilters();
     var filteredSales = sales.filter(function (s) {
       if (filters.barber && filters.barber !== 'all' && s.barberId !== filters.barber) return false;
-      if (!filters.cutoff) return true;
-      var at = new Date(s.at);
-      return !Number.isNaN(at.getTime()) && at >= filters.cutoff;
+      return inReportRange(s.at, filters);
     });
     setText('report-total', money(sumSales(filteredSales)));
     setText('report-count', String(filteredSales.length));
@@ -3193,35 +3204,76 @@
       } finally { setBusy($('config-save'), false); }
     });
 
-    $('report-range').addEventListener('change', function () { reportPage = 1; renderReports(); });
+    $('report-range').addEventListener('change', function () {
+      reportPage = 1;
+      $('report-date-range').hidden = this.value !== 'custom';
+      renderReports();
+    });
+    $('report-from').addEventListener('change', function () { reportPage = 1; renderReports(); });
+    $('report-to').addEventListener('change', function () { reportPage = 1; renderReports(); });
     $('report-barber').addEventListener('change', function () { reportPage = 1; renderReports(); });
     $('report-export').addEventListener('click', function () {
       var rows = reportTurnRows();
-      if (!rows.length) return;
+      if (!rows.length) { setText('report-error', 'No hay turnos para exportar.'); return; }
+      setText('report-error', '');
+      var win = window.open('', '_blank');
+      if (!win) { setText('report-error', 'Permite las ventanas emergentes para exportar el PDF.'); return; }
+
+      var filters = reportFilters();
+      var range = $('report-range').value;
+      var periodLabel = range === 'custom'
+        ? 'Del ' + ($('report-from').value || 'inicio') + ' al ' + ($('report-to').value || 'hoy')
+        : (range === 'all' ? 'Todo el historial' : 'Últimos ' + toInt(range) + ' días');
+      var barberLabel = filters.barber && filters.barber !== 'all'
+        ? 'Barbero: ' + ((getBarber(filters.barber) || {}).name || filters.barber)
+        : 'Todos los barberos';
       var dateFmt = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Bogota' });
-      var lines = [['Turno', 'Fecha', 'Cliente', 'Barbero', 'Servicio', 'Valor', 'Estado'].join(',')];
-      rows.forEach(function (item) {
+      var logo = new URL(config.logo || 'logo.png', window.location.href).href;
+
+      var total = 0;
+      var attended = 0;
+      var bodyRows = rows.map(function (item) {
         var owner = getBarber(item.barberId);
-        var cells = [
-          '#' + toInt(item.number),
-          item.updatedAt ? dateFmt.format(new Date(item.updatedAt)) : '',
-          item.client || '',
-          item.barberName || (owner ? owner.name : '') || item.barberId || '',
-          item.service || '',
-          toInt(item.price) ? money(item.price) : '',
-          historyStatus(item.status)[0]
-        ];
-        lines.push(cells.map(function (t) { return '"' + String(t).replace(/"/g, '""') + '"'; }).join(','));
-      });
-      var blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
-      var url = URL.createObjectURL(blob);
-      var a = document.createElement('a');
-      a.href = url;
-      a.download = 'reporte-turniqo.csv';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+        if (item.status === 'finalizado') { attended++; total += toInt(item.price); }
+        return '<tr>' +
+          '<td>#' + toInt(item.number) + '</td>' +
+          '<td>' + escapeHtml(item.updatedAt ? dateFmt.format(new Date(item.updatedAt)) : '') + '</td>' +
+          '<td>' + escapeHtml(item.client || '') + '</td>' +
+          '<td>' + escapeHtml(item.barberName || (owner ? owner.name : '') || item.barberId || '') + '</td>' +
+          '<td>' + escapeHtml(item.service || '') + '</td>' +
+          '<td class="num">' + (toInt(item.price) ? escapeHtml(money(item.price)) : '') + '</td>' +
+          '<td>' + escapeHtml(historyStatus(item.status)[0]) + '</td>' +
+        '</tr>';
+      }).join('');
+
+      var doc = '<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Reporte de turnos - Turniqo</title><style>' +
+        '@page { margin: 14mm; }' +
+        'body { margin: 0; color: #1b1814; font-family: "Segoe UI", Arial, sans-serif; }' +
+        '.watermark { position: fixed; inset: 0; z-index: -1; display: grid; place-items: center; }' +
+        '.watermark img { width: 60%; max-width: 420px; opacity: .07; filter: grayscale(1); }' +
+        'header { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }' +
+        'header img { height: 42px; }' +
+        'h1 { margin: 0; font-size: 20px; }' +
+        'header p { margin: 2px 0 0; color: #6b6b6b; font-size: 12px; }' +
+        '.summary { display: flex; gap: 26px; margin-bottom: 14px; font-size: 13px; }' +
+        '.summary strong { font-size: 15px; }' +
+        'table { width: 100%; border-collapse: collapse; font-size: 11px; }' +
+        'th, td { padding: 6px; border-bottom: 1px solid #e6e0d6; text-align: left; }' +
+        'th { background: #faf8f4; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; }' +
+        'td.num, th.num { text-align: right; white-space: nowrap; }' +
+        'footer { margin-top: 16px; color: #8a8f8c; font-size: 10px; }' +
+        '</style></head><body>' +
+        '<div class="watermark"><img src="' + logo + '" alt=""></div>' +
+        '<header><img src="' + logo + '" alt="Turniqo"><div><h1>Reporte de turnos</h1><p>' + escapeHtml(periodLabel) + ' · ' + escapeHtml(barberLabel) + '</p></div></header>' +
+        '<div class="summary"><span>Atendidos: <strong>' + attended + '</strong></span><span>Total: <strong>' + escapeHtml(money(total)) + '</strong></span><span>Generado: ' + escapeHtml(new Date().toLocaleString('es-CO', { timeZone: 'America/Bogota' })) + '</span></div>' +
+        '<table><thead><tr><th>Turno</th><th>Fecha</th><th>Cliente</th><th>Barbero</th><th>Servicio</th><th class="num">Valor</th><th>Estado</th></tr></thead><tbody>' + bodyRows + '</tbody></table>' +
+        '<footer>Turniqo · ' + escapeHtml(config.businessName || '') + '</footer>' +
+        '</body></html>';
+
+      win.document.write(doc);
+      win.document.close();
+      win.focus();
+      window.setTimeout(function () { win.print(); }, 400);
     });
 
     document.addEventListener('visibilitychange', function () {

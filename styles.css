@@ -2010,6 +2010,19 @@ body.has-modal { overflow: hidden; }
 .offline-card .btn { margin-top: calc(var(--spacing) * 2); min-width: 180px; }
 @media (prefers-reduced-motion: reduce) { .offline-card { animation: none; } }
 
+/* Rango de fechas del reporte */
+.dash-date-range { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dash-date-range[hidden] { display: none !important; }
+.dash-date-range .field-label { margin: 0; }
+.dash-date-range .input[type="date"] {
+  width: auto; min-height: 38px; padding: 6px 12px;
+  border-radius: var(--radius-full);
+  accent-color: var(--color-accent);
+  font-variant-numeric: tabular-nums;
+}
+.dash-date-range .input[type="date"]::-webkit-calendar-picker-indicator { cursor: pointer; opacity: .6; transition: opacity .2s ease; }
+.dash-date-range .input[type="date"]:hover::-webkit-calendar-picker-indicator { opacity: 1; }
+
 /* Paginación de tablas del panel */
 .dash-pager { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: calc(var(--spacing) * 4) calc(var(--spacing) * 4) calc(var(--spacing) * 2); }
 .dash-pager[hidden] { display: none !important; }

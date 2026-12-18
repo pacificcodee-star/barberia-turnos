@@ -938,11 +938,18 @@
               <select class="input" id="report-range">
                 <option value="7">Últimos 7 días</option>
                 <option value="30">Últimos 30 días</option>
+                <option value="custom">Fechas específicas</option>
                 <option value="all">Todo</option>
               </select>
+              <div class="dash-date-range" id="report-date-range" hidden>
+                <label class="field-label" for="report-from">Desde</label>
+                <input class="input" id="report-from" type="date">
+                <label class="field-label" for="report-to">Hasta</label>
+                <input class="input" id="report-to" type="date">
+              </div>
               <label class="field-label" for="report-barber">Barbero</label>
               <select class="input" id="report-barber"><option value="all">Todos</option></select>
-              <button type="button" class="btn btn-ghost btn-small" id="report-export">Exportar CSV</button>
+              <button type="button" class="btn btn-ghost btn-small" id="report-export">Exportar PDF</button>
             </div>
           </div>
           <div class="dash-report-summary">
