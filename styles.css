@@ -1028,6 +1028,63 @@ body.modal-open { overflow: hidden; }
 .dash-login-lead { color: var(--color-fg-muted); line-height: 1.65; margin-bottom: calc(var(--spacing) * 7); }
 .dash-login-submit { width: 100%; margin-top: calc(var(--spacing) * 2); }
 .dash-login-foot { margin-top: calc(var(--spacing) * 5); text-align: center; font-size: var(--text-sm); color: var(--color-fg-muted); }
+
+/* Animaciones del acceso */
+@keyframes login-rise {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes login-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes login-ring {
+  from { transform: scale(1); opacity: 1; }
+  to { transform: scale(1.07); opacity: .7; }
+}
+@keyframes login-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+@keyframes login-shine {
+  0%, 55% { left: -40%; }
+  85%, 100% { left: 120%; }
+}
+.dash-login-art-copy,
+.dash-login-art-stats { animation: login-rise .7s cubic-bezier(.2, .7, .3, 1) both; }
+.dash-login-art-stats { animation-delay: .15s; }
+.dash-login-art::after { animation: login-ring 6s ease-in-out infinite alternate; }
+.dash-login-brand { animation: login-fade .6s ease both; }
+.dash-login-card > .section-kicker,
+.dash-login-card > h1,
+.dash-login-card > .dash-login-lead { animation: login-rise .6s cubic-bezier(.2, .7, .3, 1) both; }
+.dash-login-card > h1 { animation-delay: .06s; }
+.dash-login-card > .dash-login-lead { animation-delay: .12s; }
+#login-form .field,
+#login-form .dash-login-submit { animation: login-rise .6s cubic-bezier(.2, .7, .3, 1) both; }
+#login-form .field:nth-of-type(1) { animation-delay: .18s; }
+#login-form .field:nth-of-type(2) { animation-delay: .24s; }
+#login-form .dash-login-submit { animation-delay: .3s; }
+.dash-login-foot { animation: login-fade .8s ease .4s both; }
+#login-error:not(:empty) { animation: login-shake .4s ease; }
+.dash-login-submit { position: relative; overflow: hidden; }
+.dash-login-submit::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: -40%; width: 30%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .35), transparent);
+  transform: skewX(-20deg);
+  animation: login-shine 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dash-login-art-copy, .dash-login-art-stats, .dash-login-art::after,
+  .dash-login-brand, .dash-login-card > .section-kicker, .dash-login-card > h1,
+  .dash-login-card > .dash-login-lead, #login-form .field, #login-form .dash-login-submit,
+  .dash-login-foot, #login-error:not(:empty) { animation: none; }
+  .dash-login-submit::after { display: none; }
+}
 .dash-password { position: relative; }
 .dash-password .input { padding-right: calc(var(--spacing) * 12); }
 .dash-password-toggle {
