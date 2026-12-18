@@ -24,6 +24,7 @@
   var editingSpecialDateId = '';
   var barberQuery = '';
   var turnsBarber = 'all';
+  var reportPage = 1;
   var turnsStatus = 'all';
   var turnsSearch = '';
   var lastStaffNotices = [];
@@ -1838,11 +1839,70 @@
     }
   }
 
+  var REPORT_PAGE_SIZE = 20;
+
+  function pagerPages(current, total) {
+    if (total <= 7) {
+      var all = [];
+      for (var i = 1; i <= total; i++) all.push(i);
+      return all;
+    }
+    var pages = [1];
+    var start = Math.max(2, current - 1);
+    var end = Math.min(total - 1, current + 1);
+    if (start > 2) pages.push('...');
+    for (var p = start; p <= end; p++) pages.push(p);
+    if (end < total - 1) pages.push('...');
+    pages.push(total);
+    return pages;
+  }
+
+  function renderReportPager(totalPages, totalRows) {
+    var pager = $('report-pager');
+    if (!pager) return;
+    pager.innerHTML = '';
+    if (totalRows <= REPORT_PAGE_SIZE) { pager.hidden = true; return; }
+    pager.hidden = false;
+
+    function pageButton(label, page, disabled) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = label;
+      if (page === reportPage) btn.setAttribute('aria-current', 'page');
+      if (disabled) btn.disabled = true;
+      else if (page !== reportPage) {
+        btn.addEventListener('click', function () {
+          reportPage = page;
+          renderReportTable();
+        });
+      }
+      return btn;
+    }
+
+    pager.appendChild(pageButton('Anterior', reportPage - 1, reportPage <= 1));
+    pagerPages(reportPage, totalPages).forEach(function (page) {
+      if (page === '...') {
+        var gap = document.createElement('span');
+        gap.className = 'dash-pager-gap';
+        gap.textContent = '...';
+        pager.appendChild(gap);
+      } else {
+        pager.appendChild(pageButton(String(page), page, false));
+      }
+    });
+    pager.appendChild(pageButton('Siguiente', reportPage + 1, reportPage >= totalPages));
+  }
+
   function renderReportTable() {
     var body = $('report-rows');
     if (!body) return;
-    var rows = reportTurnRows();
+    var allRows = reportTurnRows();
+    var totalPages = Math.max(1, Math.ceil(allRows.length / REPORT_PAGE_SIZE));
+    if (reportPage > totalPages) reportPage = totalPages;
+    if (reportPage < 1) reportPage = 1;
+    var rows = allRows.slice((reportPage - 1) * REPORT_PAGE_SIZE, reportPage * REPORT_PAGE_SIZE);
     body.innerHTML = '';
+    renderReportPager(totalPages, allRows.length);
     if (!rows.length) {
       body.innerHTML = '<tr><td colspan="8" class="dash-empty-row">No hay turnos en este periodo.</td></tr>';
       return;
@@ -3133,16 +3193,25 @@
       } finally { setBusy($('config-save'), false); }
     });
 
-    $('report-range').addEventListener('change', renderReports);
-    $('report-barber').addEventListener('change', renderReports);
+    $('report-range').addEventListener('change', function () { reportPage = 1; renderReports(); });
+    $('report-barber').addEventListener('change', function () { reportPage = 1; renderReports(); });
     $('report-export').addEventListener('click', function () {
-      var rows = Array.prototype.slice.call($('report-rows').querySelectorAll('tr'));
+      var rows = reportTurnRows();
       if (!rows.length) return;
+      var dateFmt = new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Bogota' });
       var lines = [['Turno', 'Fecha', 'Cliente', 'Barbero', 'Servicio', 'Valor', 'Estado'].join(',')];
-      rows.forEach(function (tr) {
-        var cells = Array.prototype.slice.call(tr.querySelectorAll('td')).slice(0, 7);
-        if (cells.length < 7) return;
-        lines.push(cells.map(function (td) { return '"' + td.textContent.replace(/"/g, '""') + '"'; }).join(','));
+      rows.forEach(function (item) {
+        var owner = getBarber(item.barberId);
+        var cells = [
+          '#' + toInt(item.number),
+          item.updatedAt ? dateFmt.format(new Date(item.updatedAt)) : '',
+          item.client || '',
+          item.barberName || (owner ? owner.name : '') || item.barberId || '',
+          item.service || '',
+          toInt(item.price) ? money(item.price) : '',
+          historyStatus(item.status)[0]
+        ];
+        lines.push(cells.map(function (t) { return '"' + String(t).replace(/"/g, '""') + '"'; }).join(','));
       });
       var blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8' });
       var url = URL.createObjectURL(blob);
