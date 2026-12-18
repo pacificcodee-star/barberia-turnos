@@ -456,22 +456,44 @@
     }
   }
 
-  function sparkPath(values) {
+  function sparkPoints(values) {
     var width = 120, height = 34, pad = 3;
     var max = Math.max.apply(null, values.concat([1]));
     var step = values.length > 1 ? (width - pad * 2) / (values.length - 1) : 0;
     return values.map(function (v, i) {
-      var x = pad + i * step;
-      var y = height - pad - (v / max) * (height - pad * 2);
-      return (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1);
-    }).join(' ');
+      return { x: pad + i * step, y: height - pad - (v / max) * (height - pad * 2) };
+    });
+  }
+
+  function smoothPath(pts) {
+    if (!pts.length) return '';
+    if (pts.length === 1) return 'M ' + pts[0].x.toFixed(1) + ' ' + pts[0].y.toFixed(1);
+    var path = 'M ' + pts[0].x.toFixed(1) + ' ' + pts[0].y.toFixed(1);
+    for (var i = 0; i < pts.length - 1; i++) {
+      var p0 = pts[i - 1] || pts[i];
+      var p1 = pts[i];
+      var p2 = pts[i + 1];
+      var p3 = pts[i + 2] || p2;
+      var c1x = p1.x + (p2.x - p0.x) / 4.5;
+      var c1y = p1.y + (p2.y - p0.y) / 4.5;
+      var c2x = p2.x - (p3.x - p1.x) / 4.5;
+      var c2y = p2.y - (p3.y - p1.y) / 4.5;
+      path += ' C ' + c1x.toFixed(1) + ' ' + c1y.toFixed(1) + ', ' + c2x.toFixed(1) + ' ' + c2y.toFixed(1) + ', ' + p2.x.toFixed(1) + ' ' + p2.y.toFixed(1);
+    }
+    return path;
   }
 
   function renderSpark(id, values, color) {
     var el = $(id);
     if (!el) return;
-    var path = sparkPath(values);
-    el.innerHTML = path ? '<path d="' + path + '" class="spark-line" style="stroke:' + color + '"></path>' : '';
+    var series = values.length > 1 ? values : [values[0] || 0, values[0] || 0];
+    var pts = sparkPoints(series);
+    var line = smoothPath(pts);
+    if (!line) { el.innerHTML = ''; return; }
+    var area = line + ' L ' + pts[pts.length - 1].x.toFixed(1) + ' 33 L ' + pts[0].x.toFixed(1) + ' 33 Z';
+    el.innerHTML =
+      '<path d="' + area + '" fill="' + color + '" fill-opacity="0.12" stroke="none"></path>' +
+      '<path d="' + line + '" class="spark-line" style="stroke:' + color + '"></path>';
   }
 
   function setTrend(id, percent) {
@@ -529,6 +551,7 @@
     renderSpark('kpi-today-spark', salesSeries, '#2563eb');
     renderSpark('kpi-served-spark', servedSeries, '#7c3aed');
     renderSpark('kpi-month-spark', salesSeries, '#d97706');
+    renderSpark('kpi-waiting-spark', ids.map(function (id) { return getBarberState(id).waiting.length; }), '#16a34a');
   }
 
   function renderQueueStatus() {
