@@ -2011,7 +2011,6 @@
       if (el) el.textContent = '';
     });
     showGlobalError('');
-    setText('dash-title', info[0]);
     setText('dash-kicker', info[1]);
     setText('dash-subtitle', info[2]);
     var subtitleEl = $('dash-subtitle');
