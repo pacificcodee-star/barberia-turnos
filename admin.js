@@ -2251,11 +2251,6 @@
     setText('dash-user-role', business ? 'Negocio' : 'Barbero');
     setText('dash-user-initial', (currentUser().name || currentUser().username || 'T').charAt(0).toUpperCase());
 
-    setText('dash-kicker', business ? 'Panel del negocio' : 'Mi panel');
-    $('dash-subtitle').textContent = business
-      ? 'Ganancias, filas y desempeño de todos los barberos.'
-      : 'Tus ganancias, tu fila y tus reportes.';
-
     if (!business && ['barberos', 'servicios', 'configuracion'].indexOf(currentModule) >= 0) setModule('inicio');
   }
 
@@ -2337,10 +2332,6 @@
       if (el) el.textContent = '';
     });
     showGlobalError('');
-    setText('dash-kicker', info[1]);
-    setText('dash-subtitle', info[2]);
-    var subtitleEl = $('dash-subtitle');
-    if (subtitleEl) subtitleEl.hidden = !info[2];
     var newBarber = $('barber-new-btn');
     if (newBarber) newBarber.hidden = name !== 'barberos' || !isBusiness();
     updateNavPill();
