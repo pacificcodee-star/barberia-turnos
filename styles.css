@@ -1672,6 +1672,7 @@ body.has-modal { overflow: hidden; }
     border-top: 0; border-bottom: 1px solid var(--color-border);
   }
   .dash-body .dash-main { padding-top: 76px; padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
+  .dash-body .dash-module-icon { display: none; }
   .dash-body .dash-topbar { position: static; padding-top: 0; }
   .staff-push-prompt { bottom: calc(96px + env(safe-area-inset-bottom)); }
 }
