@@ -74,14 +74,6 @@
       .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
   }
 
-  var MODULE_ICONS = {
-    inicio: '<svg viewBox="0 0 20 20" width="20" height="20" fill="none"><rect x="3" y="3" width="6" height="6" rx="1.4" stroke="currentColor" stroke-width="1.5"/><rect x="11" y="3" width="6" height="6" rx="1.4" stroke="currentColor" stroke-width="1.5"/><rect x="3" y="11" width="6" height="6" rx="1.4" stroke="currentColor" stroke-width="1.5"/><rect x="11" y="11" width="6" height="6" rx="1.4" stroke="currentColor" stroke-width="1.5"/></svg>',
-    barberos: '<svg viewBox="0 0 20 20" width="20" height="20" fill="none"><circle cx="10" cy="7" r="3" stroke="currentColor" stroke-width="1.5"/><path d="M4 17c0-3 2.7-5 6-5s6 2 6 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
-    servicios: '<svg viewBox="0 0 20 20" width="20" height="20" fill="none"><circle cx="6" cy="6" r="2.6" stroke="currentColor" stroke-width="1.5"/><circle cx="6" cy="14" r="2.6" stroke="currentColor" stroke-width="1.5"/><path d="m8.2 7.8 8 6.4M8.2 12.2l8-6.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
-    configuracion: '<svg viewBox="0 0 20 20" width="20" height="20" fill="none"><circle cx="10" cy="10" r="2.5" stroke="currentColor" stroke-width="1.5"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
-    reportes: '<svg viewBox="0 0 20 20" width="20" height="20" fill="none"><path d="M4 16V9M8 16V4M12 16v-6M16 16V7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>'
-  };
-
   var DAY_NAMES = [
     { day: 1, long: 'Lunes' },
     { day: 2, long: 'Martes' },
@@ -2026,12 +2018,6 @@
     if (subtitleEl) subtitleEl.hidden = !info[2];
     var newBarber = $('barber-new-btn');
     if (newBarber) newBarber.hidden = name !== 'barberos' || !isBusiness();
-    var moduleIcon = $('dash-module-icon');
-    if (moduleIcon) {
-      moduleIcon.hidden = false;
-      moduleIcon.innerHTML = MODULE_ICONS[name] || MODULE_ICONS.inicio;
-      moduleIcon.setAttribute('data-tone', name === 'barberos' ? 'violet' : (name === 'servicios' ? 'amber' : (name === 'reportes' ? 'blue' : (name === 'configuracion' ? 'slate' : 'brand'))));
-    }
     updateNavPill();
     renderModule(name);
   }
