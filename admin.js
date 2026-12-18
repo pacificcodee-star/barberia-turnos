@@ -1590,12 +1590,160 @@
     }
   }
 
+  // --- Chats de WhatsApp (maqueta de iPhone) ---
+  var waChats = [];
+  var waOpenChat = null;
+
+  function waChatLabel(chat) {
+    if (!chat) return '';
+    return chat.name || ('+' + chat.phone);
+  }
+
+  function waTimeLabel(value) {
+    if (!value) return '';
+    var date = new Date(value);
+    if (isNaN(date.getTime())) return '';
+    return date.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Bogota' });
+  }
+
+  function updatePhoneClock() {
+    var el = $('wa-phone-clock');
+    if (!el) return;
+    var now = new Date();
+    el.textContent = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+  }
+
+  function renderWaChats() {
+    var list = $('wa-chat-list');
+    if (!list) return;
+    setText('wa-chat-count', String(waChats.length));
+    var empty = $('wa-chat-empty');
+    if (empty) empty.hidden = waChats.length > 0;
+    list.innerHTML = '';
+    waChats.forEach(function (chat) {
+      var li = document.createElement('li');
+      li.className = 'wa-chat-item';
+
+      var avatar = document.createElement('span');
+      avatar.className = 'wa-avatar';
+      avatar.textContent = chat.name ? chat.name.charAt(0).toUpperCase() : chat.phone.slice(-2);
+
+      var info = document.createElement('div');
+      info.className = 'wa-chat-info';
+      var top = document.createElement('div');
+      top.className = 'wa-chat-top';
+      var name = document.createElement('strong');
+      name.textContent = waChatLabel(chat);
+      var time = document.createElement('time');
+      time.textContent = waTimeLabel(chat.updatedAt);
+      top.appendChild(name); top.appendChild(time);
+      var preview = document.createElement('p');
+      preview.className = 'wa-chat-preview';
+      preview.textContent = chat.last ? ((chat.last.dir === 'out' ? 'Tú: ' : '') + chat.last.text) : 'Sin mensajes';
+      var barber = document.createElement('span');
+      barber.className = 'wa-chat-barber';
+      var owner = getBarber(chat.barberId);
+      barber.textContent = (owner ? owner.name : chat.barberId) + (chat.count ? ' · ' + chat.count + ' mensajes' : '');
+      info.appendChild(top); info.appendChild(preview); info.appendChild(barber);
+
+      var del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'wa-chat-delete';
+      del.setAttribute('aria-label', 'Eliminar chat de ' + waChatLabel(chat));
+      del.innerHTML = '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" aria-hidden="true"><path d="M4 6h12M8 6V4.5A1.5 1.5 0 0 1 9.5 3h1A1.5 1.5 0 0 1 12 4.5V6m-6.5 0 .7 9a1.5 1.5 0 0 0 1.5 1.4h4.6a1.5 1.5 0 0 0 1.5-1.4l.7-9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
+      del.addEventListener('click', function (e) { e.stopPropagation(); deleteWaChat(chat); });
+
+      li.appendChild(avatar); li.appendChild(info); li.appendChild(del);
+      li.addEventListener('click', function () { openWaChat(chat.id); });
+      list.appendChild(li);
+    });
+  }
+
+  async function loadWaChats() {
+    try {
+      var data = await request('/api/whatsapp-chats', { headers: authHeaders() });
+      waChats = Array.isArray(data.chats) ? data.chats : [];
+    } catch (err) {
+      waChats = [];
+    }
+    renderWaChats();
+    if (waOpenChat) {
+      var still = waChats.some(function (chat) { return chat.id === waOpenChat.id; });
+      if (still) await openWaChat(waOpenChat.id, true);
+      else closeWaChat();
+    }
+  }
+
+  async function openWaChat(id, silent) {
+    try {
+      var data = await request('/api/whatsapp-chats?id=' + encodeURIComponent(id), { headers: authHeaders() });
+      if (!data.chat) return;
+      waOpenChat = data.chat;
+      $('wa-chat-list-view').hidden = true;
+      $('wa-chat-view').hidden = false;
+      setText('wa-chat-name', waChatLabel(waOpenChat));
+      var owner = getBarber(waOpenChat.barberId);
+      setText('wa-chat-sub', '+' + waOpenChat.phone + ' · ' + (owner ? owner.name : waOpenChat.barberId));
+      renderWaMessages();
+      setText('wa-chat-error', '');
+      if (!silent) $('wa-chat-input').focus();
+    } catch (err) {
+      setText('wa-chat-error', err.message || 'No se pudo abrir el chat.');
+    }
+  }
+
+  function closeWaChat() {
+    waOpenChat = null;
+    $('wa-chat-view').hidden = true;
+    $('wa-chat-list-view').hidden = false;
+    setText('wa-chat-error', '');
+  }
+
+  function renderWaMessages() {
+    var wrap = $('wa-messages');
+    if (!wrap || !waOpenChat) return;
+    wrap.innerHTML = '';
+    var list = Array.isArray(waOpenChat.messages) ? waOpenChat.messages : [];
+    if (!list.length) {
+      var note = document.createElement('p');
+      note.className = 'wa-messages-empty';
+      note.textContent = 'Sin mensajes todavía.';
+      wrap.appendChild(note);
+    }
+    list.forEach(function (msg) {
+      var bubble = document.createElement('div');
+      bubble.className = 'wa-bubble ' + (msg.dir === 'out' ? 'is-out' : 'is-in');
+      var text = document.createElement('p');
+      text.textContent = msg.text;
+      var time = document.createElement('span');
+      time.className = 'wa-bubble-time';
+      time.textContent = waTimeLabel(msg.at);
+      bubble.appendChild(text);
+      bubble.appendChild(time);
+      wrap.appendChild(bubble);
+    });
+    wrap.scrollTop = wrap.scrollHeight;
+  }
+
+  async function deleteWaChat(chat) {
+    if (!window.confirm('¿Eliminar el chat de ' + waChatLabel(chat) + '?')) return;
+    try {
+      await request('/api/whatsapp-chats', { method: 'POST', body: { token: session.token, action: 'delete', id: chat.id } });
+      if (waOpenChat && waOpenChat.id === chat.id) closeWaChat();
+      await loadWaChats();
+    } catch (err) {
+      setText('wa-chat-error', err.message || 'No se pudo eliminar el chat.');
+    }
+  }
+
   function renderWhatsApp() {
     var select = $('wa-barber');
     if (!select) return;
     fillSelect(select, turnBarbers().map(function (b) { return { value: b.id, label: b.name }; }), select.value || waBarberId);
     loadWhatsAppStatus();
     loadWhatsAppLog();
+    loadWaChats();
+    updatePhoneClock();
   }
 
   function historyStatus(status) {
@@ -2752,7 +2900,28 @@
       loadWhatsAppStatus();
       loadWhatsAppLog();
     });
-    $('wa-refresh').addEventListener('click', function () { loadWhatsAppStatus(); });
+    $('wa-refresh').addEventListener('click', function () { loadWhatsAppStatus(); loadWaChats(); });
+    $('wa-chats-refresh').addEventListener('click', loadWaChats);
+    $('wa-chat-back').addEventListener('click', closeWaChat);
+    $('wa-chat-form').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      if (!waOpenChat) return;
+      var input = $('wa-chat-input');
+      var message = input.value.trim();
+      if (!message) return;
+      setText('wa-chat-error', '');
+      $('wa-chat-send').disabled = true;
+      try {
+        await request('/api/whatsapp-send', { method: 'POST', body: { token: session.token, barberId: waOpenChat.barberId, to: waOpenChat.phone, message: message } });
+        input.value = '';
+        await loadWaChats();
+        input.focus();
+      } catch (err) {
+        setText('wa-chat-error', err.message || 'No se pudo enviar el mensaje.');
+      } finally {
+        $('wa-chat-send').disabled = false;
+      }
+    });
     $('wa-connect').addEventListener('click', async function () {
       var btn = this;
       $('wa-connect-error').textContent = '';

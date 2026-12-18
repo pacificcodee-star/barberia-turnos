@@ -113,6 +113,7 @@ await load('/api/staff-notifications', 'staff-notifications.js', ['GET', 'POST']
 await load('/api/unavailability', 'unavailability.js', ['GET', 'POST']);
 await load('/api/whatsapp-instance', 'whatsapp-instance.js', ['GET', 'POST']);
 await load('/api/whatsapp-send', 'whatsapp-send.js', ['GET', 'POST']);
+await load('/api/whatsapp-chats', 'whatsapp-chats.js', ['GET', 'POST']);
 await load('/api/whatsapp-webhook', 'whatsapp-webhook.js', ['POST']);
 await load('/api/turn-history', 'turn-history.js', ['GET']);
 

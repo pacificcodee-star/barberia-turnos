@@ -1,5 +1,8 @@
 /** Cloudflare Pages Function: /api/whatsapp-webhook (eventos de Evolution API).
  *  Cada instancia (barberia_2, barberia_3...) usa una URL distinta. */
+import { readConfig } from '../config-store.js';
+import { appendChatMessage } from '../whatsapp-chats-store.js';
+
 const EVENTS_KEY = 'whatsapp_webhook_v1';
 const STATE_KEY = 'whatsapp_connection_v1';
 
@@ -57,6 +60,34 @@ export async function onRequestPost(context) {
     if (!states || typeof states !== 'object') states = {};
     states[entry.instance] = { state: String(data.state || data.status || 'unknown'), at: entry.at };
     await env.TURNOS_KV.put(STATE_KEY, JSON.stringify(states));
+  }
+
+  // Guarda los mensajes en su chat para verlos desde el panel.
+  if (/messages/i.test(event) && data && typeof data === 'object') {
+    const key = data.key || {};
+    const remoteJid = String(key.remoteJid || '');
+    const phone = remoteJid.split('@')[0].replace(/\D/g, '').slice(0, 15);
+    const isGroup = /@g\.us$/i.test(remoteJid) || /broadcast/i.test(remoteJid);
+    const message = data.message || {};
+    let text = String(message.conversation || (message.extendedTextMessage && message.extendedTextMessage.text) || '').trim();
+    if (!text) {
+      if (message.imageMessage) text = '[Imagen]' + (message.imageMessage.caption ? ' ' + message.imageMessage.caption : '');
+      else if (message.audioMessage) text = '[Audio]';
+      else if (message.videoMessage) text = '[Video]';
+      else if (message.documentMessage) text = '[Documento]';
+      else if (message.stickerMessage) text = '[Sticker]';
+    }
+    if (phone && !isGroup && text) {
+      const config = await readConfig(env);
+      const barber = (config.barbers || []).find((item) => item.whatsappInstance === entry.instance);
+      await appendChatMessage(env, {
+        barberId: barber ? barber.id : entry.instance,
+        phone,
+        name: data.pushName || '',
+        dir: key.fromMe === true ? 'out' : 'in',
+        text
+      });
+    }
   }
 
   return json({ ok: true }, 200);

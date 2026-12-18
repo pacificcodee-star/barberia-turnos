@@ -2,6 +2,7 @@
 import { verifyToken } from '../session.js';
 import { readConfig } from '../config-store.js';
 import { sendWhatsApp, normalizePhone } from '../whatsapp.js';
+import { appendChatMessage } from '../whatsapp-chats-store.js';
 
 const LOG_KEY = 'whatsapp_log_v1';
 
@@ -82,6 +83,10 @@ export async function onRequestPost(context) {
   const log = await readLog(env);
   log.unshift(entry);
   await env.TURNOS_KV.put(LOG_KEY, JSON.stringify(log.slice(0, 200)));
+
+  if (result.ok) {
+    await appendChatMessage(env, { barberId: barber.id, phone: to, dir: 'out', text: message });
+  }
 
   if (!result.ok) {
     return json({ error: result.reason === 'not-configured' ? 'WhatsApp no está configurado en Cloudflare.' : 'No se pudo enviar el mensaje.', entry }, 502);
