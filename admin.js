@@ -1602,6 +1602,11 @@
     el.textContent = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
   }
 
+  function applyFrameColor(color) {
+    var phone = document.querySelector('.iphone');
+    if (phone) phone.style.setProperty('--iphone-frame', color || '#2b2b31');
+  }
+
   function renderWaChats() {
     var list = $('wa-chat-list');
     if (!list) return;
@@ -1745,9 +1750,15 @@
     var select = $('wa-barber');
     if (!select) return;
     fillSelect(select, turnBarbers().map(function (b) { return { value: b.id, label: b.name }; }), select.value || waBarberId);
-    loadWhatsAppStatus();
+    loadWhatsAppStatus();
     loadWaChats();
     updatePhoneClock();
+    try {
+      var frameInput = $('wa-frame-color');
+      var savedFrame = window.localStorage.getItem('turniqo_iphone_frame');
+      if (frameInput && savedFrame) frameInput.value = savedFrame;
+      applyFrameColor(frameInput ? frameInput.value : '#2b2b31');
+    } catch (e) {}
   }
 
   function historyStatus(status) {
@@ -1993,7 +2004,7 @@
       inicio: ['Panel', 'Resumen', isBusiness() ? 'Ganancias y desempeño del negocio.' : 'Tus ganancias, tu fila y tus reportes.'],
       turnos: ['Turnos', 'Fila', 'Gestiona los turnos del día.'],
       indisponibilidad: ['Indisponibilidad', 'Disponibilidad', 'Bloquea días u horas en que un barbero no atiende.'],
-      whatsapp: ['WhatsApp', 'Conexión', 'Vincula el WhatsApp de cada barbero y envía mensajes a los clientes.'],
+      whatsapp: ['WhatsApp', 'Conexión', ''],
       barberos: ['Barberos', 'Equipo', 'Registra barberos, fotos y accesos al panel.'],
       servicios: ['Servicios', 'Catálogo', 'Precios y duraciones usados al sacar un turno.'],
       configuracion: ['Configuración', 'Negocio', 'Datos públicos y preferencias de Turniqo.'],
@@ -2011,6 +2022,8 @@
     setText('dash-title', info[0]);
     setText('dash-kicker', info[1]);
     setText('dash-subtitle', info[2]);
+    var subtitleEl = $('dash-subtitle');
+    if (subtitleEl) subtitleEl.hidden = !info[2];
     var newBarber = $('barber-new-btn');
     if (newBarber) newBarber.hidden = name !== 'barberos' || !isBusiness();
     var moduleIcon = $('dash-module-icon');
@@ -2940,6 +2953,10 @@
         if (name === 'chat') { loadWaChats(); updatePhoneClock(); }
       });
     }
+    $('wa-frame-color').addEventListener('input', function () {
+      applyFrameColor(this.value);
+      try { window.localStorage.setItem('turniqo_iphone_frame', this.value); } catch (e) {}
+    });
     $('wa-connect').addEventListener('click', async function () {
       var btn = this;
       $('wa-connect-error').textContent = '';
