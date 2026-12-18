@@ -486,7 +486,7 @@
     var date = new Date(rule.date + 'T00:00:00');
     var formatted = Number.isNaN(date.getTime())
       ? rule.date
-      : new Intl.DateTimeFormat('es-CO', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }).format(date);
+      : new Intl.DateTimeFormat('es-CO', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric', timeZone: 'America/Bogota' }).format(date);
     if (specialMessage) {
       specialMessage.textContent = 'Hoy es ' + formatted + (rule.label ? ' (' + rule.label + ')' : '') +
         '. Los precios de los cortes suben un ' + percent + '% por ser fecha especial.';
