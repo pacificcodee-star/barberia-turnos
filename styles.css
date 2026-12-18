@@ -2009,3 +2009,24 @@ body.has-modal { overflow: hidden; }
 .offline-text { margin: 0; color: var(--color-fg-muted); line-height: 1.6; }
 .offline-card .btn { margin-top: calc(var(--spacing) * 2); min-width: 180px; }
 @media (prefers-reduced-motion: reduce) { .offline-card { animation: none; } }
+
+/* Barra de scroll del panel: delgada, azul y con puntas redondeadas */
+html:has(.dash-body) { scrollbar-width: thin; scrollbar-color: var(--color-info) transparent; }
+html:has(.dash-body)::-webkit-scrollbar { width: 4px; height: 4px; }
+html:has(.dash-body)::-webkit-scrollbar-track { background: transparent; }
+html:has(.dash-body)::-webkit-scrollbar-thumb { background: var(--color-info); border-radius: var(--radius-full); }
+.dash-body .dash-table-wrap,
+.dash-body .dash-nav,
+.dash-body .dash-modal,
+.staff-bell-dialog .nt-list {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-info) transparent;
+}
+.dash-body .dash-table-wrap::-webkit-scrollbar,
+.dash-body .dash-nav::-webkit-scrollbar,
+.dash-body .dash-modal::-webkit-scrollbar,
+.staff-bell-dialog .nt-list::-webkit-scrollbar { width: 4px; height: 4px; }
+.dash-body .dash-table-wrap::-webkit-scrollbar-thumb,
+.dash-body .dash-nav::-webkit-scrollbar-thumb,
+.dash-body .dash-modal::-webkit-scrollbar-thumb,
+.staff-bell-dialog .nt-list::-webkit-scrollbar-thumb { background: var(--color-info); border-radius: var(--radius-full); }
