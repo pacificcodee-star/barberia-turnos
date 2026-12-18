@@ -1981,7 +1981,7 @@
     list.forEach(function (c) {
       var tr = document.createElement('tr');
       tr.appendChild(textCell(c.name || 'Cliente'));
-      tr.appendChild(textCell(c.phone ? '+57 ' + c.phone : '—'));
+      tr.appendChild(textCell(c.phone || '—'));
       tr.appendChild(textCell(String(toInt(c.count))));
       var total = textCell(money(c.total));
       total.className = 'dash-money';
