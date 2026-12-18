@@ -1243,6 +1243,23 @@
     });
   }
 
+  // Aviso de sin conexión.
+  var offlineScreen = document.getElementById('offline-screen');
+  function syncOffline() {
+    if (!offlineScreen) return;
+    offlineScreen.hidden = navigator.onLine !== false;
+  }
+  window.addEventListener('online', syncOffline);
+  window.addEventListener('offline', syncOffline);
+  var offlineRetry = document.getElementById('offline-retry');
+  if (offlineRetry) {
+    offlineRetry.addEventListener('click', function () {
+      if (navigator.onLine !== false) syncOffline();
+      else window.location.reload();
+    });
+  }
+  syncOffline();
+
   function startPolling() {
     stopPolling();
     pollTimer = window.setInterval(async function () {
