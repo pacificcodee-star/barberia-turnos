@@ -1595,8 +1595,15 @@
   }
 
   function applyFrameColor(color) {
+    var value = color || '#1c1c20';
     var phone = document.querySelector('.iphone');
-    if (phone) phone.style.setProperty('--iphone-frame', color || '#2b2b31');
+    if (phone) phone.style.setProperty('--iphone-frame', value);
+    var input = $('wa-frame-color');
+    if (input && input.value !== value) input.value = value;
+    var swatches = document.querySelectorAll('.wa-frame-swatch');
+    for (var i = 0; i < swatches.length; i++) {
+      swatches[i].classList.toggle('is-active', swatches[i].getAttribute('data-color') === value);
+    }
   }
 
   function renderWaChats() {
@@ -1677,6 +1684,11 @@
       setText('wa-chat-name', waChatLabel(waOpenChat));
       var owner = getBarber(waOpenChat.barberId);
       setText('wa-chat-sub', '+' + waOpenChat.phone + ' · ' + (owner ? owner.name : waOpenChat.barberId));
+      var headAvatar = $('wa-chat-avatar');
+      if (headAvatar) {
+        headAvatar.textContent = waOpenChat.name ? waOpenChat.name.charAt(0).toUpperCase() : waOpenChat.phone.slice(-2);
+        headAvatar.style.background = waAvatarColor(waOpenChat.id);
+      }
       renderWaMessages();
       setText('wa-chat-error', '');
       if (!silent) $('wa-chat-input').focus();
@@ -1749,7 +1761,7 @@
       var frameInput = $('wa-frame-color');
       var savedFrame = window.localStorage.getItem('turniqo_iphone_frame');
       if (frameInput && savedFrame) frameInput.value = savedFrame;
-      applyFrameColor(frameInput ? frameInput.value : '#2b2b31');
+      applyFrameColor(frameInput ? frameInput.value : '#1c1c20');
     } catch (e) {}
   }
 
@@ -2942,6 +2954,14 @@
       applyFrameColor(this.value);
       try { window.localStorage.setItem('turniqo_iphone_frame', this.value); } catch (e) {}
     });
+    var frameSwatches = document.querySelectorAll('.wa-frame-swatch');
+    for (var fs = 0; fs < frameSwatches.length; fs++) {
+      frameSwatches[fs].addEventListener('click', function () {
+        var color = this.getAttribute('data-color');
+        applyFrameColor(color);
+        try { window.localStorage.setItem('turniqo_iphone_frame', color); } catch (e) {}
+      });
+    }
     $('wa-connect').addEventListener('click', async function () {
       var btn = this;
       $('wa-connect-error').textContent = '';
