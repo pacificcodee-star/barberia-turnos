@@ -181,29 +181,53 @@
       <div class="dash-loading" id="dash-loading" hidden role="status">Cargando datos del panel...</div>
 
       <section class="dash-module" id="module-inicio" data-module-panel="inicio">
+        <div class="dash-greeting">
+          <h2 class="dash-greeting-title" id="dash-greeting">¡Hola!</h2>
+          <p class="dash-greeting-sub">Aquí tienes un resumen de tu actividad reciente.</p>
+        </div>
+
         <div class="dash-kpi-grid">
-          <article class="dash-card stat-card" data-tone="emerald">
-            <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" fill="none"><rect x="2.5" y="5" width="15" height="10" rx="2" stroke="currentColor" stroke-width="1.5"/><circle cx="10" cy="10" r="2.2" stroke="currentColor" stroke-width="1.5"/></svg></span>
-            <p class="stat-label">Ventas de hoy</p>
-            <p class="stat-value" id="kpi-today">$0</p>
+          <article class="dash-card stat-card" data-tone="blue">
+            <div class="stat-top">
+              <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="20" height="20" fill="none"><rect x="2.5" y="5" width="15" height="10" rx="2" stroke="currentColor" stroke-width="1.5"/><circle cx="10" cy="10" r="2.2" stroke="currentColor" stroke-width="1.5"/></svg></span>
+              <div class="stat-info">
+                <p class="stat-label">Ventas de hoy</p>
+                <p class="stat-value"><span id="kpi-today">$0</span><span class="stat-trend" id="kpi-today-trend" hidden></span></p>
+              </div>
+            </div>
+            <svg class="stat-spark" id="kpi-today-spark" viewBox="0 0 120 34" preserveAspectRatio="none" aria-hidden="true"></svg>
             <p class="stat-hint" id="kpi-today-note">0 ventas registradas</p>
           </article>
-          <article class="dash-card stat-card" data-tone="blue">
-            <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" fill="none"><circle cx="6" cy="6" r="2.6" stroke="currentColor" stroke-width="1.5"/><circle cx="6" cy="14" r="2.6" stroke="currentColor" stroke-width="1.5"/><path d="m8.2 7.8 8 6.4M8.2 12.2l8-6.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>
-            <p class="stat-label">Servicios realizados</p>
-            <p class="stat-value" id="kpi-served">0</p>
+          <article class="dash-card stat-card" data-tone="violet">
+            <div class="stat-top">
+              <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="20" height="20" fill="none"><circle cx="6" cy="6" r="2.6" stroke="currentColor" stroke-width="1.5"/><circle cx="6" cy="14" r="2.6" stroke="currentColor" stroke-width="1.5"/><path d="m8.2 7.8 8 6.4M8.2 12.2l8-6.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>
+              <div class="stat-info">
+                <p class="stat-label">Servicios realizados</p>
+                <p class="stat-value"><span id="kpi-served">0</span><span class="stat-trend" id="kpi-served-trend" hidden></span></p>
+              </div>
+            </div>
+            <svg class="stat-spark" id="kpi-served-spark" viewBox="0 0 120 34" preserveAspectRatio="none" aria-hidden="true"></svg>
             <p class="stat-hint">Turnos terminados hoy</p>
           </article>
-          <article class="dash-card stat-card" data-tone="red">
-            <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" fill="none"><path d="M10 3a6 6 0 1 0 6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M10 6v4l2.5 1.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-            <p class="stat-label">En espera ahora</p>
-            <p class="stat-value" id="kpi-waiting">0</p>
+          <article class="dash-card stat-card" data-tone="green">
+            <div class="stat-top">
+              <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="20" height="20" fill="none"><path d="M10 3a6 6 0 1 0 6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M10 6v4l2.5 1.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+              <div class="stat-info">
+                <p class="stat-label">En espera ahora</p>
+                <p class="stat-value"><span id="kpi-waiting">0</span></p>
+              </div>
+            </div>
             <p class="stat-hint">Clientes en la fila</p>
           </article>
-          <article class="dash-card stat-card" data-tone="violet">
-            <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="18" height="18" fill="none"><path d="M3 15.5 8 10l3.5 3 5.5-7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 6h4v4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-            <p class="stat-label">Ventas del mes</p>
-            <p class="stat-value" id="kpi-month">$0</p>
+          <article class="dash-card stat-card" data-tone="amber">
+            <div class="stat-top">
+              <span class="stat-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="20" height="20" fill="none"><path d="M3 15.5 8 10l3.5 3 5.5-7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 6h4v4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+              <div class="stat-info">
+                <p class="stat-label">Ventas del mes</p>
+                <p class="stat-value"><span id="kpi-month">$0</span><span class="stat-trend" id="kpi-month-trend" hidden></span></p>
+              </div>
+            </div>
+            <svg class="stat-spark" id="kpi-month-spark" viewBox="0 0 120 34" preserveAspectRatio="none" aria-hidden="true"></svg>
             <p class="stat-hint" id="kpi-month-note">Ticket promedio $0</p>
           </article>
         </div>
@@ -215,13 +239,31 @@
                 <span class="head-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="16" height="16" fill="none"><path d="M3 16V9M8 16V4M13 16v-5M18 16V7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
                 <h2 class="dash-card-title" id="chart-title">Ventas de los últimos 7 días</h2>
               </div>
-              <span class="badge-soft gold" id="chart-total">$0</span>
+              <div class="chart-periods" role="group" aria-label="Periodo de la gráfica">
+                <button type="button" class="chart-period is-active" data-days="7">7D</button>
+                <button type="button" class="chart-period" data-days="30">30D</button>
+                <button type="button" class="chart-period" data-days="90">90D</button>
+                <button type="button" class="chart-period" data-days="365">1A</button>
+              </div>
             </div>
             <div class="dash-card-body">
               <div id="earnings-chart" class="dash-chart chart-box" role="img" aria-labelledby="chart-title"></div>
               <details class="dash-chart-data" id="chart-data">
                 <summary>Ver datos de la gráfica</summary>
               </details>
+            </div>
+          </article>
+
+          <article class="dash-card dash-card-split" id="distribution-card">
+            <div class="dash-card-head">
+              <div class="dash-card-heading">
+                <span class="head-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="16" height="16" fill="none"><path d="M10 2.5a7.5 7.5 0 1 0 7.5 7.5H10V2.5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M13 2.9A7.5 7.5 0 0 1 17.1 7H13V2.9Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></span>
+                <h2 class="dash-card-title">Distribución</h2>
+              </div>
+            </div>
+            <div class="dash-card-body dist-body">
+              <div class="dist-donut" id="dist-donut"></div>
+              <ul class="dist-legend" id="dist-legend"></ul>
             </div>
           </article>
 

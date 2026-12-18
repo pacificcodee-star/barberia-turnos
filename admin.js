@@ -456,11 +456,47 @@
     }
   }
 
+  function sparkPath(values) {
+    var width = 120, height = 34, pad = 3;
+    var max = Math.max.apply(null, values.concat([1]));
+    var step = values.length > 1 ? (width - pad * 2) / (values.length - 1) : 0;
+    return values.map(function (v, i) {
+      var x = pad + i * step;
+      var y = height - pad - (v / max) * (height - pad * 2);
+      return (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1);
+    }).join(' ');
+  }
+
+  function renderSpark(id, values, color) {
+    var el = $(id);
+    if (!el) return;
+    var path = sparkPath(values);
+    el.innerHTML = path ? '<path d="' + path + '" class="spark-line" style="stroke:' + color + '"></path>' : '';
+  }
+
+  function setTrend(id, percent) {
+    var el = $(id);
+    if (!el) return;
+    if (percent === null || percent === undefined) { el.hidden = true; return; }
+    el.hidden = false;
+    el.className = 'stat-trend' + (percent < 0 ? ' is-down' : '');
+    el.textContent = (percent < 0 ? '↓ ' : '↑ ') + (percent > 0 ? '+' : '') + percent + '%';
+  }
+
+  function percentChange(current, previous) {
+    if (!previous) return current > 0 ? 100 : null;
+    return Math.round(((current - previous) / previous) * 100);
+  }
+
   function renderKpis() {
     var now = new Date();
     var sales = scopedSales();
     var today = sales.filter(function (s) { return isSameDay(s.at, now); });
     var month = sales.filter(function (s) { return isSameMonth(s.at, now); });
+    var yesterday = sales.filter(function (s) { return isSameDay(s.at, new Date(now.getTime() - 86400000)); });
+    var prevMonthDate = new Date(now.getTime());
+    prevMonthDate.setMonth(prevMonthDate.getMonth() - 1);
+    var prevMonth = sales.filter(function (s) { return isSameMonth(s.at, prevMonthDate) && !isSameMonth(s.at, now); });
     var ids = isBusiness()
       ? configBarbers().map(function (b) { return b.id; })
       : [currentUser().barberId].filter(Boolean);
@@ -474,6 +510,25 @@
     if (waitingEl) waitingEl.textContent = String(waiting);
     setText('kpi-today-note', today.length + (today.length === 1 ? ' venta registrada' : ' ventas registradas'));
     setText('kpi-month-note', 'Ticket promedio ' + (today.length ? money(sumSales(today) / today.length) : '$0'));
+
+    var user = currentUser();
+    var firstName = String(user.name || user.username || '').split(/\s+/)[0];
+    setText('dash-greeting', '¡Hola' + (firstName ? ', ' + firstName : '') + '! 👋');
+
+    setTrend('kpi-today-trend', percentChange(sumSales(today), sumSales(yesterday)));
+    setTrend('kpi-served-trend', percentChange(today.length, yesterday.length));
+    setTrend('kpi-month-trend', percentChange(sumSales(month), sumSales(prevMonth)));
+
+    var week = lastDays(7);
+    var salesSeries = week.map(function (day) {
+      return sumSales(sales.filter(function (s) { return isSameDay(s.at, day.date); }));
+    });
+    var servedSeries = week.map(function (day) {
+      return sales.filter(function (s) { return isSameDay(s.at, day.date); }).length;
+    });
+    renderSpark('kpi-today-spark', salesSeries, '#2563eb');
+    renderSpark('kpi-served-spark', servedSeries, '#7c3aed');
+    renderSpark('kpi-month-spark', salesSeries, '#d97706');
   }
 
   function renderQueueStatus() {
@@ -652,11 +707,67 @@
     return result;
   }
 
+  // Dona de distribución de servicios del mes.
+  function renderDistribution() {
+    var host = $('dist-donut');
+    var legend = $('dist-legend');
+    if (!host || !legend) return;
+    var now = new Date();
+    var map = {};
+    scopedSales().filter(function (s) { return isSameMonth(s.at, now); }).forEach(function (s) {
+      var key = s.service || 'Sin servicio';
+      map[key] = (map[key] || 0) + 1;
+    });
+    var entries = Object.keys(map)
+      .map(function (key) { return { name: key, count: map[key] }; })
+      .sort(function (a, b) { return b.count - a.count; })
+      .slice(0, 4);
+    var total = entries.reduce(function (sum, item) { return sum + item.count; }, 0);
+    var colors = ['#2563eb', '#8b5cf6', '#06b6d4', '#f59e0b'];
+    legend.innerHTML = '';
+    if (!total) {
+      host.innerHTML = '<p class="dist-empty">Sin ventas este mes.</p>';
+      return;
+    }
+    var radius = 42;
+    var circumference = 2 * Math.PI * radius;
+    var offset = 0;
+    var segments = entries.map(function (item, index) {
+      var fraction = item.count / total;
+      var seg = '<circle class="dist-seg" cx="60" cy="60" r="' + radius + '" fill="none" stroke="' + colors[index] + '" stroke-width="14" stroke-dasharray="' + (fraction * circumference).toFixed(2) + ' ' + circumference.toFixed(2) + '" stroke-dashoffset="' + (-offset * circumference).toFixed(2) + '" transform="rotate(-90 60 60)" style="animation-delay:' + (index * 0.12) + 's"></circle>';
+      offset += fraction;
+      return seg;
+    }).join('');
+    host.innerHTML = '<svg viewBox="0 0 120 120" class="dist-svg" aria-hidden="true">' +
+      '<circle cx="60" cy="60" r="' + radius + '" fill="none" stroke="var(--color-surface-3)" stroke-width="14"></circle>' +
+      segments +
+      '<text x="60" y="58" text-anchor="middle" class="dist-center-value">' + total + '</text>' +
+      '<text x="60" y="72" text-anchor="middle" class="dist-center-label">servicios</text>' +
+      '</svg>';
+    entries.forEach(function (item, index) {
+      var li = document.createElement('li');
+      var dot = document.createElement('span');
+      dot.className = 'dist-dot';
+      dot.style.background = colors[index];
+      var name = document.createElement('span');
+      name.className = 'dist-name';
+      name.textContent = item.name;
+      var pct = document.createElement('strong');
+      pct.className = 'dist-pct';
+      pct.textContent = Math.round((item.count / total) * 100) + '%';
+      li.appendChild(dot); li.appendChild(name); li.appendChild(pct);
+      legend.appendChild(li);
+    });
+  }
+
+  var chartPeriod = 7;
+
   function renderChart() {
     var host = $('earnings-chart');
     if (!host) return;
 
-    var days = lastDays(7);
+    setText('chart-title', chartPeriod === 365 ? 'Ventas del último año' : 'Ventas de los últimos ' + chartPeriod + ' días');
+    var days = lastDays(chartPeriod);
     var sales = scopedSales();
     var data = days.map(function (day) {
       return {
@@ -704,11 +815,13 @@
     })(points);
     var area = line + ' L ' + x(data.length - 1).toFixed(1) + ' ' + (pad.top + plotH) + ' L ' + x(0).toFixed(1) + ' ' + (pad.top + plotH) + ' Z';
 
-    var dots = data.map(function (d, i) {
+    var dots = data.length > 14 ? '' : data.map(function (d, i) {
       return '<circle class="dash-chart-dot" cx="' + x(i).toFixed(1) + '" cy="' + y(d.value).toFixed(1) + '" r="4"><title>' + escapeHtml(d.label) + ': ' + escapeHtml(money(d.value)) + '</title></circle>';
     }).join('');
 
+    var labelEvery = data.length > 12 ? Math.ceil(data.length / 6) : 1;
     var labels = data.map(function (d, i) {
+      if (i % labelEvery !== 0 && i !== data.length - 1) return '';
       return '<text class="dash-chart-label" x="' + x(i).toFixed(1) + '" y="' + (height - 12) + '" text-anchor="middle">' + escapeHtml(d.label) + '</text>';
     }).join('');
 
@@ -724,14 +837,16 @@
         dots + labels +
       '</svg>';
 
-    setText('chart-total', money(sumSales(data.map(function (d) { return { price: d.value }; }))));
-
     var details = $('chart-data');
     if (details) {
-      var rows = data.map(function (d) {
-        return '<tr><th scope="row">' + escapeHtml(d.label) + '</th><td>' + escapeHtml(money(d.value)) + '</td></tr>';
-      }).join('');
-      details.innerHTML = '<summary>Ver datos de la gráfica</summary><table><thead><tr><th scope="col">Día</th><th scope="col">Ganancia</th></tr></thead><tbody>' + rows + '</tbody></table>';
+      if (data.length > 31) {
+        details.innerHTML = '<summary>Ver datos de la gráfica</summary><p class="dash-chart-note">Demasiados días para listarlos. Cambia a 7D, 30D o 90D para ver el detalle.</p>';
+      } else {
+        var rows = data.map(function (d) {
+          return '<tr><th scope="row">' + escapeHtml(d.label) + '</th><td>' + escapeHtml(money(d.value)) + '</td></tr>';
+        }).join('');
+        details.innerHTML = '<summary>Ver datos de la gráfica</summary><table><thead><tr><th scope="col">Día</th><th scope="col">Ganancia</th></tr></thead><tbody>' + rows + '</tbody></table>';
+      }
     }
   }
 
@@ -2021,6 +2136,7 @@
       if (isBusiness()) { renderQueueStatus(); renderTodayTurns(); }
       renderLastSales();
       renderTopServices();
+      renderDistribution();
       loadTurnHistory();
     } catch (err) {
       console.error('No se pudo renderizar el módulo ' + name, err);
@@ -2077,6 +2193,7 @@
       if (isBusiness()) { renderQueueStatus(); renderTodayTurns(); }
       renderLastSales();
       renderTopServices();
+      renderDistribution();
     } else if (currentModule === 'turnos') {
       renderTurnos();
     } else if (currentModule === 'reportes') {
@@ -3203,6 +3320,16 @@
         handleError(err, 'No se pudo guardar la configuración.');
       } finally { setBusy($('config-save'), false); }
     });
+
+    var periodBtns = document.querySelectorAll('.chart-period');
+    for (var cp = 0; cp < periodBtns.length; cp++) {
+      periodBtns[cp].addEventListener('click', function () {
+        chartPeriod = toInt(this.getAttribute('data-days')) || 7;
+        var btns = document.querySelectorAll('.chart-period');
+        for (var k = 0; k < btns.length; k++) btns[k].classList.toggle('is-active', btns[k] === this);
+        renderChart();
+      });
+    }
 
     $('report-range').addEventListener('change', function () {
       reportPage = 1;
