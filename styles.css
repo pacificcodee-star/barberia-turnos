@@ -1332,6 +1332,24 @@ body.has-modal { overflow: hidden; }
 .barber-money { display: block; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .barber-money.is-pending { color: var(--color-danger); }
 .barber-row-actions { flex-wrap: nowrap; }
+/* En móvil la tabla de barberos pasa a tarjetas apiladas */
+@media (max-width: 720px) {
+  .barber-table { min-inline-size: 0; }
+  .barber-table thead { display: none; }
+  .barber-table tbody { display: grid; gap: 10px; padding: 10px; }
+  .barber-table tbody tr {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px;
+    padding: 12px 14px; border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg); background: var(--color-surface);
+  }
+  .barber-table td { padding: 0; border: 0; }
+  .barber-table td:first-child { flex: 1 1 100%; }
+  .barber-table td:last-child { flex: 1 1 100%; justify-content: flex-end; }
+  .barber-table .barber-cell { min-inline-size: 0; }
+  .barber-toolbar { align-items: stretch; }
+  .barber-search { flex: 1 1 100%; }
+  .dash-body .dash-modal { padding: 16px; }
+}
 .dash-icon-btn.is-gold { color: var(--color-gold); border-color: color-mix(in srgb, var(--color-gold) 45%, var(--color-border)); }
 .dash-icon-btn.is-warn { color: var(--color-amber); border-color: color-mix(in srgb, var(--color-amber) 40%, var(--color-border)); }
 .dash-icon-btn.is-danger { color: var(--color-danger); border-color: color-mix(in srgb, var(--color-danger) 35%, var(--color-border)); }
