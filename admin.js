@@ -1572,6 +1572,29 @@
     return date.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Bogota' });
   }
 
+  var WA_AVATAR_COLORS = ['#d9d3f0', '#cde7f0', '#f0d5cd', '#d8e8c8', '#f0e6c8', '#f3d3e6'];
+
+  function waAvatarColor(id) {
+    var sum = 0;
+    var text = String(id || '');
+    for (var i = 0; i < text.length; i++) sum += text.charCodeAt(i);
+    return WA_AVATAR_COLORS[sum % WA_AVATAR_COLORS.length];
+  }
+
+  function waDayKey(value) {
+    var date = new Date(value);
+    if (isNaN(date.getTime())) return '';
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
+  }
+
+  function waDayLabel(value) {
+    var key = waDayKey(value);
+    if (!key) return '';
+    if (key === waDayKey(new Date())) return 'Hoy';
+    if (key === waDayKey(Date.now() - 86400000)) return 'Ayer';
+    return new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', day: 'numeric', month: 'short' }).format(new Date(value));
+  }
+
   function updatePhoneClock() {
     var el = $('wa-phone-clock');
     if (!el) return;
@@ -1592,6 +1615,7 @@
 
       var avatar = document.createElement('span');
       avatar.className = 'wa-avatar';
+      avatar.style.background = waAvatarColor(chat.id);
       avatar.textContent = chat.name ? chat.name.charAt(0).toUpperCase() : chat.phone.slice(-2);
 
       var info = document.createElement('div');
@@ -1619,7 +1643,13 @@
       del.innerHTML = '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" aria-hidden="true"><path d="M4 6h12M8 6V4.5A1.5 1.5 0 0 1 9.5 3h1A1.5 1.5 0 0 1 12 4.5V6m-6.5 0 .7 9a1.5 1.5 0 0 0 1.5 1.4h4.6a1.5 1.5 0 0 0 1.5-1.4l.7-9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
       del.addEventListener('click', function (e) { e.stopPropagation(); deleteWaChat(chat); });
 
-      li.appendChild(avatar); li.appendChild(info); li.appendChild(del);
+      li.appendChild(avatar); li.appendChild(info);
+      if (chat.last && chat.last.dir === 'in') {
+        var dot = document.createElement('span');
+        dot.className = 'wa-chat-dot';
+        li.appendChild(dot);
+      }
+      li.appendChild(del);
       li.addEventListener('click', function () { openWaChat(chat.id); });
       list.appendChild(li);
     });
@@ -1676,7 +1706,16 @@
       note.textContent = 'Sin mensajes todavía.';
       wrap.appendChild(note);
     }
+    var lastDay = '';
     list.forEach(function (msg) {
+      var dayKey = waDayKey(msg.at);
+      if (dayKey && dayKey !== lastDay) {
+        lastDay = dayKey;
+        var sep = document.createElement('p');
+        sep.className = 'wa-date';
+        sep.textContent = waDayLabel(msg.at);
+        wrap.appendChild(sep);
+      }
       var bubble = document.createElement('div');
       bubble.className = 'wa-bubble ' + (msg.dir === 'out' ? 'is-out' : 'is-in');
       var text = document.createElement('p');
