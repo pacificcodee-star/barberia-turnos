@@ -1598,8 +1598,6 @@
     var value = color || '#1c1c20';
     var phone = document.querySelector('.iphone');
     if (phone) phone.style.setProperty('--iphone-frame', value);
-    var input = $('wa-frame-color');
-    if (input && input.value !== value) input.value = value;
     var swatches = document.querySelectorAll('.wa-frame-swatch');
     for (var i = 0; i < swatches.length; i++) {
       swatches[i].classList.toggle('is-active', swatches[i].getAttribute('data-color') === value);
@@ -1758,10 +1756,8 @@
     loadWaChats();
     updatePhoneClock();
     try {
-      var frameInput = $('wa-frame-color');
       var savedFrame = window.localStorage.getItem('turniqo_iphone_frame');
-      if (frameInput && savedFrame) frameInput.value = savedFrame;
-      applyFrameColor(frameInput ? frameInput.value : '#1c1c20');
+      applyFrameColor(savedFrame || '#1c1c20');
     } catch (e) {}
   }
 
@@ -2950,10 +2946,6 @@
         if (name === 'chat') { loadWaChats(); updatePhoneClock(); }
       });
     }
-    $('wa-frame-color').addEventListener('input', function () {
-      applyFrameColor(this.value);
-      try { window.localStorage.setItem('turniqo_iphone_frame', this.value); } catch (e) {}
-    });
     var frameSwatches = document.querySelectorAll('.wa-frame-swatch');
     for (var fs = 0; fs < frameSwatches.length; fs++) {
       frameSwatches[fs].addEventListener('click', function () {

@@ -1818,7 +1818,6 @@ body.has-modal { overflow: hidden; }
 .wa-frame-swatch { width: 20px; height: 20px; padding: 0; border: 1px solid rgba(0, 0, 0, 0.18); border-radius: 50%; background: var(--sw); cursor: pointer; transition: transform .15s ease, box-shadow .15s ease; }
 .wa-frame-swatch:hover { transform: scale(1.1); }
 .wa-frame-swatch.is-active { box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-accent); }
-.wa-frame-color { width: 34px; height: 28px; padding: 2px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface); cursor: pointer; }
 .iphone {
   --iphone-frame: #2b2b31;
   position: relative;
