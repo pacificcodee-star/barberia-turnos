@@ -1578,12 +1578,12 @@ body.has-modal { overflow: hidden; }
 
 .dash-body .dash-main { padding: 0 clamp(18px, 4vw, 32px) 48px; }
 .dash-body .dash-topbar {
-  position: sticky; top: 0; z-index: 20; align-items: center;
-  margin-bottom: 18px; padding: 8px 0;
-  background: color-mix(in srgb, var(--color-bg) 88%, transparent);
-  -webkit-backdrop-filter: saturate(1.4) blur(12px);
-  backdrop-filter: saturate(1.4) blur(12px);
-  border-bottom: 1px solid var(--color-border);
+  position: static; z-index: auto; align-items: center;
+  margin-bottom: 14px; padding: 6px 0;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-bottom: 0;
 }
 .dash-body .dash-topbar .section-kicker { display: none; }
 .dash-body .dash-topbar-sub { margin: 2px 0 0; font-size: .8rem; line-height: 1.45; }
