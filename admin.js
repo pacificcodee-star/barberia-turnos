@@ -2303,6 +2303,32 @@
       reportes: ['Reportes', 'Ventas', 'Consulta el detalle de los turnos terminados.']
     };
     var info = titles[name] || titles.inicio;
+    // Encabezado de cada módulo con su icono, título y subtítulo.
+    var heads = document.querySelectorAll('[data-module-head]');
+    for (var h = 0; h < heads.length; h++) {
+      var headSection = heads[h].closest('.dash-module');
+      var modName = headSection ? headSection.getAttribute('data-module-panel') : '';
+      var modInfo = titles[modName] || titles.inicio;
+      var navIcon = document.querySelector('.dash-nav-item[data-module="' + modName + '"] svg');
+      heads[h].innerHTML = '';
+      if (navIcon) {
+        var iconWrap = document.createElement('span');
+        iconWrap.className = 'module-head-icon';
+        iconWrap.setAttribute('aria-hidden', 'true');
+        iconWrap.appendChild(navIcon.cloneNode(true));
+        heads[h].appendChild(iconWrap);
+      }
+      var headText = document.createElement('div');
+      var headTitle = document.createElement('h2');
+      headTitle.className = 'module-head-title';
+      headTitle.textContent = modInfo[0];
+      var headSub = document.createElement('p');
+      headSub.className = 'module-head-sub';
+      headSub.textContent = modInfo[2] || '';
+      headText.appendChild(headTitle);
+      headText.appendChild(headSub);
+      heads[h].appendChild(headText);
+    }
     currentModule = name;
     if (name === 'turnos') lastTurnFocus = '';
     if (name !== 'barberos') closeBarberForm();
