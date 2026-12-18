@@ -1723,7 +1723,7 @@ body.has-modal { overflow: hidden; }
     padding: 6px;
     border: 1px solid rgba(148, 148, 148, 0.45);
     border-radius: var(--radius-full);
-    background: rgba(255, 255, 255, 0.3);
+    background: rgba(255, 255, 255, 0.42);
     -webkit-backdrop-filter: blur(30px) saturate(180%);
     backdrop-filter: blur(30px) saturate(180%);
     box-shadow: 0 10px 40px rgba(27, 24, 20, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.5);
@@ -1757,7 +1757,8 @@ body.has-modal { overflow: hidden; }
   }
   .dash-body .dash-nav-item svg { width: 22px; height: 22px; }
   .dash-body .dash-nav-item.is-active::before { display: none; }
-  .dash-body .dash-nav-item.is-active { background: transparent; color: #fff; }
+  .dash-body .dash-nav-item { transition: color .12s ease; }
+  .dash-body .dash-nav-item.is-active { background: transparent; color: #fff; transition-delay: .25s; }
   .dash-body .dash-nav-item.is-active svg { animation: nav-pop 0.35s var(--ease-out); }
   .dash-body .dash-sidebar-foot {
     position: fixed; left: 0; right: 0; top: 0; z-index: 55;
