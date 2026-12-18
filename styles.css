@@ -1112,7 +1112,8 @@ body.modal-open { overflow: hidden; }
 .dash-topbar-sub { color: var(--color-fg-muted); line-height: 1.6; max-width: 42rem; }
 .dash-topbar-actions { display: flex; align-items: center; gap: calc(var(--spacing) * 3); flex-wrap: wrap; }
 .dash-live { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-full); background: var(--color-surface); color: var(--color-fg-muted); font-size: var(--text-xs); font-weight: 600; }
-.dash-clock { display: inline-flex; align-items: center; margin: 0; padding: 6px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-full); background: var(--color-surface); color: var(--color-fg); font-size: var(--text-sm); font-weight: 700; font-variant-numeric: tabular-nums; }
+.dash-clock { display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 6px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-full); background: var(--color-surface); color: var(--color-fg); font-size: var(--text-sm); font-weight: 700; font-variant-numeric: tabular-nums; }
+.dash-clock-date { font-weight: 600; color: var(--color-fg-muted); }
 .dash-global-error { margin-bottom: calc(var(--spacing) * 5); padding: 12px 16px; border: 1px solid var(--color-danger); border-radius: var(--radius-md); background: var(--color-danger-soft); color: var(--color-danger); font-size: var(--text-sm); font-weight: 600; }
 .dash-global-error.is-success { border-color: var(--color-success); background: var(--color-success-soft); color: var(--color-success); }
 .dash-loading { margin-bottom: calc(var(--spacing) * 5); padding: 12px 16px; border-radius: var(--radius-md); background: var(--color-surface-2); color: var(--color-fg-muted); font-size: var(--text-sm); }
@@ -1526,7 +1527,11 @@ body.has-modal { overflow: hidden; }
   .dash-body .dash-nav-section { flex-direction: row; gap: 4px; }
   .dash-body .dash-nav-title { display: none; }
   .dash-body .dash-sidebar-foot { padding: 10px 4px 0; }
-  .dash-body .dash-topbar { padding: 8px 0; }
+  .dash-body .dash-topbar { padding: 4px 0; }
+  .dash-body .dash-topbar-actions { gap: 6px; }
+  .dash-body .dash-topbar-actions .btn { min-height: 30px; padding: 4px 10px; font-size: .76rem; }
+  .dash-body .dash-topbar-actions .dash-live { padding: 3px 8px; }
+  .dash-body .dash-topbar-actions .dash-clock { gap: 5px; padding: 3px 8px; font-size: .68rem; }
 }
 
 /* Menú lateral contraíble (estado guardado en localStorage) */

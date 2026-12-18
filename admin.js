@@ -3092,13 +3092,18 @@
     bindEvents();
     setUnavailabilityRanges();
     applySidebarState(isSidebarCollapsed(), false);
-    var clockEl = $('dash-clock');
-    if (clockEl) {
+    var clockTimeEl = $('dash-clock-time');
+    var clockDateEl = $('dash-clock-date');
+    if (clockTimeEl || clockDateEl) {
+      var timeFmt = new Intl.DateTimeFormat('es-CO', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, timeZone: 'America/Bogota' });
+      var shortDateFmt = new Intl.DateTimeFormat('es-CO', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'America/Bogota' });
       var tickClock = function () {
-        clockEl.textContent = new Intl.DateTimeFormat('es-CO', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'America/Bogota' }).format(new Date());
+        var now = new Date();
+        if (clockTimeEl) clockTimeEl.textContent = timeFmt.format(now);
+        if (clockDateEl) clockDateEl.textContent = shortDateFmt.format(now);
       };
       tickClock();
-      window.setInterval(tickClock, 15000);
+      window.setInterval(tickClock, 1000);
     }
     var saved = readSession();
     if (!saved) { showLogin(''); return; }
