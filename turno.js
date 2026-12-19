@@ -49,6 +49,22 @@
   var btnRenovar = document.getElementById('btn-renovar');
   var btnCancelar = document.getElementById('btn-cancelar');
   var tError = document.getElementById('t-error');
+  var noticeModal = document.getElementById('notice-modal');
+  var noticeTitle = document.getElementById('notice-title');
+  var noticeMessage = document.getElementById('notice-message');
+  var noticeClose = document.getElementById('notice-close');
+
+  function openNotice(title, message) {
+    if (!noticeModal) return;
+    if (noticeTitle) noticeTitle.textContent = title;
+    if (noticeMessage) noticeMessage.textContent = message;
+    noticeModal.hidden = false;
+    if (noticeClose) noticeClose.focus();
+  }
+  function closeNotice() { if (noticeModal) noticeModal.hidden = true; }
+  if (noticeClose) noticeClose.addEventListener('click', closeNotice);
+  if (noticeModal) noticeModal.addEventListener('click', function (e) { if (e.target === noticeModal) closeNotice(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && noticeModal && !noticeModal.hidden) closeNotice(); });
 
   function toInt(v) { var n = Number(v); return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0; }
   function cleanCode(v) { return String(v || '').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 24); }
@@ -281,7 +297,12 @@
         try { localStorage.removeItem(MY_TURN_KEY); } catch (e) {}
         window.location.href = 'index.html';
       } catch (e) {
-        if (tError) tError.textContent = e.message || 'No se pudo cancelar el turno.';
+        if (e && e.status === 409) {
+          openNotice('Ups', 'Ya no se puede realizar esta acción, ha pasado el tiempo.');
+          refresh();
+        } else if (tError) {
+          tError.textContent = (e && e.message) || 'No se pudo cancelar el turno.';
+        }
       } finally { btnCancelar.disabled = false; }
     });
   }
@@ -307,7 +328,12 @@
         }
         await refresh();
       } catch (e) {
-        if (tError) tError.textContent = e.message || 'No se pudo renovar el turno.';
+        if (e && e.status === 409) {
+          openNotice('Ups', 'Ya no se puede realizar esta acción, ha pasado el tiempo.');
+          refresh();
+        } else if (tError) {
+          tError.textContent = (e && e.message) || 'No se pudo renovar el turno.';
+        }
       } finally { btnRenovar.disabled = false; }
     });
   }
