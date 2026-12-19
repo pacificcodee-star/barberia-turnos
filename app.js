@@ -895,10 +895,11 @@
       if (bs.waiting[i].number === mine.number) { waitingIndex = i; waitingItem = bs.waiting[i]; break; }
     }
     var activeTurn = waitingIndex >= 0 || bs.currentNumber === mine.number;
-    var confirmedTurn = (waitingItem && waitingItem.confirmed === true) ||
-      (bs.currentNumber === mine.number && bs.currentStatus === 'atendiendo');
-    if (btnCancelTurn) btnCancelTurn.hidden = !activeTurn || confirmedTurn;
-    if (btnReassignTurn) btnReassignTurn.hidden = !activeTurn || confirmedTurn;
+    // Solo se bloquea cuando ya es su turno en la silla; confirmado y esperando todavía puede cancelar o renovar.
+    var inChairTurn = bs.currentNumber === mine.number &&
+      (bs.currentStatus === 'atendiendo' || bs.currentStatus === 'acercandose');
+    if (btnCancelTurn) btnCancelTurn.hidden = !activeTurn || inChairTurn;
+    if (btnReassignTurn) btnReassignTurn.hidden = !activeTurn || inChairTurn;
     if (btnConfirmTurn) btnConfirmTurn.hidden = !activeTurn || !waitingItem || waitingItem.confirmed === true || !waitingItem.confirmRequestedAt;
 
     if (bs.currentNumber === mine.number) {
