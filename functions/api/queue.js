@@ -663,6 +663,7 @@ async function handleQueuePost(context) {
     let client = '';
     let service = '';
     let phone = '';
+    let inChair = false;
     if (waiting) {
       if (waiting.confirmed === true) return json(state, 200);
       waiting.confirmed = true;
@@ -684,6 +685,7 @@ async function handleQueuePost(context) {
         barber.currentCode = waiting.code || '';
         barber.currentStatus = 'acercandose';
         barber.approachAt = new Date().toISOString();
+        inChair = true;
       }
     } else if (cleanCode(barber.currentCode) === code && barber.currentNumber > 0) {
       if (barber.currentStatus === 'atendiendo') return json(state, 200);
@@ -692,6 +694,7 @@ async function handleQueuePost(context) {
       client = String((barber.currentName || '') + ' ' + (barber.currentLastName || '')).trim();
       service = barber.currentService || '';
       phone = barber.currentPhone || '';
+      inChair = true;
     } else {
       if (await codeAttemptsExceeded(env, request)) return json({ error: 'Demasiados intentos. Espera unos minutos.' }, 429);
       return json({ error: 'No encontramos ese turno.' }, 404);
@@ -699,15 +702,19 @@ async function handleQueuePost(context) {
     await writeState(env, state);
     await addStaffNotice(env, { type: 'confirm', actor: 'cliente', barberId, number, code, client, service });
     wakeNotifier(context, env);
-    const barberMeta = (config.barbers || []).find((item) => item.id === barberId) || {};
-    await sendWhatsApp(context, env, phone, turnApproachMessage({
-      businessName: config.businessName,
-      address: config.address,
-      barber: barberMeta.name || '',
-      service: service,
-      number: number,
-      code: code
-    }), { type: 'approach', code, instance: barberMeta.whatsappInstance || '' });
+    // Solo avisamos que puede acercarse cuando de verdad es su turno y ya confirmó.
+    // Si confirmó mientras esperaba, el aviso sale al pasar a la silla (worker o acciones de la fila).
+    if (inChair) {
+      const barberMeta = (config.barbers || []).find((item) => item.id === barberId) || {};
+      await sendWhatsApp(context, env, phone, turnApproachMessage({
+        businessName: config.businessName,
+        address: config.address,
+        barber: barberMeta.name || '',
+        service: service,
+        number: number,
+        code: code
+      }), { type: 'approach', code, instance: barberMeta.whatsappInstance || '' });
+    }
     return json(state, 200);
   }
 
@@ -761,9 +768,8 @@ async function handleQueuePost(context) {
       if (promoted) {
         await notifyApproach(context, env, barberId, cancelConfig, promoted);
       } else {
-        const nextWaiting = ((state.barbers[barberId] || {}).waiting || [])[0];
-        if (nextWaiting && nextWaiting.confirmed === true) await notifyApproach(context, env, barberId, cancelConfig, nextWaiting);
-        else await promptFirstWaiting(context, env, barberId, state, cancelConfig);
+        // Si la silla sigue ocupada no se avisa todavía: el aviso sale cuando pase a la silla.
+        await promptFirstWaiting(context, env, barberId, state, cancelConfig);
       }
       return json(state, 200);
     }
@@ -815,9 +821,8 @@ async function handleQueuePost(context) {
     if (promoted) {
       await notifyApproach(context, env, barberId, renewConfig, promoted);
     } else {
-      const nextWaiting = ((state.barbers[barberId] || {}).waiting || [])[0];
-      if (nextWaiting && nextWaiting.confirmed === true) await notifyApproach(context, env, barberId, renewConfig, nextWaiting);
-      else await promptFirstWaiting(context, env, barberId, state, renewConfig);
+      // Si la silla sigue ocupada no se avisa todavía: el aviso sale cuando pase a la silla.
+      await promptFirstWaiting(context, env, barberId, state, renewConfig);
     }
     return json({ state: state, number: nextNumber, code: newCode }, 200);
   }
@@ -914,7 +919,7 @@ async function handleQueuePost(context) {
     barber.currentCode = '';
     barber.currentStatus = '';
     barber.approachAt = '';
-    promoteConfirmed(barber);
+    const promoted = promoteConfirmed(barber);
     await writeState(env, state);
     if (missed.code) await recordTurn(env, { id: missed.code, status: 'no_asistio', by: 'equipo' });
     await addStaffNotice(env, Object.assign({ type: 'noshow', actor: 'equipo', barberId }, missed));
@@ -922,6 +927,7 @@ async function handleQueuePost(context) {
     const noShowConfig = await readConfig(env);
     const noShowBarber = (noShowConfig.barbers || []).find((item) => item.id === barberId) || {};
     await sendWhatsApp(context, env, missed.phone, turnNoShowMessage({ name: missed.client, number: missed.number }), { type: 'noshow', code: missed.code, instance: noShowBarber.whatsappInstance || '' });
+    if (promoted) await notifyApproach(context, env, barberId, noShowConfig, promoted);
     return json(state, 200);
   }
 
@@ -933,6 +939,7 @@ async function handleQueuePost(context) {
 
     const barber = state.barbers[barberId] || null;
     let removedInfo = null;
+    let promoted = null;
 
     if (barber && code) {
       const found = removeTurn(state, barberId, code);
@@ -943,7 +950,7 @@ async function handleQueuePost(context) {
           name: String((found.item.name || '') + ' ' + (found.item.lastName || '')).trim(),
           service: found.item.service || ''
         };
-        promoteConfirmed(barber);
+        promoted = promoteConfirmed(barber);
       }
     }
 
@@ -987,6 +994,11 @@ async function handleQueuePost(context) {
         notifyClient: true
       });
       wakeNotifier(context, env);
+    }
+
+    if (promoted) {
+      const deleteConfig = await readConfig(env);
+      await notifyApproach(context, env, barberId, deleteConfig, promoted);
     }
 
     if (!removedInfo && !noticesRemoved) return json({ error: 'No encontramos ese turno.' }, 404);
