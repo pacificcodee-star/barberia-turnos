@@ -82,6 +82,10 @@
   var specialMessage = document.getElementById('special-message');
   var specialClose = document.getElementById('special-close');
   var specialShown = false;
+  var noticeModal = document.getElementById('notice-modal');
+  var noticeTitle = document.getElementById('notice-title');
+  var noticeMessage = document.getElementById('notice-message');
+  var noticeClose = document.getElementById('notice-close');
 
   var lookupForm = document.getElementById('lookup-form');
   var lookupCodeInput = document.getElementById('lookup-code');
@@ -597,6 +601,7 @@
       state = await apiPost({ action: 'cancel', barberId: mine.barberId, code: mine.code });
       saveLocal(state);
     } catch (e) {
+      if (e && e.status === 409) { closeConfirm(); showExpiredNotice(); setBusy(btnCancelTurn, false); return; }
       if (e && e.status) { showConfirmError(e.message); setBusy(btnCancelTurn, false); return; }
       var local = loadLocal();
       if (!removeTurnFromState(local, mine.barberId, mine.code)) {
@@ -638,6 +643,7 @@
         code: cleanCode(data.code) || newCode
       });
     } catch (e) {
+      if (e && e.status === 409) { closeConfirm(); showExpiredNotice(); setBusy(btnReassignTurn, false); return; }
       if (e && e.status) { showConfirmError(e.message); setBusy(btnReassignTurn, false); return; }
       var local = loadLocal();
       var item = removeTurnFromState(local, mine.barberId, mine.code);
@@ -689,6 +695,19 @@
     confirmModal.hidden = true;
     pendingConfirm = null;
     confirmError.hidden = true;
+  }
+
+  function openNotice(title, message) {
+    if (!noticeModal) return;
+    if (noticeTitle) noticeTitle.textContent = title;
+    if (noticeMessage) noticeMessage.textContent = message;
+    noticeModal.hidden = false;
+    if (noticeClose) noticeClose.focus();
+  }
+  function closeNotice() { if (noticeModal) noticeModal.hidden = true; }
+  function showExpiredNotice() {
+    openNotice('Ups', 'Ya no se puede realizar esta acción, ha pasado el tiempo.');
+    fetchState().then(render).catch(function () {});
   }
 
   // --- render ---
@@ -1206,9 +1225,12 @@
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && confirmModal && !confirmModal.hidden) closeConfirm();
     if (e.key === 'Escape' && specialModal && !specialModal.hidden) closeSpecialNotice();
+    if (e.key === 'Escape' && noticeModal && !noticeModal.hidden) closeNotice();
   });
   if (specialClose) specialClose.addEventListener('click', closeSpecialNotice);
   if (specialModal) specialModal.addEventListener('click', function (e) { if (e.target === specialModal) closeSpecialNotice(); });
+  if (noticeClose) noticeClose.addEventListener('click', closeNotice);
+  if (noticeModal) noticeModal.addEventListener('click', function (e) { if (e.target === noticeModal) closeNotice(); });
 
   if (btnCopyCode) {
     btnCopyCode.addEventListener('click', async function () {
