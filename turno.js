@@ -215,8 +215,9 @@
     }
     if (btnConfirmar) btnConfirmar.hidden = !(result.type === 'waiting' && !result.confirmed && result.confirmRequestedAt);
     var activeTurn = result.type === 'waiting' || result.type === 'current';
-    var lockedTurn = (result.type === 'waiting' && result.confirmed === true) ||
-      (result.type === 'current' && result.currentStatus === 'atendiendo');
+    // Solo se bloquea cuando ya es su turno en la silla; confirmado y esperando todavía puede cancelar o renovar.
+    var lockedTurn = result.type === 'current' &&
+      (result.currentStatus === 'atendiendo' || result.currentStatus === 'acercandose');
     if (btnRenovar) btnRenovar.hidden = !activeTurn || lockedTurn;
     if (btnCancelar) btnCancelar.hidden = !activeTurn || lockedTurn;
     if (tError) tError.textContent = '';
