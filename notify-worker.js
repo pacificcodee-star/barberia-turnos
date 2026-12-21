@@ -5,7 +5,7 @@
 import { addStaffNotice, addStaffNotices } from './functions/staff-notices.js';
 import { businessDayKey, collectLeftovers, clearLeftovers } from './functions/queue-day.js';
 import { recordTurn, recordTurns } from './functions/turn-history.js';
-import { notifyWhatsApp, sendWhatsApp, turnThanksMessage, turnApproachNextMessage, turnConfirmSoonMessage, turnConfirmRequestMessage, turnNoShowMessage } from './functions/whatsapp.js';
+import { notifyWhatsApp, sendWhatsApp, sendSticker, stickerUrlFor, turnThanksMessage, turnApproachNextMessage, turnConfirmSoonMessage, turnConfirmRequestMessage, turnNoShowMessage } from './functions/whatsapp.js';
 import { businessParts } from './functions/business-time.js';
 import { readClientSubs, writeClientSubs, readStaffSubs, writeStaffSubs, readStaffEvents, writeStaffEvents } from './functions/push-store.js';
 
@@ -512,7 +512,15 @@ async function runWhatsAppOutbox(env) {
     if (Number.isFinite(at) && now - at > 86400000) { await env.TURNOS_KV.delete(key.name); continue; }
 
     const result = await sendWhatsApp(env, pending.to, pending.message, { instance: pending.meta && pending.meta.instance });
-    if (result.ok) { await env.TURNOS_KV.delete(key.name); continue; }
+    if (result.ok) {
+      const sticker = stickerUrlFor(env, pending.meta && pending.meta.type);
+      if (sticker) {
+        try { await sendSticker(env, pending.to, sticker, { instance: pending.meta && pending.meta.instance }); }
+        catch (error) { /* el sticker no bloquea el reintento */ }
+      }
+      await env.TURNOS_KV.delete(key.name);
+      continue;
+    }
 
     pending.attempts = (Number(pending.attempts) || 0) + 1;
     pending.nextAt = now + Math.min(600, 30 * pending.attempts) * 1000;

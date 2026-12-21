@@ -8,8 +8,33 @@ function normalizePhone(value, country) {
   return digits;
 }
 
+/** Sticker (WebP en /sticker) que acompaña a cada tipo de mensaje. */
+const MESSAGE_STICKERS = {
+  join: 'turno-registrado.webp',
+  renew: 'turno-renovado.webp',
+  cancel: 'turno-cancelado.webp',
+  confirm_request: 'confirmar-asistencia.webp',
+  confirm_soon: 'confirma-tu-turno.webp',
+  approach: 'turno-proximo.webp',
+  called: 'es-tu-turno.webp',
+  noshow: 'no-asistio.webp',
+  thanks: 'gracias.webp'
+};
+
+function whatsappDriver(env) {
+  return String(env.WHATSAPP_DRIVER || (env.WHATSAPP_API_URL ? 'evolution' : (env.WHATSAPP_CLOUD_TOKEN ? 'cloud' : 'outbox')));
+}
+
+/** URL pública del sticker para un tipo de mensaje (vacía si no tiene). */
+function stickerUrlFor(env, type) {
+  const file = MESSAGE_STICKERS[String(type || '')];
+  if (!file) return '';
+  const base = String(env.STICKER_BASE_URL || env.APP_URL || 'https://turniqo.site').replace(/\/+$/, '');
+  return base + '/sticker/' + file;
+}
+
 async function sendWhatsApp(env, phone, message, options) {
-  const driver = String(env.WHATSAPP_DRIVER || (env.WHATSAPP_API_URL ? 'evolution' : (env.WHATSAPP_CLOUD_TOKEN ? 'cloud' : 'outbox')));
+  const driver = whatsappDriver(env);
 
   if (driver === 'evolution') {
     const url = String(env.WHATSAPP_API_URL || '').replace(/\/+$/, '');
@@ -41,6 +66,22 @@ async function sendWhatsApp(env, phone, message, options) {
   return { ok: false, reason: 'not-configured' };
 }
 
+/** Envía un sticker. Solo Evolution API: Meta Cloud no soporta stickers. */
+async function sendSticker(env, phone, sticker, options) {
+  if (whatsappDriver(env) !== 'evolution') return { ok: false, reason: 'unsupported' };
+  const base = String(env.WHATSAPP_API_URL || '').replace(/\/+$/, '');
+  const key = String(env.WHATSAPP_API_KEY || '');
+  const instance = String((options && options.instance) || env.WHATSAPP_INSTANCE || 'barberia');
+  if (!base || !key || !sticker) return { ok: false, reason: 'not-configured' };
+  const res = await fetch(base + '/message/sendSticker/' + encodeURIComponent(instance), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'apikey': key },
+    body: JSON.stringify({ number: phone, sticker }),
+    signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined
+  });
+  return { ok: res.ok, status: res.status, instance };
+}
+
 /** Envía el mensaje; si no hay canal, lo deja en la bandeja de pendientes de KV. */
 async function notifyWhatsApp(env, to, message, meta) {
   const phone = normalizePhone(to, env.WHATSAPP_DEFAULT_COUNTRY);
@@ -49,13 +90,19 @@ async function notifyWhatsApp(env, to, message, meta) {
   for (let attempt = 0; attempt < 3; attempt++) {
     try { result = await sendWhatsApp(env, phone, message, { instance: meta && meta.instance }); }
     catch (error) { result = { ok: false, error: error.message }; }
-    if (result.ok) return result;
+    if (result.ok) break;
     if (result.reason === 'not-configured') break;
     const status = Number(result.status) || 0;
     if (status >= 400 && status < 500 && status !== 429) break;
     if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, attempt === 0 ? 1000 : 3000));
   }
-  if (!result.ok && env.TURNOS_KV) {
+  if (result.ok) {
+    const sticker = stickerUrlFor(env, meta && meta.type);
+    if (sticker) {
+      try { await sendSticker(env, phone, sticker, { instance: meta && meta.instance }); }
+      catch (error) { /* el sticker no bloquea el mensaje */ }
+    }
+  } else if (env.TURNOS_KV) {
     const key = 'whatsapp_pending_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
     await env.TURNOS_KV.put(key, JSON.stringify({
       to: phone, message, at: new Date().toISOString(), meta: meta || {},
@@ -241,6 +288,9 @@ async function setInstanceWebhook(env, instance, url) {
 export {
   normalizePhone,
   sendWhatsApp,
+  sendSticker,
+  stickerUrlFor,
+  MESSAGE_STICKERS,
   evolutionConfig,
   isEvolutionConfigured,
   evolutionRequest,
