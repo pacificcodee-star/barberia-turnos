@@ -764,7 +764,7 @@ async function handleQueuePost(context) {
       wakeNotifier(context, env);
       const cancelConfig = await readConfig(env);
       const cancelInstance = ((cancelConfig.barbers || []).find((item) => item.id === barberId) || {}).whatsappInstance || '';
-      await sendWhatsApp(context, env, found.item.phone, turnCancelledMessage({ name: String((found.item.name || 'Cliente') + ' ' + (found.item.lastName || '')).trim(), number: found.item.number }), { type: 'cancel', code: oldCode, instance: cancelInstance });
+      await sendWhatsApp(context, env, found.item.phone, turnCancelledMessage({ name: String((found.item.name || 'Cliente') + ' ' + (found.item.lastName || '')).trim(), number: found.item.number, businessName: cancelConfig.businessName }), { type: 'cancel', code: oldCode, instance: cancelInstance });
       if (promoted) {
         await notifyApproach(context, env, barberId, cancelConfig, promoted);
       } else {
@@ -817,7 +817,7 @@ async function handleQueuePost(context) {
     wakeNotifier(context, env);
     const renewConfig = await readConfig(env);
     const renewInstance = ((renewConfig.barbers || []).find((entry) => entry.id === barberId) || {}).whatsappInstance || '';
-    await sendWhatsApp(context, env, item.phone, turnRenewedMessage({ name: item.name || 'Cliente', newNumber: nextNumber, code: newCode }), { type: 'renew', code: newCode, instance: renewInstance });
+    await sendWhatsApp(context, env, item.phone, turnRenewedMessage({ name: item.name || 'Cliente', newNumber: nextNumber, code: newCode, businessName: renewConfig.businessName }), { type: 'renew', code: newCode, instance: renewInstance });
     if (promoted) {
       await notifyApproach(context, env, barberId, renewConfig, promoted);
     } else {
@@ -926,7 +926,7 @@ async function handleQueuePost(context) {
     wakeNotifier(context, env);
     const noShowConfig = await readConfig(env);
     const noShowBarber = (noShowConfig.barbers || []).find((item) => item.id === barberId) || {};
-    await sendWhatsApp(context, env, missed.phone, turnNoShowMessage({ name: missed.client, number: missed.number }), { type: 'noshow', code: missed.code, instance: noShowBarber.whatsappInstance || '' });
+    await sendWhatsApp(context, env, missed.phone, turnNoShowMessage({ name: missed.client, number: missed.number, businessName: noShowConfig.businessName }), { type: 'noshow', code: missed.code, instance: noShowBarber.whatsappInstance || '' });
     if (promoted) await notifyApproach(context, env, barberId, noShowConfig, promoted);
     return json(state, 200);
   }

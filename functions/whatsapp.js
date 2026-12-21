@@ -113,87 +113,117 @@ async function notifyWhatsApp(env, to, message, meta) {
   return result;
 }
 
+const DEFAULT_BUSINESS_NAME = 'URBAN AFRO STYLES BARBERSHOP';
+
+function businessNameOf(data) {
+  return String((data && data.businessName) || DEFAULT_BUSINESS_NAME);
+}
+
+/** Pie común de los mensajes: agradecimiento + nombre del negocio. */
+function messageFooter(data) {
+  return '_¡Gracias por tu preferencia! • ' + businessNameOf(data) + '_';
+}
+
 function turnJoinedMessage(data) {
-  return '💈 ¡Hola, ' + (data.name || 'cliente') + '!\n\n' +
-    '✅ Tu turno *#' + data.number + '* en *' + (data.businessName || 'URBAN AFRO STYLES BARBERSHOP') + '* quedó registrado.\n' +
+  return '💈 *CONFIRMACIÓN DE TURNO*\n\n' +
+    '💈 ¡Hola, ' + (data.name || 'cliente') + '!\n\n' +
+    '✅ Tu turno *#' + data.number + '* en *' + businessNameOf(data) + '* quedó registrado.\n' +
     '✂️ Servicio: *' + (data.service || 'Por definir') + '*\n' +
     '🔑 Código del turno: *' + (data.code || '') + '*\n\n' +
-    '📲 Te avisaremos cuando tu turno esté cerca.';
+    '📲 Te avisaremos cuando tu turno esté cerca.\n\n' +
+    messageFooter(data);
 }
 
 function turnCancelledMessage(data) {
-  return '❌ Hola, ' + (data.name || 'cliente') + '.\n\n' +
+  return '💈 *TURNO CANCELADO*\n\n' +
+    '❌ Hola, ' + (data.name || 'cliente') + '.\n\n' +
     'Tu turno *#' + data.number + '* fue cancelado correctamente.\n' +
-    'Si aún necesitas atención, puedes sacar un turno nuevo desde la página de la barbería.';
+    'Si aún necesitas atención, puedes sacar un turno nuevo desde la página de la barbería.\n\n' +
+    messageFooter(data);
 }
 
 function turnRenewedMessage(data) {
-  return '🔄 Hola, ' + (data.name || 'cliente') + '.\n\n' +
+  return '💈 *TURNO RENOVADO*\n\n' +
+    '🔄 Hola, ' + (data.name || 'cliente') + '.\n\n' +
     '✅ Tu turno fue renovado correctamente.\n' +
     '🔢 Nuevo número: *#' + data.newNumber + '*\n' +
     '🔑 Código del turno: *' + (data.code || '') + '*\n\n' +
-    '📲 Te avisaremos cuando tu turno esté cerca.';
+    '📲 Te avisaremos cuando tu turno esté cerca.\n\n' +
+    messageFooter(data);
 }
 
 function turnApproachMessage(data) {
-  return '✅ ¡Asistencia confirmada!\n\n' +
-    '📍 Ya puedes acercarte a *' + (data.businessName || 'URBAN AFRO STYLES BARBERSHOP') + '*:\n' +
+  return '💈 *ASISTENCIA CONFIRMADA*\n\n' +
+    '✅ ¡Gracias por confirmar!\n\n' +
+    '📍 Ya puedes acercarte a *' + businessNameOf(data) + '*:\n' +
     (data.address || 'la barbería') + '\n\n' +
     '💈 Te atenderá: *' + (data.barber || 'tu barbero') + '*\n' +
     '✂️ Servicio: *' + (data.service || 'por definir') + '*\n' +
     (data.number ? '🔢 Turno: *#' + data.number + '*\n' : '') +
     (data.code ? '🔑 Código: *' + data.code + '*\n' : '') +
-    '\n¡Te esperamos! 🙌';
+    '\n¡Te esperamos! 🙌\n\n' +
+    messageFooter(data);
 }
 
 function turnConfirmRequestMessage(data) {
-  return '💈 Hola, ' + (data.name || 'cliente') + '.\n\n' +
+  return '💈 *CONFIRMA TU ASISTENCIA*\n\n' +
+    '💈 Hola, ' + (data.name || 'cliente') + '.\n\n' +
     '✅ Tu barbero está disponible.\n' +
-    '📍 Confirma tu asistencia para atenderte en *' + (data.businessName || 'URBAN AFRO STYLES BARBERSHOP') + '*:\n' +
+    '📍 Confirma tu asistencia para atenderte en *' + businessNameOf(data) + '*:\n' +
     (data.address || 'la barbería') + '\n\n' +
     '💈 Barbero: *' + (data.barber || '') + '*\n' +
     '✂️ Servicio: *' + (data.service || '') + '*\n' +
     '🔢 Turno: *#' + data.number + '*\n' +
     '🔑 Código: *' + (data.code || '') + '*\n\n' +
-    '👉 Confirma aquí:\n' + data.url;
+    '👉 Confirma aquí:\n' + data.url + '\n\n' +
+    messageFooter(data);
 }
 
 function turnConfirmSoonMessage(data) {
-  return '⏳ Hola, ' + (data.name || 'cliente') + '.\n\n' +
+  return '💈 *TU TURNO ESTÁ CERCA*\n\n' +
+    '⏳ Hola, ' + (data.name || 'cliente') + '.\n\n' +
     'Tu turno *#' + data.number + '* está cerca.\n\n' +
     '📍 Acércate a: *' + (data.address || 'la barbería') + '*\n' +
     '💈 Barbero: *' + (data.barber || '') + '*\n' +
     '✂️ Servicio: *' + (data.service || '') + '*\n\n' +
-    '✅ Confirma tu asistencia aquí:\n' + data.url;
+    '✅ Confirma tu asistencia aquí:\n' + data.url + '\n\n' +
+    messageFooter(data);
 }
 
 function turnCalledMessage(data) {
-  return '🔔 ¡Es tu turno, ' + (data.name || 'cliente') + '!\n\n' +
-    'Pasa con *' + (data.barber || 'tu barbero') + '*.\n' +
+  return '💈 *¡ES TU TURNO!*\n\n' +
+    '🔔 ¡Pasa ya, ' + (data.name || 'cliente') + '!\n\n' +
+    '💈 Te atenderá: *' + (data.barber || 'tu barbero') + '*\n' +
     '🔢 Turno: *#' + data.number + '*\n\n' +
-    '📍 ' + (data.businessName || 'URBAN AFRO STYLES BARBERSHOP') +
-    (data.address ? '\n' + data.address : '');
+    '📍 ' + businessNameOf(data) +
+    (data.address ? '\n' + data.address : '') + '\n\n' +
+    messageFooter(data);
 }
 
 function turnNoShowMessage(data) {
-  return '⚠️ Hola, ' + (data.name || 'cliente') + '.\n\n' +
+  return '💈 *TURNO NO ASISTIDO*\n\n' +
+    '⚠️ Hola, ' + (data.name || 'cliente') + '.\n\n' +
     'Tu turno *#' + data.number + '* no pudo ser atendido porque no se confirmó a tiempo.\n' +
-    'Puedes sacar uno nuevo cuando quieras.';
+    'Puedes sacar uno nuevo cuando quieras.\n\n' +
+    messageFooter(data);
 }
 
 function turnApproachNextMessage(data) {
-  return '🔔 ¡Hola, ' + (data.name || 'cliente') + '!\n\n' +
-    'Ya puedes acercarte a *' + (data.businessName || 'URBAN AFRO STYLES BARBERSHOP') + '*.\n' +
+  return '💈 *TU TURNO ESTÁ PRÓXIMO*\n\n' +
+    '🔔 ¡Hola, ' + (data.name || 'cliente') + '!\n\n' +
+    'Ya puedes acercarte a *' + businessNameOf(data) + '*.\n' +
     '📍 ' + (data.address || 'la barbería') + '\n\n' +
     '💈 Te atenderá: *' + (data.barber || 'tu barbero') + '*\n' +
     '✂️ Servicio: *' + (data.service || 'por definir') + '*\n' +
     '🔢 Turno: *#' + data.number + '*\n' +
-    '🔑 Código: *' + (data.code || '') + '*';
+    '🔑 Código: *' + (data.code || '') + '*\n\n' +
+    messageFooter(data);
 }
 
 function turnThanksMessage(data) {
-  return '¡Muchas gracias por visitarnos! 💈\n\n' +
-    'En *' + String(data.businessName || 'URBAN AFRO STYLES BARBERSHOP').toUpperCase() + '* agradecemos tu confianza y preferencia. Fue un placer atenderte.\n\n' +
+  return '💈 *GRACIAS POR TU VISITA*\n\n' +
+    '¡Muchas gracias por visitarnos! 💈\n\n' +
+    'En *' + businessNameOf(data).toUpperCase() + '* agradecemos tu confianza y preferencia. Fue un placer atenderte.\n\n' +
     'Esperamos que hayas disfrutado de tu experiencia. ¡Te esperamos pronto para seguir dándote el mejor estilo! 🔥✂️';
 }
 

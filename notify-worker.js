@@ -258,9 +258,11 @@ async function runMilestones(env, state) {
   let barberNames = {};
   let barberInstances = {};
   let businessAddress = '';
+  let businessName = '';
   try {
     const cfg = JSON.parse((await env.TURNOS_KV.get(CONFIG_KEY)) || '{}');
     businessAddress = cfg.address || '';
+    businessName = cfg.businessName || '';
     (cfg.barbers || []).forEach((barber) => {
       barberNames[barber.id] = barber.name;
       barberInstances[barber.id] = barber.whatsappInstance || '';
@@ -290,6 +292,7 @@ async function runMilestones(env, state) {
     await notifyWhatsApp(env, entry.item.phone, turnConfirmSoonMessage({
       name: client,
       number: entry.item.number,
+      businessName,
       address: businessAddress,
       barber: barberNames[entry.barberId] || '',
       service: entry.item.service || '',
@@ -490,7 +493,7 @@ async function runConfirmTimeout(env) {
   for (const { barberId, item } of removed.slice(0, 10)) {
     const barberMeta = (config.barbers || []).find((barber) => barber.id === barberId) || {};
     const name = String((item.name || '') + ' ' + (item.lastName || '')).trim();
-    await notifyWhatsApp(env, item.phone, turnNoShowMessage({ name, number: item.number }), {
+    await notifyWhatsApp(env, item.phone, turnNoShowMessage({ name, number: item.number, businessName: config.businessName }), {
       type: 'noshow', code: item.code, instance: barberMeta.whatsappInstance || ''
     });
   }
