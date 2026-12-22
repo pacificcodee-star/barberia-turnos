@@ -86,6 +86,12 @@ async function sendSticker(env, phone, sticker, options) {
 async function notifyWhatsApp(env, to, message, meta) {
   const phone = normalizePhone(to, env.WHATSAPP_DEFAULT_COUNTRY);
   if (!phone || !message) return { ok: false, reason: 'empty' };
+  // El sticker va primero para que en el chat quede encima del texto.
+  const sticker = stickerUrlFor(env, meta && meta.type);
+  if (sticker) {
+    try { await sendSticker(env, phone, sticker, { instance: meta && meta.instance }); }
+    catch (error) { /* el sticker no bloquea el mensaje */ }
+  }
   let result = { ok: false };
   for (let attempt = 0; attempt < 3; attempt++) {
     try { result = await sendWhatsApp(env, phone, message, { instance: meta && meta.instance }); }
@@ -96,13 +102,7 @@ async function notifyWhatsApp(env, to, message, meta) {
     if (status >= 400 && status < 500 && status !== 429) break;
     if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, attempt === 0 ? 1000 : 3000));
   }
-  if (result.ok) {
-    const sticker = stickerUrlFor(env, meta && meta.type);
-    if (sticker) {
-      try { await sendSticker(env, phone, sticker, { instance: meta && meta.instance }); }
-      catch (error) { /* el sticker no bloquea el mensaje */ }
-    }
-  } else if (env.TURNOS_KV) {
+  if (!result.ok && env.TURNOS_KV) {
     const key = 'whatsapp_pending_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
     await env.TURNOS_KV.put(key, JSON.stringify({
       to: phone, message, at: new Date().toISOString(), meta: meta || {},
