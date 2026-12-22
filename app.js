@@ -1,6 +1,6 @@
-﻿/**
+/**
  * Turnos Turniqo - Cliente
- * Flujo: barbero -> servicio -> datos -> turno con QR/código.
+ * Flujo: barbero -> servicio -> datos -> turno con código.
  */
 (function () {
   'use strict';
@@ -65,7 +65,6 @@
   var myStatusEl = document.getElementById('mi-estado');
   var myStatusText = document.getElementById('mi-estado-texto');
   var myPositionEl = document.getElementById('mi-posicion');
-  var myQr = document.getElementById('mi-qr');
   var myCodeEl = document.getElementById('mi-codigo');
   var btnCopyCode = document.getElementById('btn-copiar-codigo');
   var btnAnother = document.getElementById('btn-otro-turno');
@@ -205,11 +204,6 @@
     var rand = Math.random().toString(36).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
     while (rand.length < 4) rand += '0';
     return prefix + '-' + String(number) + '-' + rand;
-  }
-
-  function qrUrl(code) {
-    var data = encodeURIComponent('TURNO:' + code);
-    return 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=0&data=' + data;
   }
 
   // --- API ---
@@ -902,8 +896,6 @@
     ticketResult.hidden = false;
     myNumberEl.textContent = String(mine.number);
     myCodeEl.textContent = mine.code || '—';
-    myQr.src = mine.code ? qrUrl(mine.code) : '';
-    myQr.alt = mine.code ? 'Código QR del turno ' + mine.code : 'Código QR del turno';
 
     if (myStatusEl) myStatusEl.className = 'ticket-status';
     if (myPositionEl) myPositionEl.textContent = '';
@@ -1015,7 +1007,6 @@
           '<div class="ticket-status ' + statusClass + '"><span>' + statusText + '</span></div>' +
         '</div>' +
         '<div class="lookup-found-code">' +
-          '<img class="qr-img" src="' + qrUrl(result.code) + '" alt="QR del turno ' + escapeHtml(result.code) + '" width="140" height="140" loading="lazy">' +
           '<p class="ticket-code-label">Código</p>' +
           '<p class="ticket-code">' + escapeHtml(result.code) + '</p>' +
           '<a class="btn btn-ghost btn-small" href="turno?code=' + encodeURIComponent(result.code) + '" target="_blank" rel="noopener">Abrir turno</a>' +
@@ -1126,6 +1117,7 @@
       barberSelect.value = barberId;
       selectedBarberId = barberId;
       render();
+      openNotice('Turno registrado con éxito', 'Tu turno #' + myNumber + ' quedó registrado. Código: ' + myCode + '.');
       var ticketSection = document.getElementById('paso-ticket');
       if (ticketSection) { ticketSection.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     } catch (err) {

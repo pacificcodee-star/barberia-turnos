@@ -39,7 +39,6 @@
   var tEstado = document.getElementById('t-estado');
   var tEstadoTexto = document.getElementById('t-estado-texto');
   var tPosicion = document.getElementById('t-posicion');
-  var tQr = document.getElementById('t-qr');
   var tCodigo = document.getElementById('t-codigo');
   var btnCopiar = document.getElementById('btn-copiar');
   var btnRefrescar = document.getElementById('btn-refrescar');
@@ -194,11 +193,6 @@
     return null;
   }
 
-  function qrUrl(code) {
-    var data = encodeURIComponent('TURNO:' + code);
-    return 'https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=0&data=' + data;
-  }
-
   function render() {
     loadingEl.hidden = true;
     var result = findTurnByCode(currentCode);
@@ -239,8 +233,6 @@
     if (tError) tError.textContent = '';
 
     tCodigo.textContent = result.code;
-    tQr.src = qrUrl(result.code);
-    tQr.alt = 'Código QR del turno ' + result.code;
     document.title = 'Turno #' + result.number + ' | Turniqo';
   }
 
