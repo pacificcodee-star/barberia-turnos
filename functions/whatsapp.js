@@ -14,8 +14,6 @@ const MESSAGE_STICKERS = {
   renew: 'turno-renovado.webp',
   cancel: 'turno-cancelado.webp',
   confirm_request: 'confirmar-asistencia.webp',
-  confirm_soon: 'confirma-tu-turno.webp',
-  approach: 'turno-proximo.webp',
   called: 'es-tu-turno.webp',
   noshow: 'no-asistio.webp',
   thanks: 'gracias.webp'
