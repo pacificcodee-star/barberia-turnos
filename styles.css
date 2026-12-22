@@ -1973,7 +1973,7 @@ body.has-modal { overflow: hidden; }
 
 .page-loader .loader {
   fill: none;
-  stroke: #106ee8;
+  stroke: var(--color-gold);
   stroke-width: 10;
   stroke-dasharray: 2, 200;
   stroke-dashoffset: 0;
