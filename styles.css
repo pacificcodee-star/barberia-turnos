@@ -2430,3 +2430,24 @@ html:has(.dash-body)::-webkit-scrollbar-button { display: none; width: 0; height
 [data-theme="dark"] .footer-logo,
 [data-theme="dark"] .dash-login-brand img,
 [data-theme="dark"] .dash-sidebar-brand img { filter: brightness(0) invert(1); }
+
+/* ===========================
+   VISTA PC
+   =========================== */
+@media (min-width: 900px) {
+  .main { max-width: 1100px; margin-inline: auto; }
+  .hero { max-width: 760px; margin-inline: auto; padding-block: calc(var(--spacing) * 2) calc(var(--spacing) * 6); }
+  .hero-title { font-size: clamp(2.4rem, 3.2vw, 3.3rem); }
+  .steps-grid { max-width: 760px; }
+  .step-block .barber-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .service-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  /* Paso 3 en dos columnas: resumen a la izquierda, formulario a la derecha */
+  #paso-datos .card-step {
+    display: grid;
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    gap: calc(var(--spacing) * 6);
+    align-items: start;
+  }
+  #paso-datos .summary-panel { margin-bottom: 0; position: sticky; top: 90px; }
+}
