@@ -53,14 +53,21 @@
   var noticeMessage = document.getElementById('notice-message');
   var noticeClose = document.getElementById('notice-close');
 
-  function openNotice(title, message) {
+  var noticeOnClose = null;
+  function openNotice(title, message, onClose) {
     if (!noticeModal) return;
     if (noticeTitle) noticeTitle.textContent = title;
     if (noticeMessage) noticeMessage.textContent = message;
+    noticeOnClose = typeof onClose === 'function' ? onClose : null;
     noticeModal.hidden = false;
     if (noticeClose) noticeClose.focus();
   }
-  function closeNotice() { if (noticeModal) noticeModal.hidden = true; }
+  function closeNotice() {
+    if (noticeModal) noticeModal.hidden = true;
+    var action = noticeOnClose;
+    noticeOnClose = null;
+    if (action) action();
+  }
   if (noticeClose) noticeClose.addEventListener('click', closeNotice);
   if (noticeModal) noticeModal.addEventListener('click', function (e) { if (e.target === noticeModal) closeNotice(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && noticeModal && !noticeModal.hidden) closeNotice(); });
@@ -287,7 +294,7 @@
       try {
         await postQueue({ action: 'cancel', barberId: result.barberId, code: result.code });
         try { localStorage.removeItem(MY_TURN_KEY); } catch (e) {}
-        window.location.href = 'index.html';
+        openNotice('Turno cancelado', 'Tu turno #' + result.number + ' fue cancelado correctamente.', function () { window.location.href = 'index.html'; });
       } catch (e) {
         if (e && e.status === 409) {
           openNotice('Ups', 'Ya no se puede realizar esta acción, ha pasado el tiempo.');
@@ -319,6 +326,11 @@
           } catch (e) {}
         }
         await refresh();
+        var nuevoNumero = toInt(data.number);
+        var nuevoCodigo = cleanCode(data.code || currentCode);
+        openNotice('Turno renovado', 'Tu turno pasó al final de la fila.' +
+          (nuevoNumero ? ' Nuevo número: #' + nuevoNumero + '.' : '') +
+          (nuevoCodigo ? ' Código: ' + nuevoCodigo + '.' : ''));
       } catch (e) {
         if (e && e.status === 409) {
           openNotice('Ups', 'Ya no se puede realizar esta acción, ha pasado el tiempo.');
