@@ -96,9 +96,9 @@
   var summaryChange = document.getElementById('summary-change');
   var serviceTotal = document.getElementById('service-total');
   var totalSubtotal = document.getElementById('total-subtotal');
+  var totalServicio = document.getElementById('total-servicio');
   var totalEstimado = document.getElementById('total-estimado');
   var stepSections = [document.getElementById('paso-barbero'), document.getElementById('paso-servicio'), document.getElementById('paso-datos')];
-  var barberFilter = 'all';
   var serviceFilter = 'all';
 
   // --- helpers ---
@@ -802,7 +802,6 @@
       btn.addEventListener('click', function () { if (available) selectBarber(b.id, true); });
       barberGrid.appendChild(btn);
     });
-    applyBarberFilter();
   }
 
   function renderSelectedMini() {
@@ -844,6 +843,7 @@
       ? '1 servicio seleccionado · ' + money(price)
       : 'Sin servicio seleccionado';
     if (totalSubtotal) totalSubtotal.textContent = money(price);
+    if (totalServicio) totalServicio.textContent = money(price);
     if (totalEstimado) totalEstimado.textContent = money(price);
   }
 
@@ -857,20 +857,6 @@
     if (!target) return;
     var top = target.getBoundingClientRect().top + window.scrollY - 90;
     window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
-  }
-
-  function applyBarberFilter() {
-    if (!barberGrid) return;
-    var cards = barberGrid.querySelectorAll('.barber-card');
-    for (var i = 0; i < cards.length; i++) {
-      var card = cards[i];
-      var busy = !!card.querySelector('.barber-availability.is-busy');
-      var unavailable = card.classList.contains('is-unavailable');
-      var show = barberFilter === 'all' ||
-        (barberFilter === 'free' && !unavailable && !busy) ||
-        (barberFilter === 'busy' && busy);
-      card.hidden = !show;
-    }
   }
 
   function serviceCategory(name) {
@@ -1229,7 +1215,6 @@
       });
     }
   }
-  bindFilter(document.querySelectorAll('[data-barber-filter]'), 'data-barber-filter', function (value) { barberFilter = value; applyBarberFilter(); });
   bindFilter(document.querySelectorAll('[data-service-filter]'), 'data-service-filter', function (value) { serviceFilter = value; applyServiceFilter(); });
 
   if (barberNext) barberNext.addEventListener('click', function () { if (selectedBarberId) showStep(2); });

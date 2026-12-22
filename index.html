@@ -120,11 +120,6 @@
             <p class="section-sub">Desliza para conocer a nuestro equipo y reservar.</p>
           </div>
         </div>
-        <div class="filter-row" id="barber-filters" role="group" aria-label="Filtrar barberos">
-          <button type="button" class="filter-pill is-active" data-barber-filter="all" aria-pressed="true">Todos</button>
-          <button type="button" class="filter-pill" data-barber-filter="free" aria-pressed="false">Disponibles</button>
-          <button type="button" class="filter-pill" data-barber-filter="busy" aria-pressed="false">Ocupados</button>
-        </div>
         <div class="barber-grid" id="barber-grid" aria-label="Lista de barberos"></div>
         <div class="step-footer">
           <button type="button" class="btn btn-primary step-next" id="barber-next" disabled>Continuar al servicio</button>
@@ -251,7 +246,7 @@
 
             <div class="totals">
               <div class="totals-row"><span>Subtotal</span><strong id="total-subtotal">$0</strong></div>
-              <div class="totals-row"><span>Servicio / Reserva</span><span class="totals-free">Gratis (Pagas en el local)</span></div>
+              <div class="totals-row"><span>Servicio / Reserva</span><strong id="total-servicio">$0</strong></div>
               <div class="totals-row totals-row-strong"><span>Total estimado</span><strong id="total-estimado">$0</strong></div>
             </div>
 
@@ -263,7 +258,6 @@
               <span class="animation" aria-hidden="true"></span>
             </button>
             <p class="secure-note">🔒 Reserva segura · Turniqo</p>
-            <p class="secure-note">💬 Confirmación inmediata vía WhatsApp</p>
 
           </form>
         </div>
