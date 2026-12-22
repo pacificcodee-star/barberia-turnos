@@ -226,53 +226,6 @@
           </form>
         </div>
       </section>
-
-
-      <section class="section step-block step-block-wide" id="paso-ticket" aria-labelledby="paso4-titulo">
-        <div class="section-head section-head-compact">
-          <div>
-            <p class="section-kicker">Paso 4</p>
-            <h2 class="section-title" id="paso4-titulo">Tu turno</h2>
-            <p class="section-sub">Aquí verás tu turno confirmado y tu código.</p>
-          </div>
-        </div>
-        <div class="card card-step card-ticket" id="ticket-card">
-          <div class="ticket-empty" id="ticket-empty">
-            <div class="ticket-empty-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-1M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2" stroke-linecap="round"/><path d="M9 12h.01M9 16h.01M13 12h5M13 16h4" stroke-linecap="round"/></svg>
-            </div>
-            <p class="ticket-empty-title">Aún no tienes un turno</p>
-            <p class="ticket-empty-text">Completa los pasos anteriores para generar tu turno.</p>
-          </div>
-
-          <div id="ticket-resultado" class="ticket-result" hidden>
-            <div class="ticket-result-layout ticket-result-layout-stacked">
-              <div class="ticket-result-main">
-                <p class="ticket-kicker">Tu turno está listo</p>
-                <p class="ticket-number"><span class="hash">#</span><span id="mi-numero">—</span></p>
-                <p class="ticket-ahead" id="mi-posicion"></p>
-              </div>
-
-              <div class="ticket-result-code ticket-result-code-last">
-                <div class="ticket-code-block">
-                  <p class="ticket-code-label">Código de turno</p>
-                  <p class="ticket-code" id="mi-codigo">—</p>
-                </div>
-              </div>
-            </div>
-
-            <div class="ticket-actions">
-              <p class="ticket-hint">Guarda este código. Puedes escribirlo en <strong>“Consultar”</strong> (arriba) para consultar tu estado.</p>
-              <div class="ticket-actions-right">
-                <button type="button" class="btn btn-secondary btn-small" id="btn-confirmar-turno" hidden>Confirmar asistencia</button>
-                <button type="button" class="btn btn-primary btn-small" id="btn-reasignar-turno">Renovar turno</button>
-                <button type="button" class="btn btn-ghost btn-small" id="btn-otro-turno">Sacar otro turno</button>
-                <button type="button" class="btn btn-danger-ghost btn-small" id="btn-cancelar-turno">Cancelar turno</button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
     </div>
 
     <section class="section lookup-result" id="lookup-result" aria-labelledby="lookup-result-title" hidden>
