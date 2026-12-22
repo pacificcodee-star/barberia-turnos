@@ -1,5 +1,5 @@
-/* Service worker: app shell + notificaciones push */
-const CACHE_NAME = 'barberia-turnos-v117';
+/* Service worker: red primero (siempre actualizado), copia para offline y notificaciones push */
+const CACHE_NAME = 'barberia-turnos-v118';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -42,35 +42,25 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return;
 
-  // PÃ¡ginas: siempre lo Ãºltimo de la red; sin internet, la copia guardada.
-  if (req.mode === 'navigate') {
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
-          }
-          return res;
-        })
-        .catch(() => caches.match(req).then((hit) => hit || caches.match('/index.html')))
-    );
-    return;
-  }
-
-  // CSS, JS, imÃ¡genes y manifest: se sirven al instante desde cachÃ© y se
-  // actualizan en segundo plano. AsÃ­ la PWA abre sin esperar a la red.
+  // Red primero: siempre se muestra lo último. Sin internet, la copia guardada.
   event.respondWith(
-    caches.open(CACHE_NAME).then(async (cache) => {
-      const cached = await cache.match(req);
-      const network = fetch(req)
-        .then((res) => {
-          if (res.ok && res.type === 'basic') cache.put(req, res.clone());
-          return res;
-        })
-        .catch(() => null);
-      return cached || (await network) || new Response('', { status: 504, statusText: 'Sin conexiÃ³n' });
-    })
+    fetch(req)
+      .then((res) => {
+        if (res.ok && res.type === 'basic') {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+        }
+        return res;
+      })
+      .catch(async () => {
+        const hit = await caches.match(req);
+        if (hit) return hit;
+        if (req.mode === 'navigate') {
+          const fallback = await caches.match('/index.html');
+          if (fallback) return fallback;
+        }
+        return new Response('', { status: 504, statusText: 'Sin conexión' });
+      })
   );
 });
 

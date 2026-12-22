@@ -5,6 +5,8 @@
   var appReady = false;
   var windowReady = document.readyState === 'complete';
   var finished = false;
+  var startedAt = Date.now();
+  var MIN_VISIBLE_MS = 4000;
 
   function fade() {
     if (finished) return;
@@ -16,7 +18,10 @@
   }
 
   function maybeHide() {
-    if (appReady && windowReady) fade();
+    if (!appReady || !windowReady) return;
+    var remaining = MIN_VISIBLE_MS - (Date.now() - startedAt);
+    if (remaining > 0) { window.setTimeout(fade, remaining); return; }
+    fade();
   }
 
   function hide() {

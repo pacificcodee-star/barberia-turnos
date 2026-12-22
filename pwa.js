@@ -88,7 +88,7 @@
 
   function registration() {
     if (!regPromise) {
-      regPromise = navigator.serviceWorker.register('/sw.js', { scope: '/' })
+      regPromise = navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' })
         .catch(function () { return navigator.serviceWorker.getRegistration('/'); })
         .then(function (reg) {
           if (!reg) throw new Error('No se pudo registrar el service worker.');
