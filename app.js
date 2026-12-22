@@ -691,14 +691,21 @@
     confirmError.hidden = true;
   }
 
-  function openNotice(title, message) {
+  var noticeOnClose = null;
+  function openNotice(title, message, onClose) {
     if (!noticeModal) return;
     if (noticeTitle) noticeTitle.textContent = title;
     if (noticeMessage) noticeMessage.textContent = message;
+    noticeOnClose = typeof onClose === 'function' ? onClose : null;
     noticeModal.hidden = false;
     if (noticeClose) noticeClose.focus();
   }
-  function closeNotice() { if (noticeModal) noticeModal.hidden = true; }
+  function closeNotice() {
+    if (noticeModal) noticeModal.hidden = true;
+    var action = noticeOnClose;
+    noticeOnClose = null;
+    if (action) action();
+  }
   function showExpiredNotice() {
     openNotice('Ups', 'Ya no se puede realizar esta acción, ha pasado el tiempo.');
     fetchState().then(render).catch(function () {});
@@ -1117,7 +1124,7 @@
       barberSelect.value = barberId;
       selectedBarberId = barberId;
       render();
-      openNotice('Turno registrado con éxito', 'Tu turno #' + myNumber + ' quedó registrado. Código: ' + myCode + '.');
+      openNotice('Turno registrado con éxito', 'Tu turno #' + myNumber + ' quedó registrado. Código: ' + myCode + '.', startAnotherTurn);
       var ticketSection = document.getElementById('paso-ticket');
       if (ticketSection) { ticketSection.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     } catch (err) {
@@ -1159,7 +1166,7 @@
     if (barberSelect.value) selectBarber(barberSelect.value, false);
   });
 
-  if (btnAnother) btnAnother.addEventListener('click', function () {
+  function startAnotherTurn() {
     var mine = getMyTurn();
     var keepBarber = mine ? mine.barberId : selectedBarberId;
     clearMyTurn();
@@ -1171,7 +1178,9 @@
     else { selectedBarberId = ''; }
     render();
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  });
+  }
+
+  if (btnAnother) btnAnother.addEventListener('click', startAnotherTurn);
 
   if (btnCancelTurn) {
     btnCancelTurn.addEventListener('click', function () {
