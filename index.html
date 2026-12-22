@@ -3,9 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
-  <meta name="color-scheme" content="light">
+  <meta name="color-scheme" content="light dark">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
-  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1f5a43" />
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a1511" />
+  <script>try { var t = localStorage.getItem('turniqo-theme'); document.documentElement.setAttribute('data-theme', t || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')); } catch (e) {}</script>
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Turniqo" />
@@ -90,6 +91,13 @@
           <input id="lookup-code" class="input lookup-input" type="text" autocomplete="off" maxlength="24" placeholder="Código de turno" spellcheck="false">
           <button type="submit" class="btn btn-ghost btn-small lookup-btn">Consultar</button>
         </form>
+        <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false" aria-label="Cambiar a modo oscuro" title="Modo oscuro">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle class="icon-sun" cx="12" cy="12" r="4"/>
+            <path class="icon-sun" d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
+            <path class="icon-moon" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/>
+          </svg>
+        </button>
       </div>
     </div>
   </header>
@@ -104,24 +112,39 @@
 
 
     <div class="steps-grid" id="steps-grid">
-      <section class="section step-block" aria-labelledby="paso1-titulo">
+      <section class="section step-block" id="paso-barbero" data-step="1" aria-labelledby="paso1-titulo">
+        <p class="step-pill">Paso 1: Barbero</p>
         <div class="section-head section-head-compact">
           <div>
-            <p class="section-kicker">Paso 1</p>
-            <h2 class="section-title" id="paso1-titulo">Elige tu barbero</h2>
-            <p class="section-sub">Selecciona quién te atenderá.</p>
+            <h2 class="section-title step-title" id="paso1-titulo">Elige tu barbero</h2>
+            <p class="section-sub">Desliza para conocer a nuestro equipo y reservar.</p>
           </div>
         </div>
+        <div class="filter-row" id="barber-filters" role="group" aria-label="Filtrar barberos">
+          <button type="button" class="filter-pill is-active" data-barber-filter="all" aria-pressed="true">Todos</button>
+          <button type="button" class="filter-pill" data-barber-filter="free" aria-pressed="false">Disponibles</button>
+          <button type="button" class="filter-pill" data-barber-filter="busy" aria-pressed="false">Ocupados</button>
+        </div>
         <div class="barber-grid" id="barber-grid" aria-label="Lista de barberos"></div>
+        <div class="step-footer">
+          <button type="button" class="btn btn-primary step-next" id="barber-next" disabled>Continuar al servicio</button>
+        </div>
       </section>
 
-      <section class="section step-block" id="paso-servicio" aria-labelledby="paso2-titulo">
+      <section class="section step-block" id="paso-servicio" data-step="2" aria-labelledby="paso2-titulo" hidden>
+        <p class="step-pill">Paso 2: Servicio</p>
         <div class="section-head section-head-compact">
           <div>
-            <p class="section-kicker">Paso 2</p>
-            <h2 class="section-title" id="paso2-titulo">Elige el servicio</h2>
+            <h2 class="section-title step-title" id="paso2-titulo">Elige el servicio</h2>
             <p class="section-sub" id="paso2-sub">Primero selecciona un barbero.</p>
           </div>
+        </div>
+        <div class="filter-row" id="service-filters" role="group" aria-label="Filtrar servicios">
+          <button type="button" class="filter-pill is-active" data-service-filter="all" aria-pressed="true">Todos</button>
+          <button type="button" class="filter-pill" data-service-filter="corte" aria-pressed="false">Corte</button>
+          <button type="button" class="filter-pill" data-service-filter="barba" aria-pressed="false">Barba</button>
+          <button type="button" class="filter-pill" data-service-filter="combo" aria-pressed="false">Combos</button>
+          <button type="button" class="filter-pill" data-service-filter="tratamiento" aria-pressed="false">Tratamientos</button>
         </div>
         <div class="card card-step">
           <div class="field">
@@ -172,17 +195,28 @@
             <p class="field-error" id="servicio-error" role="status" aria-live="polite"></p>
           </div>
         </div>
+        <div class="step-footer step-footer-split">
+          <p class="step-total" id="service-total">Sin servicio seleccionado</p>
+          <button type="button" class="btn btn-primary step-next" id="service-next" disabled>Continuar a tus datos</button>
+        </div>
       </section>
 
-      <section class="section step-block" id="paso-datos" aria-labelledby="paso3-titulo">
+      <section class="section step-block" id="paso-datos" data-step="3" aria-labelledby="paso3-titulo" hidden>
+        <p class="step-pill">Paso 3: Datos</p>
         <div class="section-head section-head-compact">
           <div>
-            <p class="section-kicker">Paso 3</p>
-            <h2 class="section-title" id="paso3-titulo">Tus datos</h2>
-            <p class="section-sub">Completa tu nombre y confirma la cita.</p>
+            <h2 class="section-title step-title" id="paso3-titulo">Tus datos</h2>
+            <p class="section-sub">Completa tus datos para confirmar tu cita.</p>
           </div>
         </div>
         <div class="card card-step">
+          <div class="summary-panel">
+            <div class="summary-panel-head">
+              <span class="summary-panel-title">Resumen de tu turno</span>
+              <button type="button" class="summary-change" id="summary-change">Cambiar</button>
+            </div>
+            <p class="summary-line"><span id="summary-barber">—</span> · <span id="summary-service">—</span></p>
+          </div>
           <form id="form-turno" class="ticket-form" novalidate>
             <div class="visually-hidden" aria-hidden="true">
               <label for="barbero-select">Barbero</label>
@@ -215,6 +249,12 @@
 
 
 
+            <div class="totals">
+              <div class="totals-row"><span>Subtotal</span><strong id="total-subtotal">$0</strong></div>
+              <div class="totals-row"><span>Servicio / Reserva</span><span class="totals-free">Gratis (Pagas en el local)</span></div>
+              <div class="totals-row totals-row-strong"><span>Total estimado</span><strong id="total-estimado">$0</strong></div>
+            </div>
+
             <p class="form-error" id="form-error" role="alert" aria-live="polite"></p>
 
             <button type="submit" class="btn btn-primary" id="btn-sacar" disabled>
@@ -222,6 +262,8 @@
               <span class="btn-spinner" aria-hidden="true"></span>
               <span class="animation" aria-hidden="true"></span>
             </button>
+            <p class="secure-note">🔒 Reserva segura · Turniqo</p>
+            <p class="secure-note">💬 Confirmación inmediata vía WhatsApp</p>
 
           </form>
         </div>
@@ -282,6 +324,7 @@
   </noscript>
 
   <script src="loader.js" defer></script>
+  <script src="theme.js" defer></script>
   <script src="app.js" defer></script>
   <script src="pwa.js" defer></script>
 </body>

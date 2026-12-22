@@ -3,9 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
-  <meta name="color-scheme" content="light">
+  <meta name="color-scheme" content="light dark">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
-  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1f5a43" />
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a1511" />
+  <script>try { var t = localStorage.getItem('turniqo-theme'); document.documentElement.setAttribute('data-theme', t || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')); } catch (e) {}</script>
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Turniqo Panel" />
@@ -49,6 +50,13 @@
         <a href="/" aria-label="Ir al inicio">
           <img src="logo.png" alt="Turniqo">
         </a>
+        <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false" aria-label="Cambiar a modo oscuro" title="Modo oscuro">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle class="icon-sun" cx="12" cy="12" r="4"/>
+            <path class="icon-sun" d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
+            <path class="icon-moon" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/>
+          </svg>
+        </button>
       </header>
       <section class="dash-login-card" aria-labelledby="login-titulo">
         <p class="section-kicker">Acceso privado</p>
@@ -167,6 +175,13 @@
           </button>
           <span class="dash-live"><span class="dot dot-live" aria-hidden="true"></span> En vivo</span>
           <button type="button" class="btn btn-ghost btn-small" id="refresh-btn">Actualizar</button>
+          <button type="button" class="theme-toggle" data-theme-toggle aria-pressed="false" aria-label="Cambiar a modo oscuro" title="Modo oscuro">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle class="icon-sun" cx="12" cy="12" r="4"/>
+              <path class="icon-sun" d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
+              <path class="icon-moon" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/>
+            </svg>
+          </button>
         </div>
       </header>
 
@@ -1001,6 +1016,7 @@
 
   <noscript><p class="noscript-banner">Necesitas activar JavaScript para usar el panel.</p></noscript>
   <script src="loader.js" defer></script>
+  <script src="theme.js" defer></script>
   <script src="staff-push.js" defer></script>
   <script src="admin.js" defer></script>
   <script src="pwa.js" defer></script>

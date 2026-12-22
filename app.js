@@ -91,6 +91,15 @@
   var lookupResult = document.getElementById('lookup-result');
   var lookupResultBody = document.getElementById('lookup-result-body');
   var lookupClose = document.getElementById('lookup-close');
+  var barberNext = document.getElementById('barber-next');
+  var serviceNext = document.getElementById('service-next');
+  var summaryChange = document.getElementById('summary-change');
+  var serviceTotal = document.getElementById('service-total');
+  var totalSubtotal = document.getElementById('total-subtotal');
+  var totalEstimado = document.getElementById('total-estimado');
+  var stepSections = [document.getElementById('paso-barbero'), document.getElementById('paso-servicio'), document.getElementById('paso-datos')];
+  var barberFilter = 'all';
+  var serviceFilter = 'all';
 
   // --- helpers ---
   function defaultBarberState() {
@@ -539,6 +548,7 @@
     });
     serviceOptionBtns = Array.prototype.slice.call(serviceOptionsWrap.querySelectorAll('.service-option'));
     setService(previous);
+    applyServiceFilter();
   }
 
   async function fetchState(code) {
@@ -792,6 +802,7 @@
       btn.addEventListener('click', function () { if (available) selectBarber(b.id, true); });
       barberGrid.appendChild(btn);
     });
+    applyBarberFilter();
   }
 
   function renderSelectedMini() {
@@ -813,6 +824,68 @@
     }
     var duration = serviceInput.value ? serviceDuration(serviceInput.value) : 0;
     if (summaryService) summaryService.textContent = serviceInput.value ? (serviceInput.value + (price ? ' (' + price + ' · ' + duration + ' min)' : ' (' + duration + ' min)')) : '—';
+    updateStepState();
+  }
+
+  function selectedServicePrice() {
+    for (var i = 0; i < serviceOptionBtns.length; i++) {
+      if (serviceOptionBtns[i].dataset.service === serviceInput.value) {
+        return toInt(String(serviceOptionBtns[i].dataset.price || '').replace(/[^0-9]/g, ''));
+      }
+    }
+    return 0;
+  }
+
+  function updateStepState() {
+    if (barberNext) barberNext.disabled = !selectedBarberId;
+    if (serviceNext) serviceNext.disabled = !serviceInput.value;
+    var price = selectedServicePrice();
+    if (serviceTotal) serviceTotal.textContent = serviceInput.value
+      ? '1 servicio seleccionado · ' + money(price)
+      : 'Sin servicio seleccionado';
+    if (totalSubtotal) totalSubtotal.textContent = money(price);
+    if (totalEstimado) totalEstimado.textContent = money(price);
+  }
+
+  function showStep(step, scroll) {
+    for (var i = 0; i < stepSections.length; i++) {
+      if (!stepSections[i]) continue;
+      stepSections[i].hidden = (i + 1) !== step;
+    }
+    if (scroll === false) return;
+    var target = stepSections[step - 1];
+    if (!target) return;
+    var top = target.getBoundingClientRect().top + window.scrollY - 90;
+    window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+  }
+
+  function applyBarberFilter() {
+    if (!barberGrid) return;
+    var cards = barberGrid.querySelectorAll('.barber-card');
+    for (var i = 0; i < cards.length; i++) {
+      var card = cards[i];
+      var busy = !!card.querySelector('.barber-availability.is-busy');
+      var unavailable = card.classList.contains('is-unavailable');
+      var show = barberFilter === 'all' ||
+        (barberFilter === 'free' && !unavailable && !busy) ||
+        (barberFilter === 'busy' && busy);
+      card.hidden = !show;
+    }
+  }
+
+  function serviceCategory(name) {
+    var n = String(name || '').toLowerCase();
+    if (n.indexOf('barba') >= 0 && n.indexOf('corte') >= 0) return 'combo';
+    if (n.indexOf('barba') >= 0) return 'barba';
+    if (n.indexOf('ceja') >= 0 || n.indexOf('perfil') >= 0 || n.indexOf('tratamiento') >= 0 || n.indexOf('mascarilla') >= 0 || n.indexOf('facial') >= 0) return 'tratamiento';
+    return 'corte';
+  }
+
+  function applyServiceFilter() {
+    for (var i = 0; i < serviceOptionBtns.length; i++) {
+      var btn = serviceOptionBtns[i];
+      btn.hidden = serviceFilter !== 'all' && serviceCategory(btn.dataset.service) !== serviceFilter;
+    }
   }
 
   function setService(value) {
@@ -949,7 +1022,7 @@
 
   function scrollToStep(id) {
     var section = document.getElementById(id);
-    if (!section) return;
+    if (!section || section.hidden) return;
     var top = section.getBoundingClientRect().top + window.scrollY - 90;
     window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
   }
@@ -1143,6 +1216,25 @@
       scrollToStep('paso-datos');
     });
   }
+
+  function bindFilter(buttons, attr, onPick) {
+    for (var i = 0; i < buttons.length; i++) {
+      buttons[i].addEventListener('click', function () {
+        for (var j = 0; j < buttons.length; j++) {
+          var active = buttons[j] === this;
+          buttons[j].classList.toggle('is-active', active);
+          buttons[j].setAttribute('aria-pressed', active ? 'true' : 'false');
+        }
+        onPick(this.getAttribute(attr) || 'all');
+      });
+    }
+  }
+  bindFilter(document.querySelectorAll('[data-barber-filter]'), 'data-barber-filter', function (value) { barberFilter = value; applyBarberFilter(); });
+  bindFilter(document.querySelectorAll('[data-service-filter]'), 'data-service-filter', function (value) { serviceFilter = value; applyServiceFilter(); });
+
+  if (barberNext) barberNext.addEventListener('click', function () { if (selectedBarberId) showStep(2); });
+  if (serviceNext) serviceNext.addEventListener('click', function () { if (serviceInput.value) showStep(3); });
+  if (summaryChange) summaryChange.addEventListener('click', function () { showStep(1); });
   nameInput.addEventListener('input', function () { nameError.textContent = ''; nameInput.removeAttribute('aria-invalid'); });
   lastNameInput.addEventListener('input', function () { lastNameError.textContent = ''; lastNameInput.removeAttribute('aria-invalid'); });
   phoneInput.addEventListener('input', function () {
@@ -1177,6 +1269,7 @@
     if (keepBarber) { selectedBarberId = keepBarber; barberSelect.value = keepBarber; }
     else { selectedBarberId = ''; }
     render();
+    showStep(1, false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
