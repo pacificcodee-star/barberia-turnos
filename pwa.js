@@ -1,4 +1,4 @@
-/* PWA: registro del service worker y actualización automática en segundo plano. */
+/* PWA: registro del service worker y aviso para actualizar la app. */
 (function () {
   'use strict';
 
@@ -6,69 +6,66 @@
 
   var regPromise = null;
   var hadController = !!navigator.serviceWorker.controller;
+  var pendingWorker = null;
   var updateReady = false;
   var reloading = false;
-  var pendingWorker = null;
-  var updateTimer = null;
-  var lastActivityAt = Date.now();
+  var banner = null;
 
-  function hasOpenOverlay() {
-    if (document.querySelector('dialog[open]')) return true;
-    var backdrops = document.querySelectorAll('.modal-backdrop');
-    for (var i = 0; i < backdrops.length; i++) if (!backdrops[i].hidden) return true;
-    return false;
+  function buildBanner() {
+    if (banner) return banner;
+    banner = document.createElement('div');
+    banner.className = 'pwa-update';
+    banner.setAttribute('role', 'status');
+    banner.setAttribute('aria-live', 'polite');
+
+    var text = document.createElement('span');
+    text.className = 'pwa-update-text';
+    text.textContent = 'Hay una actualización disponible.';
+
+    var yes = document.createElement('button');
+    yes.type = 'button';
+    yes.className = 'btn btn-primary btn-small';
+    yes.textContent = 'Actualizar';
+    yes.addEventListener('click', applyUpdate);
+
+    var no = document.createElement('button');
+    no.type = 'button';
+    no.className = 'btn btn-ghost btn-small';
+    no.textContent = 'Ahora no';
+    no.addEventListener('click', function () { banner.hidden = true; });
+
+    banner.appendChild(text);
+    banner.appendChild(yes);
+    banner.appendChild(no);
+    document.body.appendChild(banner);
+    return banner;
   }
 
-  function hasDirtyForm() {
-    var forms = document.querySelectorAll('form');
-    for (var i = 0; i < forms.length; i++) {
-      if (forms[i].dataset.dirty === '1' && forms[i].offsetParent !== null) return true;
-    }
-    return false;
-  }
-
-  function canApplyUpdate() {
-    if (Date.now() - lastActivityAt < 8000) return false;
-    if (hasOpenOverlay() || hasDirtyForm()) return false;
-    var el = document.activeElement;
-    if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return false;
-    return true;
+  function showUpdate() {
+    buildBanner().hidden = false;
   }
 
   function applyUpdate() {
-    if (!pendingWorker) return;
-    if (!canApplyUpdate()) {
-      if (!updateTimer) {
-        updateTimer = window.setTimeout(function () { updateTimer = null; applyUpdate(); }, 3000);
-      }
-      return;
-    }
-    var worker = pendingWorker;
-    pendingWorker = null;
-    if (updateTimer) { window.clearTimeout(updateTimer); updateTimer = null; }
-    if (worker.postMessage) worker.postMessage({ type: 'SKIP_WAITING' });
+    updateReady = true;
+    if (!pendingWorker) { reloading = true; window.location.reload(); return; }
+    pendingWorker.postMessage({ type: 'SKIP_WAITING' });
+    // Si el navegador no cambia de controlador, se recarga igual.
+    window.setTimeout(function () {
+      if (reloading) return;
+      reloading = true;
+      window.location.reload();
+    }, 4000);
   }
 
   function setup(reg) {
-    ['input', 'change', 'submit'].forEach(function (type) {
-      document.addEventListener(type, function (event) {
-        lastActivityAt = Date.now();
-        var form = event.target && event.target.closest ? event.target.closest('form') : null;
-        if (form && type !== 'submit') form.dataset.dirty = '1';
-      }, true);
-    });
-    document.addEventListener('submit', function (event) { if (event.target) event.target.dataset.dirty = ''; }, true);
-    document.addEventListener('reset', function (event) { if (event.target) event.target.dataset.dirty = ''; }, true);
-
     if (hadController) {
       reg.addEventListener('updatefound', function () {
         var next = reg.installing;
         if (!next) return;
         next.addEventListener('statechange', function () {
           if (next.state === 'installed' && navigator.serviceWorker.controller) {
-            updateReady = true;
             pendingWorker = next;
-            applyUpdate();
+            showUpdate();
           }
         });
       });
@@ -79,6 +76,7 @@
     window.setInterval(check, 60000);
     window.addEventListener('online', check);
     document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
+
     navigator.serviceWorker.addEventListener('controllerchange', function () {
       if (!updateReady || reloading) return;
       reloading = true;
