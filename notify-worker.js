@@ -571,6 +571,8 @@ async function runAutoAttend(env) {
     if (!barber || barber.currentNumber > 0) continue;
     const first = (Array.isArray(barber.waiting) ? barber.waiting : [])[0];
     if (!first) continue;
+    var firstAt = Date.parse(first.scheduledAt || '');
+    if (Number.isFinite(firstAt) && firstAt - Date.now() > 10 * 60000) continue;
     barber.waiting.shift();
     barber.currentNumber = first.number;
     barber.currentName = first.name || '';

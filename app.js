@@ -58,6 +58,11 @@
   var serviceOptionBtns = serviceOptionsWrap ? Array.prototype.slice.call(serviceOptionsWrap.querySelectorAll('.service-option')) : [];
   var summaryBarber = document.getElementById('summary-barber');
   var summaryService = document.getElementById('summary-service');
+  var slotGrid = document.getElementById('slot-grid');
+  var slotHint = document.getElementById('slot-hint');
+  var slotError = document.getElementById('slot-error');
+  var selectedSlot = null;
+  var slotRequest = 0;
 
   var ticketEmpty = document.getElementById('ticket-empty');
   var ticketResult = document.getElementById('ticket-resultado');
@@ -556,9 +561,9 @@
     var own = code || (mine && mine.code) || '';
     try { state = await apiGet(own); return state; } catch (e) { state = loadLocal(); return state; }
   }
-  async function joinQueue(barberId, name, lastName, phone, service, code) {
+  async function joinQueue(barberId, name, lastName, phone, service, code, scheduledAt) {
     try {
-      state = await apiPost({ action: 'join', barberId: barberId, name: name, lastName: lastName, phone: phone, service: service, duration: serviceDuration(service), code: code });
+      state = await apiPost({ action: 'join', barberId: barberId, name: name, lastName: lastName, phone: phone, service: service, duration: serviceDuration(service), code: code, scheduledAt: scheduledAt || '' });
       saveLocal(state);
       return state;
     } catch (e) {
@@ -566,7 +571,7 @@
       state = loadLocal();
       var b = state.barbers[barberId] || defaultBarberState();
       var next = nextBarberNumber(state, b);
-      b.waiting.push({ number: next, name: name, lastName: lastName, phone: phone, service: service, duration: serviceDuration(service), code: code, joinedAt: new Date().toISOString() });
+      b.waiting.push({ number: next, name: name, lastName: lastName, phone: phone, service: service, duration: serviceDuration(service), code: code, scheduledAt: scheduledAt || '', joinedAt: new Date().toISOString() });
       state.barbers[barberId] = b;
       saveLocal(state);
       return state;
@@ -821,7 +826,9 @@
       if (serviceOptionBtns[i].dataset.service === serviceInput.value) { price = serviceOptionBtns[i].dataset.price || ''; break; }
     }
     var duration = serviceInput.value ? serviceDuration(serviceInput.value) : 0;
-    if (summaryService) summaryService.textContent = serviceInput.value ? (serviceInput.value + (price ? ' (' + price + ' · ' + duration + ' min)' : ' (' + duration + ' min)')) : '—';
+    if (summaryService) summaryService.textContent = serviceInput.value
+      ? (serviceInput.value + (price ? ' (' + price + ' · ' + duration + ' min)' : ' (' + duration + ' min)') + (selectedSlot ? ' · ' + selectedSlot.label : ''))
+      : '—';
     updateStepState();
   }
 
@@ -836,14 +843,69 @@
 
   function updateStepState() {
     if (barberNext) barberNext.disabled = !selectedBarberId;
-    if (serviceNext) serviceNext.disabled = !serviceInput.value;
+    if (serviceNext) serviceNext.disabled = !serviceInput.value || !selectedSlot;
     var price = selectedServicePrice();
     if (serviceTotal) serviceTotal.textContent = serviceInput.value
-      ? '1 servicio seleccionado · ' + money(price)
+      ? '1 servicio seleccionado · ' + money(price) + (selectedSlot ? ' · ' + selectedSlot.label : '')
       : 'Sin servicio seleccionado';
     if (totalSubtotal) totalSubtotal.textContent = money(price);
     if (totalServicio) totalServicio.textContent = money(price);
     if (totalEstimado) totalEstimado.textContent = money(price);
+  }
+
+  function selectSlot(btn) {
+    selectedSlot = { iso: btn.dataset.iso, label: btn.dataset.label };
+    var options = slotGrid.querySelectorAll('.slot-option');
+    for (var i = 0; i < options.length; i++) {
+      var active = options[i] === btn;
+      options[i].classList.toggle('is-selected', active);
+      options[i].setAttribute('aria-checked', active ? 'true' : 'false');
+    }
+    if (slotError) slotError.textContent = '';
+    renderSummary();
+  }
+
+  function loadSlots() {
+    if (!slotGrid) return;
+    selectedSlot = null;
+    slotGrid.innerHTML = '';
+    if (slotError) slotError.textContent = '';
+    if (!selectedBarberId || !serviceInput.value) {
+      if (slotHint) slotHint.textContent = !selectedBarberId ? 'Primero elige un barbero.' : 'Elige un servicio para ver los horarios.';
+      updateStepState();
+      return;
+    }
+    if (slotHint) slotHint.textContent = 'Cargando horarios...';
+    var requestId = ++slotRequest;
+    apiPostRaw({ action: 'slots', barberId: selectedBarberId, service: serviceInput.value, duration: serviceDuration(serviceInput.value) })
+      .then(function (data) {
+        if (requestId !== slotRequest) return;
+        var slots = (data && data.slots) || [];
+        if (!slots.length) {
+          if (slotHint) slotHint.textContent = 'No hay horarios disponibles hoy. Prueba otro barbero o servicio.';
+          updateStepState();
+          return;
+        }
+        if (slotHint) slotHint.textContent = 'Elige la hora en que quieres ser atendido.';
+        slots.forEach(function (slot) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'slot-option';
+          btn.setAttribute('role', 'radio');
+          btn.setAttribute('aria-checked', 'false');
+          btn.dataset.iso = slot.iso;
+          btn.dataset.label = slot.label;
+          btn.textContent = slot.label;
+          btn.addEventListener('click', function () { selectSlot(btn); });
+          slotGrid.appendChild(btn);
+        });
+        updateStepState();
+      })
+      .catch(function () {
+        if (requestId !== slotRequest) return;
+        if (slotHint) slotHint.textContent = 'No se pudieron cargar los horarios.';
+        updateStepState();
+      });
   }
 
   function showStep(step, scroll) {
@@ -884,6 +946,7 @@
     serviceError.textContent = '';
     renderSummary();
     syncFormState();
+    loadSlots();
   }
 
   function clearServiceSelection() {
@@ -1022,6 +1085,7 @@
     renderSummary();
     syncFormState();
     renderMyTurn();
+    loadSlots();
     if (scroll) scrollToStep('paso-servicio');
   }
 
@@ -1153,6 +1217,10 @@
       if (ok) phoneInput.focus();
       ok = false;
     }
+    if (service && !selectedSlot) {
+      if (slotError) slotError.textContent = 'Elige la hora de tu cita.';
+      ok = false;
+    }
     if (!ok) return;
     if (isSubmitting) return;
 
@@ -1162,7 +1230,7 @@
 
     try {
       var provisional = makeClientCode(barberId, getBarberState(barberId).lastNumber + 1);
-      await joinQueue(barberId, name, lastName, phone, service, provisional);
+      await joinQueue(barberId, name, lastName, phone, service, provisional, selectedSlot ? selectedSlot.iso : '');
       var bs = getBarberState(barberId);
       var myNumber = bs.lastNumber;
       var myCode = provisional;
@@ -1254,6 +1322,7 @@
     else { selectedBarberId = ''; }
     render();
     showStep(1, false);
+    loadSlots();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 

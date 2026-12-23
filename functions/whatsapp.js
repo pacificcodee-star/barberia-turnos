@@ -129,8 +129,10 @@ function turnJoinedMessage(data) {
     '✅ Tu turno *#' + data.number + '* en *' + businessNameOf(data) + '* quedó registrado.\n' +
     '✂️ Servicio: *' + (data.service || 'Por definir') + '*\n' +
     '🔑 Código del turno: *' + (data.code || '') + '*\n' +
+    (data.slot ? '📅 Tu cita: *' + data.slot + (data.slotEnd ? ' – ' + data.slotEnd : '') + '*\n' : '') +
     (data.eta ? '🕒 Hora estimada de atención: *' + data.eta + '*\n' : '') +
     '\n📲 Te avisaremos cuando tu turno esté cerca.\n\n' +
+    (data.slot ? '⚠️ *NOTA:* si no llegas a la hora de tu cita, se te aplicará una penalización del 20% del valor del corte.\n\n' : '') +
     messageFooter(data);
 }
 

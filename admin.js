@@ -1155,7 +1155,7 @@
           barberId: b.id, barberName: b.name, number: item.number,
           name: String(item.name + ' ' + (item.lastName || '')).trim() || 'Cliente',
           phone: item.phone || '', service: item.service || 'Servicio por definir',
-          code: item.code || '', at: item.joinedAt || '', first: index === 0,
+          code: item.code || '', at: item.scheduledAt || item.joinedAt || '', first: index === 0,
           hasCurrent: bs.currentNumber > 0, barberWhatsapp: b.whatsapp || ''
         });
       });
