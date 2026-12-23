@@ -1392,11 +1392,25 @@
     return /^[A-Za-z0-9-]{4,24}$/.test(value) ? value.toUpperCase() : '';
   }
 
-  function openAttendanceDialog(title, message) {
+  function openAttendanceDialog(title, message, isError) {
     setText('attendance-dialog-title', title);
     setText('attendance-dialog-message', message);
     var dialog = $('attendance-dialog');
+    if (dialog) dialog.classList.toggle('is-error', !!isError);
     if (dialog && dialog.showModal && !dialog.open) dialog.showModal();
+  }
+
+  function addRecentAttendance(data) {
+    var box = $('attendance-recent');
+    var list = $('attendance-recent-list');
+    if (!box || !list) return;
+    box.hidden = false;
+    var li = document.createElement('li');
+    var time = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+    li.textContent = '#' + data.number + ' ' + (data.client || 'Cliente') +
+      (data.service ? ' · ' + data.service : '') + ' · ' + time;
+    list.insertBefore(li, list.firstChild);
+    while (list.children.length > 5) list.removeChild(list.lastChild);
   }
 
   async function markAttendance(code) {
@@ -1417,11 +1431,12 @@
         resultEl.className = 'attendance-result is-ok';
         resultEl.textContent = 'Asistencia marcada: ' + detail;
       }
+      addRecentAttendance(data);
       openAttendanceDialog('Asistencia registrada', detail);
     } catch (err) {
       var message = (err && err.message) || 'No se pudo marcar la asistencia.';
       if (resultEl) { resultEl.className = 'attendance-result is-error'; resultEl.textContent = message; }
-      if (/ya asisti/i.test(message)) openAttendanceDialog('Este cliente ya asistió', message);
+      if (/ya asisti/i.test(message)) openAttendanceDialog('Este cliente ya asistió', message, true);
       if (err && err.status === 401) showLogin('Tu sesión terminó. Ingresa de nuevo.');
     }
   }
@@ -1440,6 +1455,8 @@
     if (start) start.hidden = false;
     var stop = $('attendance-stop-btn');
     if (stop) stop.hidden = true;
+    var live = $('attendance-live');
+    if (live) live.hidden = true;
     setText('attendance-camera-hint', 'Activa la cámara para escanear.');
   }
 
@@ -1467,6 +1484,8 @@
       if (start) start.hidden = true;
       var stop = $('attendance-stop-btn');
       if (stop) stop.hidden = false;
+      var live = $('attendance-live');
+      if (live) live.hidden = false;
       if (!('BarcodeDetector' in window)) {
         setText('attendance-camera-hint', 'Este navegador no escanea QR: usa el código manual.');
         return;
@@ -2875,18 +2894,21 @@
     if (attendanceStart) attendanceStart.addEventListener('click', startAttendanceCamera);
     var attendanceStop = $('attendance-stop-btn');
     if (attendanceStop) attendanceStop.addEventListener('click', stopAttendanceCamera);
+    function markFromInput() {
+      var input = $('attendance-code');
+      markAttendance(input ? input.value.trim() : '');
+    }
     var attendanceForm = $('attendance-form');
     if (attendanceForm) attendanceForm.addEventListener('submit', function (e) {
       e.preventDefault();
       e.stopPropagation();
-      var input = $('attendance-code');
-      markAttendance(input ? input.value.trim() : '');
+      markFromInput();
     });
+    var attendanceSubmit = $('attendance-submit');
+    if (attendanceSubmit) attendanceSubmit.addEventListener('click', markFromInput);
     var attendanceDialog = $('attendance-dialog');
-    ['attendance-dialog-close', 'attendance-dialog-ok'].forEach(function (id) {
-      var btn = $(id);
-      if (btn && attendanceDialog) btn.addEventListener('click', function () { attendanceDialog.close(); });
-    });
+    var attendanceDialogOk = $('attendance-dialog-ok');
+    if (attendanceDialogOk && attendanceDialog) attendanceDialogOk.addEventListener('click', function () { attendanceDialog.close(); });
 
     $('staff-notify-foot').addEventListener('click', function () {
       var notifyDialog = $('staff-notify-dialog');
