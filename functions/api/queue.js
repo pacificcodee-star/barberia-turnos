@@ -835,23 +835,24 @@ async function handleQueuePost(context) {
     if (!code) return json({ error: 'Falta el código del turno.' }, 400);
     const config = await readConfig(env);
     if ((state.sales || []).some((sale) => cleanCode(sale.code) === code)) {
-      return json({ error: 'Ese turno ya fue finalizado.' }, 409);
+      return json({ error: 'Este cliente ya asistió.' }, 409);
     }
     for (const [barberId, barber] of Object.entries(state.barbers || {})) {
       if (!barber) continue;
       const barberMeta = (config.barbers || []).find((item) => item.id === barberId) || {};
       if (cleanCode(barber.currentCode) === code && barber.currentNumber > 0) {
-        if (barber.currentStatus !== 'atendiendo') {
-          barber.currentStatus = 'atendiendo';
-          if (!barber.currentStartedAt) barber.currentStartedAt = new Date().toISOString();
-          await writeState(env, state);
-          await addStaffNotice(env, {
-            type: 'attend', actor: 'equipo', barberId,
-            number: barber.currentNumber, code: barber.currentCode,
-            client: String((barber.currentName || '') + ' ' + (barber.currentLastName || '')).trim(),
-            service: barber.currentService || ''
-          });
+        if (barber.currentStatus === 'atendiendo') {
+          return json({ error: 'Este cliente ya asistió.' }, 409);
         }
+        barber.currentStatus = 'atendiendo';
+        if (!barber.currentStartedAt) barber.currentStartedAt = new Date().toISOString();
+        await writeState(env, state);
+        await addStaffNotice(env, {
+          type: 'attend', actor: 'equipo', barberId,
+          number: barber.currentNumber, code: barber.currentCode,
+          client: String((barber.currentName || '') + ' ' + (barber.currentLastName || '')).trim(),
+          service: barber.currentService || ''
+        });
         return json({
           ok: true, barberName: barberMeta.name || barberId,
           number: barber.currentNumber,

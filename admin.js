@@ -1392,13 +1392,23 @@
     return /^[A-Za-z0-9-]{4,24}$/.test(value) ? value.toUpperCase() : '';
   }
 
+  function openAttendanceDialog(title, message) {
+    setText('attendance-dialog-title', title);
+    setText('attendance-dialog-message', message);
+    var dialog = $('attendance-dialog');
+    if (dialog && dialog.showModal && !dialog.open) dialog.showModal();
+  }
+
   async function markAttendance(code) {
     if (!code) return;
     var resultEl = $('attendance-result');
     if (resultEl) { resultEl.className = 'attendance-result'; resultEl.textContent = 'Marcando asistencia...'; }
     try {
       var data = await request(QUEUE_URL, { method: 'POST', body: { action: 'attendance', code: code, token: session.token } });
-      if (data.state) { state = normalizeState(data.state); renderAll(); }
+      if (data.state) {
+        state = normalizeState(data.state);
+        if (currentModule === 'turnos') renderTurnos();
+      }
       var input = $('attendance-code');
       if (input) input.value = '';
       var detail = '#' + data.number + ' ' + (data.client || 'Cliente') +
@@ -1407,11 +1417,11 @@
         resultEl.className = 'attendance-result is-ok';
         resultEl.textContent = 'Asistencia marcada: ' + detail;
       }
-      var dialog = $('attendance-dialog');
-      setText('attendance-dialog-message', detail);
-      if (dialog && dialog.showModal && !dialog.open) dialog.showModal();
+      openAttendanceDialog('Asistencia registrada', detail);
     } catch (err) {
-      if (resultEl) { resultEl.className = 'attendance-result is-error'; resultEl.textContent = (err && err.message) || 'No se pudo marcar la asistencia.'; }
+      var message = (err && err.message) || 'No se pudo marcar la asistencia.';
+      if (resultEl) { resultEl.className = 'attendance-result is-error'; resultEl.textContent = message; }
+      if (/ya asisti/i.test(message)) openAttendanceDialog('Este cliente ya asistió', message);
       if (err && err.status === 401) showLogin('Tu sesión terminó. Ingresa de nuevo.');
     }
   }
@@ -1435,12 +1445,20 @@
 
   async function startAttendanceCamera() {
     stopAttendanceCamera();
+    if (!window.isSecureContext) {
+      setText('attendance-camera-hint', 'La cámara necesita HTTPS. Usa el código manual.');
+      return;
+    }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       setText('attendance-camera-hint', 'Este navegador no permite usar la cámara. Usa el código manual.');
       return;
     }
     try {
-      attendanceStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+      try {
+        attendanceStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+      } catch (first) {
+        attendanceStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      }
       var video = $('attendance-video');
       if (!video) return;
       video.srcObject = attendanceStream;
@@ -1473,7 +1491,10 @@
         } catch (e) { /* cuadro sin detección */ }
       }, 700);
     } catch (e) {
-      setText('attendance-camera-hint', 'No se pudo abrir la cámara. Revisa los permisos.');
+      var reason = e && e.name === 'NotAllowedError' ? 'permiso denegado'
+        : (e && e.name === 'NotFoundError' ? 'no se encontró cámara'
+          : (e && e.name === 'NotReadableError' ? 'la cámara está en uso' : ((e && e.name) || 'error')));
+      setText('attendance-camera-hint', 'No se pudo abrir la cámara (' + reason + '). Usa el código manual.');
     }
   }
 
@@ -2854,6 +2875,7 @@
     var attendanceForm = $('attendance-form');
     if (attendanceForm) attendanceForm.addEventListener('submit', function (e) {
       e.preventDefault();
+      e.stopPropagation();
       var input = $('attendance-code');
       markAttendance(input ? input.value.trim() : '');
     });
