@@ -1378,7 +1378,7 @@
   var attendanceStream = null;
   var attendanceTimer = null;
   var attendanceLastCode = '';
-  var attendanceLastAt = 0;
+  var attendanceLastSeenAt = 0;
 
   function parseAttendanceQr(raw) {
     var value = String(raw || '').trim();
@@ -1429,7 +1429,7 @@
   function stopAttendanceCamera() {
     if (attendanceTimer) { window.clearInterval(attendanceTimer); attendanceTimer = null; }
     attendanceLastCode = '';
-    attendanceLastAt = 0;
+    attendanceLastSeenAt = 0;
     if (attendanceStream) {
       attendanceStream.getTracks().forEach(function (track) { track.stop(); });
       attendanceStream = null;
@@ -1479,14 +1479,17 @@
         if (dialog && dialog.open) return;
         try {
           var codes = await detector.detect(video);
-          if (!codes || !codes.length) return;
+          if (!codes || !codes.length) {
+            // Si el QR desaparece unos segundos, se puede volver a escanear.
+            if (attendanceLastCode && Date.now() - attendanceLastSeenAt > 3000) attendanceLastCode = '';
+            return;
+          }
           var code = parseAttendanceQr(codes[0].rawValue);
           if (!code) { setText('attendance-result', 'El QR no corresponde a un turno.'); return; }
-          // La cámara sigue abierta: el mismo QR se ignora unos segundos para no repetir.
-          var now = Date.now();
-          if (code === attendanceLastCode && now - attendanceLastAt < 20000) return;
+          attendanceLastSeenAt = Date.now();
+          // El mismo QR que sigue frente a la cámara se ignora.
+          if (code === attendanceLastCode) return;
           attendanceLastCode = code;
-          attendanceLastAt = now;
           markAttendance(code);
         } catch (e) { /* cuadro sin detección */ }
       }, 700);
