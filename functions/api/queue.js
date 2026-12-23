@@ -12,7 +12,7 @@ import { businessDayKey, collectLeftovers, clearLeftovers } from '../queue-day.j
 import { recordTurn } from '../turn-history.js';
 import { businessParts } from '../business-time.js';
 import { readUnavailability } from '../unavailability-store.js';
-import { notifyWhatsApp, turnJoinedMessage, turnCancelledMessage, turnRenewedMessage, turnApproachMessage, turnApproachNextMessage, turnCalledMessage, turnNoShowMessage, turnThanksMessage } from '../whatsapp.js';
+import { notifyWhatsApp, sendWhatsAppMedia, turnQrUrl, turnJoinedMessage, turnCancelledMessage, turnRenewedMessage, turnApproachMessage, turnApproachNextMessage, turnCalledMessage, turnNoShowMessage, turnThanksMessage } from '../whatsapp.js';
 import { addStaffEvent, readClientSubs, writeClientSubs } from '../push-store.js';
 
 const STATE_KEY = 'queue_state_v2';
@@ -142,6 +142,13 @@ function specialPercent(config, date) {
 async function sendWhatsApp(context, env, to, message, meta) {
   if (!to || !message) return;
   const task = notifyWhatsApp(env, to, message, meta);
+  if (context && typeof context.waitUntil === 'function') { context.waitUntil(task); return; }
+  await task;
+}
+
+async function sendMedia(context, env, to, mediaUrl, caption) {
+  if (!to || !mediaUrl) return;
+  const task = sendWhatsAppMedia(env, to, mediaUrl, caption).catch(() => ({ ok: false }));
   if (context && typeof context.waitUntil === 'function') { context.waitUntil(task); return; }
   await task;
 }
@@ -651,6 +658,7 @@ async function handleQueuePost(context) {
     const fullClientName = String(name + ' ' + lastName).trim();
     const etaMinutes = estimatedWaitMinutes(barber, barber.waiting.length - 1);
     await sendWhatsApp(context, env, phone, turnJoinedMessage({ name: fullClientName, number: nextNumber, businessName: config.businessName, service, code, eta: attentionTimeLabel(etaMinutes) }), { type: 'join', code, instance: joinInstance });
+    await sendMedia(context, env, phone, turnQrUrl(code), '📷 Muestra este QR al barbero cuando llegues.');
     return json(state, 200);
   }
 
@@ -818,6 +826,69 @@ async function handleQueuePost(context) {
     await sendWhatsApp(context, env, item.phone, turnRenewedMessage({ name: item.name || 'Cliente', newNumber: nextNumber, code: newCode, businessName: renewConfig.businessName }), { type: 'renew', code: newCode, instance: renewInstance });
     if (promoted) await notifyApproach(context, env, barberId, renewConfig, promoted);
     return json({ state: state, number: nextNumber, code: newCode }, 200);
+  }
+
+  // El barbero escanea el QR del cliente: marca asistencia y arranca el servicio.
+  if (action === 'attendance') {
+    if (!(await requireAuth(body, env))) return json({ error: 'Inicia sesión en /acceso para marcar la asistencia.' }, 401);
+    const code = cleanCode(body.code);
+    if (!code) return json({ error: 'Falta el código del turno.' }, 400);
+    const config = await readConfig(env);
+    if ((state.sales || []).some((sale) => cleanCode(sale.code) === code)) {
+      return json({ error: 'Ese turno ya fue finalizado.' }, 409);
+    }
+    for (const [barberId, barber] of Object.entries(state.barbers || {})) {
+      if (!barber) continue;
+      const barberMeta = (config.barbers || []).find((item) => item.id === barberId) || {};
+      if (cleanCode(barber.currentCode) === code && barber.currentNumber > 0) {
+        if (barber.currentStatus !== 'atendiendo') {
+          barber.currentStatus = 'atendiendo';
+          if (!barber.currentStartedAt) barber.currentStartedAt = new Date().toISOString();
+          await writeState(env, state);
+          await addStaffNotice(env, {
+            type: 'attend', actor: 'equipo', barberId,
+            number: barber.currentNumber, code: barber.currentCode,
+            client: String((barber.currentName || '') + ' ' + (barber.currentLastName || '')).trim(),
+            service: barber.currentService || ''
+          });
+        }
+        return json({
+          ok: true, barberName: barberMeta.name || barberId,
+          number: barber.currentNumber,
+          client: String((barber.currentName || '') + ' ' + (barber.currentLastName || '')).trim(),
+          service: barber.currentService || '', status: 'atendiendo', state
+        }, 200);
+      }
+      const index = (barber.waiting || []).findIndex((item) => cleanCode(item.code) === code);
+      if (index >= 0) {
+        if (barber.currentNumber > 0) return json({ error: 'El barbero ya está atendiendo a otro cliente. Termina ese turno primero.' }, 409);
+        const item = barber.waiting.splice(index, 1)[0];
+        barber.currentNumber = item.number;
+        barber.currentName = item.name || '';
+        barber.currentLastName = item.lastName || '';
+        barber.currentPhone = item.phone || '';
+        barber.currentService = item.service || '';
+        barber.currentDuration = serviceDuration(item.service, item.duration);
+        barber.currentStartedAt = new Date().toISOString();
+        barber.currentCode = item.code || '';
+        barber.currentStatus = 'atendiendo';
+        barber.approachAt = '';
+        await writeState(env, state);
+        await addStaffNotice(env, {
+          type: 'attend', actor: 'equipo', barberId,
+          number: item.number, code: item.code,
+          client: String((item.name || '') + ' ' + (item.lastName || '')).trim(),
+          service: item.service || ''
+        });
+        return json({
+          ok: true, barberName: barberMeta.name || barberId,
+          number: item.number,
+          client: String((item.name || '') + ' ' + (item.lastName || '')).trim(),
+          service: item.service || '', status: 'atendiendo', state
+        }, 200);
+      }
+    }
+    return json({ error: 'No encontramos un turno con ese código.' }, 404);
   }
 
   if (action === 'next' || action === 'attend' || action === 'done' || action === 'noshow' || action === 'close' || action === 'delete' || action === 'reset') {

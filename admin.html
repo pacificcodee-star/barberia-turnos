@@ -127,6 +127,10 @@
             <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
             <span>Turnos</span>
           </button>
+          <button type="button" class="dash-nav-item" data-module="asistencia">
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><rect x="2.5" y="2.5" width="5" height="5" rx="1" stroke="currentColor" stroke-width="1.5"/><rect x="12.5" y="2.5" width="5" height="5" rx="1" stroke="currentColor" stroke-width="1.5"/><rect x="2.5" y="12.5" width="5" height="5" rx="1" stroke="currentColor" stroke-width="1.5"/><path d="M12.5 12.5H15V15h-2.5zM17 12.5v5h-5" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+            <span>Marca asistencia</span>
+          </button>
           <button type="button" class="dash-nav-item" data-module="indisponibilidad" data-role="barber">
             <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><rect x="3" y="4.5" width="14" height="12.5" rx="1.5" stroke="currentColor" stroke-width="1.5"/><path d="M3 8h14M6.5 2.5v3M13.5 2.5v3M6.5 12h7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
             <span>Indisponibilidad</span>
@@ -581,6 +585,46 @@
             </table>
           </div>
         </article>
+      </section>
+
+      <section class="dash-module" id="module-asistencia" data-module-panel="asistencia" hidden>
+        <header class="module-head" data-module-head></header>
+
+        <div class="dash-grid">
+          <div class="dash-card">
+            <div class="dash-card-head">
+              <div>
+                <h2 class="dash-card-title">Escanear el QR del turno</h2>
+                <p class="dash-card-desc">Apunta la cámara al QR que el cliente recibió por WhatsApp.</p>
+              </div>
+            </div>
+            <div class="attendance-camera">
+              <video id="attendance-video" playsinline muted></video>
+              <p class="attendance-hint" id="attendance-camera-hint">Activa la cámara para escanear.</p>
+            </div>
+            <div class="attendance-actions">
+              <button type="button" class="btn btn-primary btn-small" id="attendance-camera-btn">Activar cámara</button>
+              <button type="button" class="btn btn-ghost btn-small" id="attendance-stop-btn" hidden>Detener cámara</button>
+            </div>
+          </div>
+
+          <div class="dash-card">
+            <div class="dash-card-head">
+              <div>
+                <h2 class="dash-card-title">Código manual</h2>
+                <p class="dash-card-desc">Si la cámara no está disponible, escribe o pega el código del turno.</p>
+              </div>
+            </div>
+            <form id="attendance-form" class="dash-form" novalidate>
+              <div class="field">
+                <label class="field-label" for="attendance-code">Código del turno</label>
+                <input class="input" id="attendance-code" type="text" autocomplete="off" maxlength="24" placeholder="Ej. CA-2-0WBJ" spellcheck="false">
+              </div>
+              <button type="submit" class="btn btn-primary btn-small">Marcar asistencia</button>
+            </form>
+            <div class="attendance-result" id="attendance-result" role="status" aria-live="polite"></div>
+          </div>
+        </div>
       </section>
 
       <section class="dash-module" id="module-indisponibilidad" data-module-panel="indisponibilidad" data-role="barber" hidden>

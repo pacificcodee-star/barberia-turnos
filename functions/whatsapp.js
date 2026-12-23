@@ -45,6 +45,48 @@ async function sendWhatsApp(env, phone, message, options) {
   return { ok: false, reason: 'not-configured' };
 }
 
+/** Envía una imagen (por ejemplo el QR del turno) por WhatsApp. */
+async function sendWhatsAppMedia(env, phone, mediaUrl, caption, options) {
+  const driver = whatsappDriver(env);
+  if (!mediaUrl) return { ok: false, reason: 'empty' };
+  const target = normalizePhone(phone, env.WHATSAPP_DEFAULT_COUNTRY);
+  if (!target) return { ok: false, reason: 'empty' };
+  if (driver === 'evolution') {
+    const url = String(env.WHATSAPP_API_URL || '').replace(/\/+$/, '');
+    const key = String(env.WHATSAPP_API_KEY || '');
+    const instance = String((options && options.instance) || env.WHATSAPP_INSTANCE || 'barberia');
+    if (!url || !key) return { ok: false, reason: 'not-configured' };
+    const res = await fetch(url + '/message/sendMedia/' + encodeURIComponent(instance), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'apikey': key },
+      body: JSON.stringify({ number: target, mediatype: 'image', media: mediaUrl, caption: caption || '' }),
+      signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined
+    });
+    return { ok: res.ok, status: res.status, instance };
+  }
+  if (driver === 'cloud') {
+    const token = String(env.WHATSAPP_CLOUD_TOKEN || '');
+    const phoneNumberId = String(env.WHATSAPP_PHONE_NUMBER_ID || '');
+    if (!token || !phoneNumberId) return { ok: false, reason: 'not-configured' };
+    const image = { link: mediaUrl };
+    if (caption) image.caption = caption;
+    const res = await fetch('https://graph.facebook.com/v20.0/' + phoneNumberId + '/messages', {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messaging_product: 'whatsapp', to: target, type: 'image', image }),
+      signal: AbortSignal.timeout ? AbortSignal.timeout(10000) : undefined
+    });
+    return { ok: res.ok, status: res.status };
+  }
+  return { ok: false, reason: 'not-configured' };
+}
+
+/** URL pública del QR que identifica al turno. */
+function turnQrUrl(code) {
+  const data = encodeURIComponent('TURNO:' + String(code || '').toUpperCase());
+  return 'https://api.qrserver.com/v1/create-qr-code/?size=320x320&margin=0&data=' + data;
+}
+
 /** Envía el mensaje; si no hay canal, lo deja en la bandeja de pendientes de KV. */
 async function notifyWhatsApp(env, to, message, meta) {
   const phone = normalizePhone(to, env.WHATSAPP_DEFAULT_COUNTRY);
@@ -276,6 +318,8 @@ async function setInstanceWebhook(env, instance, url) {
 export {
   normalizePhone,
   sendWhatsApp,
+  sendWhatsAppMedia,
+  turnQrUrl,
   evolutionConfig,
   isEvolutionConfigured,
   evolutionRequest,
