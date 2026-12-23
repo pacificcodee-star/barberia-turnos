@@ -1287,6 +1287,8 @@
       actions.className = 'dash-row-actions';
       if (row.kind === 'waiting') {
         if (row.first && !row.hasCurrent) actions.appendChild(turnActionButton('call', row, 'Llamar', 'btn-ghost'));
+        actions.appendChild(turnActionButton('close-attended', row, 'Asistió', 'btn-ghost'));
+        actions.appendChild(turnActionButton('close-noshow', row, 'No asistió', 'btn-danger-ghost'));
         actions.appendChild(turnActionButton('cancel', row, 'Cancelar', 'btn-danger-ghost'));
       } else if (row.kind === 'current') {
         if (row.status === 'called') {
@@ -1350,15 +1352,19 @@
       if (code) payload.code = code;
       if (btn.dataset.number) payload.number = toInt(btn.dataset.number);
       if (btn.dataset.saleId) payload.saleId = btn.dataset.saleId;
+      if (btn.dataset.attended) payload.attended = btn.dataset.attended === '1';
       var data = await request(QUEUE_URL, { method: 'POST', body: payload });
       state = normalizeState(data.state || data);
       renderAll();
       loadStaffNotices();
-      toast(action === 'done' ? 'Turno terminado y venta registrada.'
-        : (action === 'next' ? 'Turno llamado.'
-          : (action === 'attend' ? 'Turno en atención.'
-            : (action === 'noshow' ? 'Turno marcado como no asistió.'
-              : (action === 'delete' ? 'Turno eliminado sin ingreso.' : 'Turno cancelado.')))));
+      var doneMessage = action === 'done' ? 'Turno terminado y venta registrada.'
+        : action === 'close' ? (btn.dataset.attended === '1' ? 'Cliente marcado como asistió y turno finalizado.' : 'Cliente marcado como no asistió.')
+          : action === 'next' ? 'Turno llamado.'
+            : action === 'attend' ? 'Turno en atención.'
+              : action === 'noshow' ? 'Turno marcado como no asistió.'
+                : action === 'delete' ? 'Turno eliminado sin ingreso.'
+                  : 'Turno cancelado.';
+      toast(doneMessage);
     } catch (err) {
       setText('turns-error', err.message || 'No se pudo completar la acción.');
       if (err && err.status === 401) showLogin('Tu sesión terminó. Ingresa de nuevo.');
@@ -2071,7 +2077,7 @@
       renderTurnos();
     } else if (currentModule === 'reportes') {
       renderReports();
-    }
+    }
   }
 
   function renderAll() {
@@ -2191,7 +2197,7 @@
   function showLogin(message) {
     window.dispatchEvent(new Event('turniqo:session-ended'));
     clearSession();
-    stopPolling();
+    stopPolling();
     $('dashboard').hidden = true;
     $('login-view').hidden = false;
     if (window.turniqoLoader) window.turniqoLoader.hide();
@@ -2643,7 +2649,7 @@
       try {
         var data = await request(AUTH_URL, { method: 'POST', body: { username: username, password: password } });
         saveSession(data);
-        $('login-password').value = '';
+        $('login-password').value = '';
         window.dispatchEvent(new Event('turniqo:session'));
         showDashboard();
         await loadAll();
@@ -2723,12 +2729,16 @@
       var action = btn.dataset.turnAction;
       if (action === 'cancel' && !window.confirm('¿Cancelar este turno?')) return;
       if (action === 'noshow' && !window.confirm('¿Marcar que el cliente no asistió?')) return;
+      if (action === 'close-attended' && !window.confirm('¿Marcar que el cliente asistió y finalizar su turno?')) return;
+      if (action === 'close-noshow' && !window.confirm('¿Marcar que el cliente no asistió?')) return;
       if (action === 'delete' && !window.confirm('¿Eliminar este turno? No se contará como ingreso.')) return;
+      if (action === 'close-attended' || action === 'close-noshow') btn.dataset.attended = action === 'close-attended' ? '1' : '0';
       var queueAction = action === 'call' ? 'next'
         : (action === 'finish' ? 'done'
           : (action === 'attend' ? 'attend'
             : (action === 'noshow' ? 'noshow'
-              : (action === 'delete' ? 'delete' : 'cancel'))));
+              : (action === 'close-attended' || action === 'close-noshow' ? 'close'
+                : (action === 'delete' ? 'delete' : 'cancel')))));
       handleTurnAction(queueAction, btn.dataset.barber, btn.dataset.code, btn);
     });
 
@@ -3064,7 +3074,7 @@
 
     $('wa-barber').addEventListener('change', function () {
       waBarberId = this.value;
-      loadWhatsAppStatus();
+      loadWhatsAppStatus();
     });
     $('wa-refresh').addEventListener('click', function () { loadWhatsAppStatus(); loadWaChats(); });
     $('wa-chats-refresh').addEventListener('click', loadWaChats);

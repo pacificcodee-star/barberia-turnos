@@ -820,7 +820,7 @@ async function handleQueuePost(context) {
     return json({ state: state, number: nextNumber, code: newCode }, 200);
   }
 
-  if (action === 'next' || action === 'attend' || action === 'done' || action === 'noshow' || action === 'delete' || action === 'reset') {
+  if (action === 'next' || action === 'attend' || action === 'done' || action === 'noshow' || action === 'close' || action === 'delete' || action === 'reset') {
     if (!(await requireAuth(body, env))) return json({ error: 'Inicia sesión en /acceso para gestionar la fila.' }, 401);
     if (action === 'reset' && body && body.barberId === 'all') {
       const tokenSession = await verifySession(String(body.token || ''), String(env.AUTH_SECRET || env.ADMIN_PIN || '1234')).catch(() => null);
@@ -1059,6 +1059,47 @@ async function handleQueuePost(context) {
     }
     if (thanks) await sendWhatsApp(context, env, thanks.phone, turnThanksMessage({ businessName: thanks.businessName, name: thanks.name }), { type: 'thanks', code: thanks.code, instance: thanks.instance });
     if (approach) await notifyApproach(context, env, barberId, approach.config, approach.turn);
+    return json(state, 200);
+  }
+
+  // Cierre manual de un turno en espera: el barbero indica si el cliente asistió o no.
+  if (action === 'close') {
+    if (!barberId) return json({ error: 'Falta el barbero.' }, 400);
+    const code = cleanCode(body.code);
+    if (!code) return json({ error: 'Falta el código del turno.' }, 400);
+    const attended = body.attended === true || body.attended === 'true' || body.attended === 1 || body.attended === '1';
+    const barber = ensureBarber(state, barberId);
+    const index = (barber.waiting || []).findIndex((item) => cleanCode(item.code) === code);
+    if (index < 0) return json({ error: 'No encontramos ese turno en espera.' }, 404);
+    const item = barber.waiting.splice(index, 1)[0];
+    const closeConfig = await readConfig(env);
+    const closeClient = String((item.name || '') + ' ' + (item.lastName || '')).trim();
+    if (attended) {
+      const priced = (closeConfig.services || []).find((entry) => entry.name === item.service);
+      const finalPrice = priced ? Math.round(toInt(priced.price) * (1 + specialPercent(closeConfig, new Date()) / 100)) : 0;
+      const barberMeta = (closeConfig.barbers || []).find((entry) => entry.id === barberId) || {};
+      if (!Array.isArray(state.sales)) state.sales = [];
+      state.sales.unshift({
+        id: 's_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+        barberId,
+        barberName: barberMeta.name || barberId,
+        service: item.service || '',
+        price: finalPrice,
+        duration: serviceDuration(item.service, item.duration),
+        number: item.number,
+        code: item.code,
+        client: closeClient,
+        at: new Date().toISOString()
+      });
+      state.sales = state.sales.slice(0, 5000);
+      if (item.code) await recordTurn(env, { id: item.code, status: 'finalizado', price: finalPrice, by: 'equipo' });
+      await addStaffNotice(env, { type: 'done', actor: 'equipo', barberId, number: item.number, code: item.code, client: closeClient, service: item.service || '', price: finalPrice });
+    } else {
+      if (item.code) await recordTurn(env, { id: item.code, status: 'no_asistio', by: 'equipo' });
+      await addStaffNotice(env, { type: 'noshow', actor: 'equipo', barberId, number: item.number, code: item.code, client: closeClient, service: item.service || '' });
+    }
+    await writeState(env, state);
+    wakeNotifier(context, env);
     return json(state, 200);
   }
 
