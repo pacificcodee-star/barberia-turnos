@@ -747,7 +747,7 @@
       var availabilityText = windowInfo.blocked
         ? 'No disponible · ' + barberAvailabilityText(b.id)
         : (closedNow ? 'No disponible'
-          : (isBusy ? (bs.currentStatus === 'acercandose' ? 'En camino' : (bs.currentStatus === 'llamado' ? 'Llamado' : 'Atendiendo'))
+          : (isBusy ? (bs.currentStatus === 'atendiendo' ? 'Atendiendo' : 'Ocupado')
             : 'Disponible' + (windowInfo.nextBlockAt !== null ? ' · hasta las ' + minutesToLabel(windowInfo.nextBlockAt) : '')));
       var btn = document.createElement('button');
       btn.type = 'button';
