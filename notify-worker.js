@@ -28,7 +28,6 @@ export default {
       try {
         await withTurnLock(env, async () => {
           await runBusinessDayRollover(env);
-          await runApproachTimeout(env);
           await runAutoDone(env);
           await runAutoAttend(env);
         });
