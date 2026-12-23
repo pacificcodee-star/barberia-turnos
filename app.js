@@ -747,8 +747,7 @@
       var availabilityText = windowInfo.blocked
         ? 'No disponible · ' + barberAvailabilityText(b.id)
         : (closedNow ? 'No disponible'
-          : (isBusy ? (bs.currentStatus === 'atendiendo' ? 'Atendiendo' : 'Ocupado')
-            : 'Disponible' + (windowInfo.nextBlockAt !== null ? ' · hasta las ' + minutesToLabel(windowInfo.nextBlockAt) : '')));
+          : (isBusy ? 'Ocupado' : 'Disponible'));
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'barber-card';
