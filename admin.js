@@ -1374,152 +1374,6 @@
     }
   }
 
-  // --- Marca asistencia (QR) ---
-  var attendanceStream = null;
-  var attendanceTimer = null;
-  var attendanceLastCode = '';
-  var attendanceLastSeenAt = 0;
-
-  function parseAttendanceQr(raw) {
-    var value = String(raw || '').trim();
-    var match = value.match(/TURNO:([A-Za-z0-9-]+)/);
-    if (match) return match[1].toUpperCase();
-    try {
-      var url = new URL(value);
-      var code = url.searchParams.get('code');
-      if (code) return code.toUpperCase();
-    } catch (e) {}
-    return /^[A-Za-z0-9-]{4,24}$/.test(value) ? value.toUpperCase() : '';
-  }
-
-  function openAttendanceDialog(title, message, isError) {
-    setText('attendance-dialog-title', title);
-    setText('attendance-dialog-message', message);
-    var dialog = $('attendance-dialog');
-    if (dialog) dialog.classList.toggle('is-error', !!isError);
-    if (dialog && dialog.showModal && !dialog.open) dialog.showModal();
-  }
-
-  function addRecentAttendance(data) {
-    var box = $('attendance-recent');
-    var list = $('attendance-recent-list');
-    if (!box || !list) return;
-    box.hidden = false;
-    var li = document.createElement('li');
-    var time = new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
-    li.textContent = '#' + data.number + ' ' + (data.client || 'Cliente') +
-      (data.service ? ' · ' + data.service : '') + ' · ' + time;
-    list.insertBefore(li, list.firstChild);
-    while (list.children.length > 5) list.removeChild(list.lastChild);
-  }
-
-  async function markAttendance(code) {
-    if (!code) return;
-    var resultEl = $('attendance-result');
-    if (resultEl) { resultEl.className = 'attendance-result'; resultEl.textContent = 'Marcando asistencia...'; }
-    try {
-      var data = await request(QUEUE_URL, { method: 'POST', body: { action: 'attendance', code: code, token: session.token } });
-      if (data.state) {
-        state = normalizeState(data.state);
-        if (currentModule === 'turnos') renderTurnos();
-      }
-      var input = $('attendance-code');
-      if (input) input.value = '';
-      var detail = '#' + data.number + ' ' + (data.client || 'Cliente') +
-        (data.service ? ' · ' + data.service : '') + (data.barberName ? ' · ' + data.barberName : '');
-      if (resultEl) {
-        resultEl.className = 'attendance-result is-ok';
-        resultEl.textContent = 'Asistencia marcada: ' + detail;
-      }
-      addRecentAttendance(data);
-      openAttendanceDialog('Asistencia registrada', detail);
-    } catch (err) {
-      var message = (err && err.message) || 'No se pudo marcar la asistencia.';
-      if (resultEl) { resultEl.className = 'attendance-result is-error'; resultEl.textContent = message; }
-      if (/ya asisti/i.test(message)) openAttendanceDialog('Este cliente ya asistió', message, true);
-      if (err && err.status === 401) showLogin('Tu sesión terminó. Ingresa de nuevo.');
-    }
-  }
-
-  function stopAttendanceCamera() {
-    if (attendanceTimer) { window.clearInterval(attendanceTimer); attendanceTimer = null; }
-    attendanceLastCode = '';
-    attendanceLastSeenAt = 0;
-    if (attendanceStream) {
-      attendanceStream.getTracks().forEach(function (track) { track.stop(); });
-      attendanceStream = null;
-    }
-    var video = $('attendance-video');
-    if (video) video.srcObject = null;
-    var start = $('attendance-camera-btn');
-    if (start) start.hidden = false;
-    var stop = $('attendance-stop-btn');
-    if (stop) stop.hidden = true;
-    var live = $('attendance-live');
-    if (live) live.hidden = true;
-    setText('attendance-camera-hint', 'Activa la cámara para escanear.');
-  }
-
-  async function startAttendanceCamera() {
-    stopAttendanceCamera();
-    if (!window.isSecureContext) {
-      setText('attendance-camera-hint', 'La cámara necesita HTTPS. Usa el código manual.');
-      return;
-    }
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setText('attendance-camera-hint', 'Este navegador no permite usar la cámara. Usa el código manual.');
-      return;
-    }
-    try {
-      try {
-        attendanceStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
-      } catch (first) {
-        attendanceStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-      }
-      var video = $('attendance-video');
-      if (!video) return;
-      video.srcObject = attendanceStream;
-      try { await video.play(); } catch (e) {}
-      var start = $('attendance-camera-btn');
-      if (start) start.hidden = true;
-      var stop = $('attendance-stop-btn');
-      if (stop) stop.hidden = false;
-      var live = $('attendance-live');
-      if (live) live.hidden = false;
-      if (!('BarcodeDetector' in window)) {
-        setText('attendance-camera-hint', 'Este navegador no escanea QR: usa el código manual.');
-        return;
-      }
-      var detector = new window.BarcodeDetector({ formats: ['qr_code'] });
-      setText('attendance-camera-hint', 'Apunta al QR del turno...');
-      attendanceTimer = window.setInterval(async function () {
-        if (!attendanceStream || !video.videoWidth) return;
-        var dialog = $('attendance-dialog');
-        if (dialog && dialog.open) return;
-        try {
-          var codes = await detector.detect(video);
-          if (!codes || !codes.length) {
-            // Si el QR desaparece unos segundos, se puede volver a escanear.
-            if (attendanceLastCode && Date.now() - attendanceLastSeenAt > 3000) attendanceLastCode = '';
-            return;
-          }
-          var code = parseAttendanceQr(codes[0].rawValue);
-          if (!code) { setText('attendance-result', 'El QR no corresponde a un turno.'); return; }
-          attendanceLastSeenAt = Date.now();
-          // El mismo QR que sigue frente a la cámara se ignora.
-          if (code === attendanceLastCode) return;
-          attendanceLastCode = code;
-          markAttendance(code);
-        } catch (e) { /* cuadro sin detección */ }
-      }, 700);
-    } catch (e) {
-      var reason = e && e.name === 'NotAllowedError' ? 'permiso denegado'
-        : (e && e.name === 'NotFoundError' ? 'no se encontró cámara'
-          : (e && e.name === 'NotReadableError' ? 'la cámara está en uso' : ((e && e.name) || 'error')));
-      setText('attendance-camera-hint', 'No se pudo abrir la cámara (' + reason + '). Usa el código manual.');
-    }
-  }
-
   function unavailabilityDateLabel(value) {
     var date = new Date(String(value) + 'T12:00:00Z');
     if (Number.isNaN(date.getTime())) return value || '—';
@@ -2282,7 +2136,6 @@
   function setModule(name) {
     if (!isBusiness() && ['barberos', 'servicios', 'configuracion'].indexOf(name) >= 0) name = 'inicio';
     applyModuleVisibility(name);
-    if (name !== 'asistencia') stopAttendanceCamera();
     var navs = document.querySelectorAll('.dash-nav-item');
     for (var j = 0; j < navs.length; j++) {
       var active = navs[j].getAttribute('data-module') === name;
@@ -2293,7 +2146,6 @@
     var titles = {
       inicio: ['Panel', 'Resumen', isBusiness() ? 'Ganancias y desempeño del negocio.' : 'Tus ganancias, tu fila y tus reportes.'],
       turnos: ['Turnos', 'Fila', 'Gestiona los turnos del día.'],
-      asistencia: ['Asistencia', 'Marca asistencia', 'Escanea el QR del cliente al llegar al local.'],
       indisponibilidad: ['Indisponibilidad', 'Disponibilidad', 'Bloquea días u horas en que un barbero no atiende.'],
       whatsapp: ['WhatsApp', 'Conexión', ''],
       barberos: ['Barberos', 'Equipo', 'Registra barberos, fotos y accesos al panel.'],
@@ -2889,26 +2741,6 @@
                 : (action === 'delete' ? 'delete' : 'cancel')))));
       handleTurnAction(queueAction, btn.dataset.barber, btn.dataset.code, btn);
     });
-
-    var attendanceStart = $('attendance-camera-btn');
-    if (attendanceStart) attendanceStart.addEventListener('click', startAttendanceCamera);
-    var attendanceStop = $('attendance-stop-btn');
-    if (attendanceStop) attendanceStop.addEventListener('click', stopAttendanceCamera);
-    function markFromInput() {
-      var input = $('attendance-code');
-      markAttendance(input ? input.value.trim() : '');
-    }
-    var attendanceForm = $('attendance-form');
-    if (attendanceForm) attendanceForm.addEventListener('submit', function (e) {
-      e.preventDefault();
-      e.stopPropagation();
-      markFromInput();
-    });
-    var attendanceSubmit = $('attendance-submit');
-    if (attendanceSubmit) attendanceSubmit.addEventListener('click', markFromInput);
-    var attendanceDialog = $('attendance-dialog');
-    var attendanceDialogOk = $('attendance-dialog-ok');
-    if (attendanceDialogOk && attendanceDialog) attendanceDialogOk.addEventListener('click', function () { attendanceDialog.close(); });
 
     $('staff-notify-foot').addEventListener('click', function () {
       var notifyDialog = $('staff-notify-dialog');

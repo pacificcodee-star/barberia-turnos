@@ -12,7 +12,7 @@ import { businessDayKey, collectLeftovers, clearLeftovers } from '../queue-day.j
 import { recordTurn } from '../turn-history.js';
 import { businessParts } from '../business-time.js';
 import { readUnavailability } from '../unavailability-store.js';
-import { notifyWhatsApp, sendWhatsAppMedia, turnQrUrl, turnJoinedMessage, turnCancelledMessage, turnRenewedMessage, turnApproachMessage, turnApproachNextMessage, turnCalledMessage, turnNoShowMessage, turnThanksMessage } from '../whatsapp.js';
+import { notifyWhatsApp, turnJoinedMessage, turnCancelledMessage, turnRenewedMessage, turnApproachMessage, turnApproachNextMessage, turnConfirmRequestMessage, turnCalledMessage, turnNoShowMessage, turnThanksMessage } from '../whatsapp.js';
 import { addStaffEvent, readClientSubs, writeClientSubs } from '../push-store.js';
 
 const STATE_KEY = 'queue_state_v2';
@@ -146,13 +146,6 @@ async function sendWhatsApp(context, env, to, message, meta) {
   await task;
 }
 
-async function sendMedia(context, env, to, mediaUrl, caption) {
-  if (!to || !mediaUrl) return;
-  const task = sendWhatsAppMedia(env, to, mediaUrl, caption).catch(() => ({ ok: false }));
-  if (context && typeof context.waitUntil === 'function') { context.waitUntil(task); return; }
-  await task;
-}
-
 async function notifyApproach(context, env, barberId, config, turn) {
   if (!turn || !turn.phone) return;
   const barberMeta = (config.barbers || []).find((item) => item.id === barberId) || {};
@@ -174,6 +167,29 @@ async function notifyApproach(context, env, barberId, config, turn) {
   wakeNotifier(context, env);
 }
 
+async function promptFirstWaiting(context, env, barberId, state, config) {
+  const barber = state.barbers[barberId];
+  if (!barber || barber.currentNumber > 0) return false;
+  const first = (barber.waiting || [])[0];
+  if (!first || first.confirmed === true || first.confirmRequestedAt || !first.phone) return false;
+  first.confirmRequestedAt = new Date().toISOString();
+  await writeState(env, state);
+  const barberMeta = (config.barbers || []).find((item) => item.id === barberId) || {};
+  const name = String((first.name || '') + ' ' + (first.lastName || '')).trim();
+  const url = String(env.APP_URL || 'https://turniqo.site').replace(/\/+$/, '') + '/turno?code=' + encodeURIComponent(first.code);
+  await sendWhatsApp(context, env, first.phone, turnConfirmRequestMessage({
+    name: name,
+    businessName: config.businessName,
+    address: config.address,
+    barber: barberMeta.name || '',
+    service: first.service,
+    number: first.number,
+    code: first.code,
+    url: url
+  }), { type: 'confirm_request', code: first.code, instance: barberMeta.whatsappInstance || '' });
+  return true;
+}
+
 async function notifyNextTurn(context, env, barberId, barber, config, excludeCode) {
   const next = barber && Array.isArray(barber.waiting) ? barber.waiting[0] : null;
   if (!next) return;
@@ -184,7 +200,7 @@ async function notifyNextTurn(context, env, barberId, barber, config, excludeCod
 function promoteConfirmed(barber) {
   if (!barber || barber.currentNumber > 0) return null;
   const first = (barber.waiting || [])[0];
-  if (!first) return null;
+  if (!first || first.confirmed !== true) return null;
   barber.waiting.shift();
   barber.currentNumber = first.number;
   barber.currentName = first.name || '';
@@ -658,7 +674,7 @@ async function handleQueuePost(context) {
     const fullClientName = String(name + ' ' + lastName).trim();
     const etaMinutes = estimatedWaitMinutes(barber, barber.waiting.length - 1);
     await sendWhatsApp(context, env, phone, turnJoinedMessage({ name: fullClientName, number: nextNumber, businessName: config.businessName, service, code, eta: attentionTimeLabel(etaMinutes) }), { type: 'join', code, instance: joinInstance });
-    await sendMedia(context, env, phone, turnQrUrl(code), '📷 Muestra este QR al barbero cuando llegues.');
+    await promptFirstWaiting(context, env, barberId, state, config);
     return json(state, 200);
   }
 
@@ -776,7 +792,12 @@ async function handleQueuePost(context) {
       const cancelConfig = await readConfig(env);
       const cancelInstance = ((cancelConfig.barbers || []).find((item) => item.id === barberId) || {}).whatsappInstance || '';
       await sendWhatsApp(context, env, found.item.phone, turnCancelledMessage({ name: String((found.item.name || 'Cliente') + ' ' + (found.item.lastName || '')).trim(), number: found.item.number, businessName: cancelConfig.businessName }), { type: 'cancel', code: oldCode, instance: cancelInstance });
-      if (promoted) await notifyApproach(context, env, barberId, cancelConfig, promoted);
+      if (promoted) {
+        await notifyApproach(context, env, barberId, cancelConfig, promoted);
+      } else {
+        // Si la silla sigue ocupada no se avisa todavía: el aviso sale cuando pase a la silla.
+        await promptFirstWaiting(context, env, barberId, state, cancelConfig);
+      }
       return json(state, 200);
     }
 
@@ -824,7 +845,12 @@ async function handleQueuePost(context) {
     const renewConfig = await readConfig(env);
     const renewInstance = ((renewConfig.barbers || []).find((entry) => entry.id === barberId) || {}).whatsappInstance || '';
     await sendWhatsApp(context, env, item.phone, turnRenewedMessage({ name: item.name || 'Cliente', newNumber: nextNumber, code: newCode, businessName: renewConfig.businessName }), { type: 'renew', code: newCode, instance: renewInstance });
-    if (promoted) await notifyApproach(context, env, barberId, renewConfig, promoted);
+    if (promoted) {
+      await notifyApproach(context, env, barberId, renewConfig, promoted);
+    } else {
+      // Si la silla sigue ocupada no se avisa todavía: el aviso sale cuando pase a la silla.
+      await promptFirstWaiting(context, env, barberId, state, renewConfig);
+    }
     return json({ state: state, number: nextNumber, code: newCode }, 200);
   }
 
@@ -1131,6 +1157,7 @@ async function handleQueuePost(context) {
     }
     if (thanks) await sendWhatsApp(context, env, thanks.phone, turnThanksMessage({ businessName: thanks.businessName, name: thanks.name }), { type: 'thanks', code: thanks.code, instance: thanks.instance });
     if (approach) await notifyApproach(context, env, barberId, approach.config, approach.turn);
+    else if (doneConfig) await promptFirstWaiting(context, env, barberId, state, doneConfig);
     return json(state, 200);
   }
 
