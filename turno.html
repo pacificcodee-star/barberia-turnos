@@ -78,6 +78,9 @@
             </div>
 
             <div class="ticket-result-code ticket-result-code-page">
+              <div class="qr-box qr-box-lg">
+                <img id="t-qr" class="qr-img" src="" alt="Código QR de tu turno" width="220" height="220">
+              </div>
               <p class="ticket-code-label">Código de turno</p>
               <p class="ticket-code" id="t-codigo">—</p>
               <button type="button" class="btn btn-ghost btn-small" id="btn-copiar">Copiar código</button>
@@ -87,7 +90,6 @@
           <div class="ticket-actions">
             <p class="ticket-hint">Guarda este código. Puedes escribirlo en <strong>“Consultar”</strong> en la página principal para consultar tu estado.</p>
             <div class="ticket-actions-right">
-              <button type="button" class="btn btn-secondary btn-small" id="btn-confirmar" hidden>Confirmar asistencia</button>
               <button type="button" class="btn btn-primary btn-small" id="btn-renovar" hidden>Renovar turno</button>
               <button type="button" class="btn btn-danger-ghost btn-small" id="btn-cancelar" hidden>Cancelar turno</button>
               <button type="button" class="btn btn-ghost btn-small" id="btn-refrescar">Actualizar estado</button>
