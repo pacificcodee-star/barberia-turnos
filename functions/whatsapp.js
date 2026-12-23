@@ -86,8 +86,9 @@ function turnJoinedMessage(data) {
     '💈 ¡Hola, ' + (data.name || 'cliente') + '!\n\n' +
     '✅ Tu turno *#' + data.number + '* en *' + businessNameOf(data) + '* quedó registrado.\n' +
     '✂️ Servicio: *' + (data.service || 'Por definir') + '*\n' +
-    '🔑 Código del turno: *' + (data.code || '') + '*\n\n' +
-    '📲 Te avisaremos cuando tu turno esté cerca.\n\n' +
+    '🔑 Código del turno: *' + (data.code || '') + '*\n' +
+    (data.eta ? '🕒 Hora estimada de atención: *' + data.eta + '*\n' : '') +
+    '\n📲 Te avisaremos cuando tu turno esté cerca.\n\n' +
     messageFooter(data);
 }
 

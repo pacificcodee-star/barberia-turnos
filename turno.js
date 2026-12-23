@@ -44,7 +44,6 @@
   var btnRefrescar = document.getElementById('btn-refrescar');
   var btnSacarOtro = document.getElementById('btn-sacar-otro');
   var btnNuevoTurno = document.getElementById('btn-nuevo-turno');
-  var btnConfirmar = document.getElementById('btn-confirmar');
   var btnRenovar = document.getElementById('btn-renovar');
   var btnCancelar = document.getElementById('btn-cancelar');
   var tError = document.getElementById('t-error');
@@ -230,7 +229,6 @@
       tPosicion.textContent = ahead === 0 ? 'Eres el siguiente. Prepárate.' : (ahead === 1 ? 'Hay 1 persona delante de ti.' : 'Hay ' + ahead + ' personas delante de ti.');
       if (result.confirmed) tEstadoTexto.textContent = 'Asistencia confirmada';
     }
-    if (btnConfirmar) btnConfirmar.hidden = !(result.type === 'waiting' && !result.confirmed && result.confirmRequestedAt);
     var activeTurn = result.type === 'waiting' || result.type === 'current';
     // Solo se bloquea cuando ya es su turno en la silla; confirmado y esperando todavía puede cancelar o renovar.
     var lockedTurn = result.type === 'current' &&
@@ -339,24 +337,6 @@
           tError.textContent = (e && e.message) || 'No se pudo renovar el turno.';
         }
       } finally { btnRenovar.disabled = false; }
-    });
-  }
-  if (btnConfirmar) {
-    btnConfirmar.addEventListener('click', async function () {
-      var result = findTurnByCode(currentCode);
-      if (!result || result.type !== 'waiting' || !result.barberId) return;
-      btnConfirmar.disabled = true;
-      try {
-        var res = await fetch(API_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-          body: JSON.stringify({ action: 'confirm', barberId: result.barberId, code: result.code })
-        });
-        if (!res.ok) throw new Error('No se pudo confirmar.');
-        await refresh();
-      } catch (e) {
-        if (tEstadoTexto) tEstadoTexto.textContent = 'No se pudo confirmar la asistencia. Intenta de nuevo.';
-      } finally { btnConfirmar.disabled = false; }
     });
   }
 
