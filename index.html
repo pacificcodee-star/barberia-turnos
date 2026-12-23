@@ -205,6 +205,7 @@
         </div>
         <div class="card card-step slot-card">
           <p class="field-label">Hora de tu cita</p>
+          <div class="day-chips" id="day-chips" role="group" aria-label="Fecha de tu cita"></div>
           <p class="field-hint" id="slot-hint">Elige un servicio para ver los horarios.</p>
           <div class="slot-grid" id="slot-grid" role="radiogroup" aria-label="Hora de tu cita"></div>
           <p class="field-error" id="slot-error" role="status" aria-live="polite"></p>
@@ -262,6 +263,11 @@
             </div>
 
 
+
+            <div class="field">
+              <label class="field-label" for="notas">Notas <span class="visually-hidden">(opcional)</span></label>
+              <textarea class="input" id="notas" name="notas" rows="2" maxlength="200" placeholder="Ej. Llegaré 5 minutos antes" disabled></textarea>
+            </div>
 
             <div class="totals">
               <div class="totals-row"><span>Subtotal</span><strong id="total-subtotal">$0</strong></div>

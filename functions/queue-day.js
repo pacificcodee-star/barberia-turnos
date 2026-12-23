@@ -15,8 +15,12 @@ function fullName(item) {
   return String(((item && item.name) || '') + ' ' + ((item && item.lastName) || '')).replace(/\s+/g, ' ').trim();
 }
 
-function collectLeftovers(state) {
+function collectLeftovers(state, dayKey) {
   const leftovers = [];
+  const isFuture = (item) => {
+    const at = Date.parse((item && item.scheduledAt) || '');
+    return Number.isFinite(at) && !!dayKey && businessDayKey(new Date(at)) > dayKey;
+  };
   Object.entries(state.barbers || {}).forEach(([barberId, barber]) => {
     if (!barber) return;
     if (barber.currentNumber > 0) {
@@ -27,6 +31,7 @@ function collectLeftovers(state) {
       });
     }
     (barber.waiting || []).forEach((item) => {
+      if (isFuture(item)) return;
       leftovers.push({
         barberId, kind: 'waiting', number: item.number, code: item.code || '',
         client: fullName(item), phone: item.phone || '', service: item.service || ''
@@ -38,13 +43,18 @@ function collectLeftovers(state) {
 
 function clearLeftovers(state, key) {
   state.businessDay = key;
-  state.lastNumber = 0;
+  let globalMax = 0;
   Object.keys(state.barbers || {}).forEach((id) => {
     const barber = state.barbers[id];
     if (!barber) return;
-    barber.lastNumber = 0;
+    // Las citas de días siguientes se conservan y mantienen su numeración.
+    barber.waiting = (barber.waiting || []).filter((item) => {
+      const at = Date.parse((item && item.scheduledAt) || '');
+      return Number.isFinite(at) && businessDayKey(new Date(at)) > key;
+    });
+    barber.lastNumber = barber.waiting.reduce((max, item) => Math.max(max, Number(item.number) || 0), 0);
+    globalMax = Math.max(globalMax, barber.lastNumber);
     barber.servedCount = 0;
-    barber.waiting = [];
     barber.currentNumber = 0;
     barber.currentName = '';
     barber.currentLastName = '';
@@ -55,6 +65,7 @@ function clearLeftovers(state, key) {
     barber.currentCode = '';
     barber.currentStatus = '';
   });
+  state.lastNumber = globalMax;
   return state;
 }
 

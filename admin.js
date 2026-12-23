@@ -1155,6 +1155,7 @@
           barberId: b.id, barberName: b.name, number: item.number,
           name: String(item.name + ' ' + (item.lastName || '')).trim() || 'Cliente',
           phone: item.phone || '', service: item.service || 'Servicio por definir',
+          notes: item.notes || '',
           code: item.code || '', at: item.scheduledAt || item.joinedAt || '', first: index === 0,
           hasCurrent: bs.currentNumber > 0, barberWhatsapp: b.whatsapp || ''
         });
@@ -1262,7 +1263,15 @@
         client.appendChild(small);
       }
       tr.appendChild(client);
-      tr.appendChild(textCell(row.service));
+      var serviceCell = document.createElement('td');
+      serviceCell.textContent = row.service;
+      if (row.notes) {
+        var notesSmall = document.createElement('small');
+        notesSmall.textContent = row.notes;
+        serviceCell.appendChild(document.createElement('br'));
+        serviceCell.appendChild(notesSmall);
+      }
+      tr.appendChild(serviceCell);
       var barberCell = document.createElement('td');
       barberCell.textContent = row.barberName;
       if (row.barberWhatsapp) {

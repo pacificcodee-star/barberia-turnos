@@ -123,49 +123,52 @@ function timeLabel12(minutes) {
   return h12 + ':' + String(m).padStart(2, '0') + (h >= 12 ? ' p. m.' : ' a. m.');
 }
 
-function todaySchedule(config) {
-  const now = businessParts();
+function scheduleForDate(config, dateKey) {
+  const todayKey = businessParts().dateKey;
+  const parts = businessParts(new Date(String(dateKey || todayKey) + 'T12:00:00Z'));
   const days = config && config.schedule && Array.isArray(config.schedule.days) ? config.schedule.days : [];
-  const entry = days.find((item) => Number(item.day) === now.day);
+  const entry = days.find((item) => Number(item.day) === parts.day);
   if (!entry || entry.closed) return null;
   const open = timeToMinutes(entry.open);
   const close = timeToMinutes(entry.close);
   if (!(close > open)) return null;
-  return { open, close, nowMinutes: now.minutes, dateKey: now.dateKey };
+  return { open, close, nowMinutes: String(dateKey) === todayKey ? businessParts().minutes : 0, dateKey: String(dateKey || todayKey) };
 }
 
-function barberBusyRanges(barber) {
+function barberBusyRanges(barber, dateKey) {
   const ranges = [];
   if (!barber) return ranges;
-  const nowMinutes = businessParts().minutes;
-  if (barber.currentNumber > 0) {
+  const todayKey = businessParts().dateKey;
+  if (String(dateKey) === todayKey && barber.currentNumber > 0) {
     const duration = serviceDuration(barber.currentService, barber.currentDuration);
     const started = Date.parse(barber.currentStartedAt || '');
-    const start = Number.isFinite(started) ? businessParts(new Date(started)).minutes : nowMinutes;
+    const start = Number.isFinite(started) ? businessParts(new Date(started)).minutes : businessParts().minutes;
     ranges.push({ start, end: start + duration });
   }
   (barber.waiting || []).forEach((item) => {
     const at = Date.parse(item.scheduledAt || '');
     if (!Number.isFinite(at)) return;
-    const start = businessParts(new Date(at)).minutes;
-    ranges.push({ start, end: start + serviceDuration(item.service, item.duration) });
+    const parts = businessParts(new Date(at));
+    if (parts.dateKey !== String(dateKey)) return;
+    ranges.push({ start: parts.minutes, end: parts.minutes + serviceDuration(item.service, item.duration) });
   });
   return ranges;
 }
 
-/** Horarios libres de hoy para un barbero y una duración. */
-function availableSlots(barber, duration, config) {
-  const schedule = todaySchedule(config);
+/** Horarios libres de una fecha para un barbero y una duración. */
+function availableSlots(barber, duration, config, dateKey) {
+  const key = String(dateKey || businessParts().dateKey);
+  const schedule = scheduleForDate(config, key);
   const minutes = Math.max(5, toInt(duration) || 15);
   if (!schedule) return [];
-  const busy = barberBusyRanges(barber);
+  const busy = barberBusyRanges(barber, key);
   const first = Math.max(schedule.open, Math.ceil((schedule.nowMinutes + 5) / minutes) * minutes);
   const slots = [];
   for (let start = first; start + minutes <= schedule.close; start += minutes) {
     const end = start + minutes;
     const clash = busy.some((range) => start < range.end && end > range.start);
     if (clash) continue;
-    slots.push({ minutes: start, label: timeLabel12(start), endLabel: timeLabel12(end), iso: businessIso(schedule.dateKey, start) });
+    slots.push({ minutes: start, label: timeLabel12(start), endLabel: timeLabel12(end), iso: businessIso(key, start) });
   }
   return slots;
 }
@@ -267,6 +270,10 @@ function promoteConfirmed(barber) {
 
 function cleanService(service) {
   return String(service || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+}
+
+function cleanNotes(value) {
+  return String(value || '').replace(/\s+/g, ' ').trim().slice(0, 200);
 }
 
 function cleanCode(code) {
@@ -630,7 +637,11 @@ async function handleQueuePost(context) {
     const service = cleanService(body.service);
     const duration = serviceDuration(service, body.duration, config);
     const barber = state.barbers[barberId] || null;
-    return json({ slots: availableSlots(barber, duration, config), duration }, 200);
+    const todayKey = businessParts().dateKey;
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(String(body.date || '')) ? String(body.date) : todayKey;
+    const maxKey = businessParts(new Date(businessIso(todayKey, 29 * 1440))).dateKey;
+    if (date < todayKey || date > maxKey) return json({ error: 'Elige una fecha entre hoy y los próximos 30 días.' }, 400);
+    return json({ date, slots: availableSlots(barber, duration, config, date), duration }, 200);
   }
 
   if (action === 'join') {
@@ -703,8 +714,10 @@ async function handleQueuePost(context) {
     if (!staff && !Number.isFinite(requestedAt)) return json({ error: 'Elige la hora de tu cita.' }, 400);
 
     const barber = ensureBarber(state, barberId);
+    const slotDate = Number.isFinite(requestedAt) ? businessParts(new Date(requestedAt)).dateKey : '';
+    if (slotDate && slotDate < businessParts().dateKey) return json({ error: 'Esa fecha ya pasó. Elige otra.' }, 400);
     const slot = Number.isFinite(requestedAt)
-      ? availableSlots(barber, duration, config).find((item) => Math.abs(Date.parse(item.iso) - requestedAt) < 60000)
+      ? availableSlots(barber, duration, config, slotDate).find((item) => Math.abs(Date.parse(item.iso) - requestedAt) < 60000)
       : null;
     if (Number.isFinite(requestedAt) && !slot) return json({ error: 'Esa hora ya no está disponible. Elige otra.' }, 400);
     const reservedNumber = await reserveTurnNumber(context, env, barberId, state.businessDay, barber.lastNumber);
@@ -725,6 +738,7 @@ async function handleQueuePost(context) {
       confirmed: false,
       confirmRequestedAt: '',
       scheduledAt: slot ? slot.iso : '',
+      notes: cleanNotes(body.notes),
       joinedAt: new Date().toISOString()
     };
     barber.waiting.push(joinedItem);
@@ -743,7 +757,7 @@ async function handleQueuePost(context) {
     const fullClientName = String(name + ' ' + lastName).trim();
     await sendWhatsApp(context, env, phone, turnJoinedMessage({
       name: fullClientName, number: nextNumber, businessName: config.businessName, service, code,
-      slot: slot ? slot.label : '', slotEnd: slot ? slot.endLabel : '', duration
+      slot: slot ? slot.label : '', slotEnd: slot ? slot.endLabel : '', duration, notes: joinedItem.notes
     }), { type: 'join', code, instance: joinInstance });
     await sendMedia(context, env, phone, turnQrUrl(code), '📷 Muestra este QR al barbero cuando llegues.');
     return json(state, 200);

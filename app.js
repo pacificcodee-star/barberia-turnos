@@ -44,6 +44,7 @@
   var nameInput = document.getElementById('nombre');
   var lastNameInput = document.getElementById('apellido');
   var phoneInput = document.getElementById('whatsapp');
+  var notesInput = document.getElementById('notas');
   var nameError = document.getElementById('nombre-error');
   var lastNameError = document.getElementById('apellido-error');
   var phoneError = document.getElementById('whatsapp-error');
@@ -61,7 +62,9 @@
   var slotGrid = document.getElementById('slot-grid');
   var slotHint = document.getElementById('slot-hint');
   var slotError = document.getElementById('slot-error');
+  var dayChips = document.getElementById('day-chips');
   var selectedSlot = null;
+  var selectedDate = '';
   var slotRequest = 0;
 
   var ticketEmpty = document.getElementById('ticket-empty');
@@ -561,9 +564,9 @@
     var own = code || (mine && mine.code) || '';
     try { state = await apiGet(own); return state; } catch (e) { state = loadLocal(); return state; }
   }
-  async function joinQueue(barberId, name, lastName, phone, service, code, scheduledAt) {
+  async function joinQueue(barberId, name, lastName, phone, service, code, scheduledAt, notes) {
     try {
-      state = await apiPost({ action: 'join', barberId: barberId, name: name, lastName: lastName, phone: phone, service: service, duration: serviceDuration(service), code: code, scheduledAt: scheduledAt || '' });
+      state = await apiPost({ action: 'join', barberId: barberId, name: name, lastName: lastName, phone: phone, service: service, duration: serviceDuration(service), code: code, scheduledAt: scheduledAt || '', notes: notes || '' });
       saveLocal(state);
       return state;
     } catch (e) {
@@ -571,7 +574,7 @@
       state = loadLocal();
       var b = state.barbers[barberId] || defaultBarberState();
       var next = nextBarberNumber(state, b);
-      b.waiting.push({ number: next, name: name, lastName: lastName, phone: phone, service: service, duration: serviceDuration(service), code: code, scheduledAt: scheduledAt || '', joinedAt: new Date().toISOString() });
+      b.waiting.push({ number: next, name: name, lastName: lastName, phone: phone, service: service, duration: serviceDuration(service), code: code, scheduledAt: scheduledAt || '', notes: notes || '', joinedAt: new Date().toISOString() });
       state.barbers[barberId] = b;
       saveLocal(state);
       return state;
@@ -827,7 +830,7 @@
     }
     var duration = serviceInput.value ? serviceDuration(serviceInput.value) : 0;
     if (summaryService) summaryService.textContent = serviceInput.value
-      ? (serviceInput.value + (price ? ' (' + price + ' · ' + duration + ' min)' : ' (' + duration + ' min)') + (selectedSlot ? ' · ' + selectedSlot.label : ''))
+      ? (serviceInput.value + (price ? ' (' + price + ' · ' + duration + ' min)' : ' (' + duration + ' min)') + (selectedSlot ? ' · ' + selectedSlot.day + ' ' + selectedSlot.label : ''))
       : '—';
     updateStepState();
   }
@@ -853,8 +856,46 @@
     if (totalEstimado) totalEstimado.textContent = money(price);
   }
 
+  function addDaysKey(key, days) {
+    var parts = key.split('-').map(Number);
+    return dateKey(new Date(parts[0], parts[1] - 1, parts[2] + days));
+  }
+
+  function dayLabelFor(key) {
+    if (key === dateKey(new Date())) return 'Hoy';
+    var parts = key.split('-').map(Number);
+    return new Date(parts[0], parts[1] - 1, parts[2]).toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric' });
+  }
+
+  function buildDayChips() {
+    if (!dayChips) return;
+    if (!selectedDate) selectedDate = dateKey(new Date());
+    dayChips.innerHTML = '';
+    var today = dateKey(new Date());
+    for (var i = 0; i < 30; i++) {
+      var key = addDaysKey(today, i);
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'day-chip' + (key === selectedDate ? ' is-active' : '');
+      btn.dataset.date = key;
+      btn.setAttribute('aria-pressed', key === selectedDate ? 'true' : 'false');
+      btn.textContent = dayLabelFor(key);
+      btn.addEventListener('click', function () {
+        selectedDate = this.dataset.date;
+        var chips = dayChips.querySelectorAll('.day-chip');
+        for (var j = 0; j < chips.length; j++) {
+          var active = chips[j] === this;
+          chips[j].classList.toggle('is-active', active);
+          chips[j].setAttribute('aria-pressed', active ? 'true' : 'false');
+        }
+        loadSlots();
+      });
+      dayChips.appendChild(btn);
+    }
+  }
+
   function selectSlot(btn) {
-    selectedSlot = { iso: btn.dataset.iso, label: btn.dataset.label };
+    selectedSlot = { iso: btn.dataset.iso, label: btn.dataset.label, day: dayLabelFor(selectedDate) };
     var options = slotGrid.querySelectorAll('.slot-option');
     for (var i = 0; i < options.length; i++) {
       var active = options[i] === btn;
@@ -867,6 +908,7 @@
 
   function loadSlots() {
     if (!slotGrid) return;
+    if (!selectedDate) selectedDate = dateKey(new Date());
     selectedSlot = null;
     slotGrid.innerHTML = '';
     if (slotError) slotError.textContent = '';
@@ -877,16 +919,16 @@
     }
     if (slotHint) slotHint.textContent = 'Cargando horarios...';
     var requestId = ++slotRequest;
-    apiPostRaw({ action: 'slots', barberId: selectedBarberId, service: serviceInput.value, duration: serviceDuration(serviceInput.value) })
+    apiPostRaw({ action: 'slots', barberId: selectedBarberId, service: serviceInput.value, duration: serviceDuration(serviceInput.value), date: selectedDate })
       .then(function (data) {
         if (requestId !== slotRequest) return;
         var slots = (data && data.slots) || [];
         if (!slots.length) {
-          if (slotHint) slotHint.textContent = 'No hay horarios disponibles hoy. Prueba otro barbero o servicio.';
+          if (slotHint) slotHint.textContent = 'No hay horarios disponibles para ' + dayLabelFor(selectedDate) + '. Prueba otro día, barbero o servicio.';
           updateStepState();
           return;
         }
-        if (slotHint) slotHint.textContent = 'Elige la hora en que quieres ser atendido.';
+        if (slotHint) slotHint.textContent = 'Elige la hora para ' + dayLabelFor(selectedDate) + '.';
         slots.forEach(function (slot) {
           var btn = document.createElement('button');
           btn.type = 'button';
@@ -981,6 +1023,7 @@
     nameInput.disabled = !ready;
     lastNameInput.disabled = !ready;
     phoneInput.disabled = !ready;
+    if (notesInput) notesInput.disabled = !ready;
     submitBtn.disabled = !ready;
   }
 
@@ -1161,6 +1204,7 @@
     var lastName = lastNameInput.value.trim();
     var phone = cleanPhone(phoneInput.value);
     var service = serviceInput.value;
+    var notes = notesInput ? notesInput.value.trim() : '';
     var ok = true;
 
     if (!barberId) {
@@ -1230,7 +1274,7 @@
 
     try {
       var provisional = makeClientCode(barberId, getBarberState(barberId).lastNumber + 1);
-      await joinQueue(barberId, name, lastName, phone, service, provisional, selectedSlot ? selectedSlot.iso : '');
+      await joinQueue(barberId, name, lastName, phone, service, provisional, selectedSlot ? selectedSlot.iso : '', notes);
       var bs = getBarberState(barberId);
       var myNumber = bs.lastNumber;
       var myCode = provisional;
@@ -1283,6 +1327,7 @@
     }
   }
   bindFilter(document.querySelectorAll('[data-service-filter]'), 'data-service-filter', function (value) { serviceFilter = value; applyServiceFilter(); });
+  buildDayChips();
 
   if (barberNext) barberNext.addEventListener('click', function () { if (selectedBarberId) showStep(2); });
   if (serviceNext) serviceNext.addEventListener('click', function () { if (serviceInput.value) showStep(3); });
