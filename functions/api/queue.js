@@ -658,7 +658,7 @@ async function handleQueuePost(context) {
     const fullClientName = String(name + ' ' + lastName).trim();
     const etaMinutes = estimatedWaitMinutes(barber, barber.waiting.length - 1);
     await sendWhatsApp(context, env, phone, turnJoinedMessage({ name: fullClientName, number: nextNumber, businessName: config.businessName, service, code, eta: attentionTimeLabel(etaMinutes) }), { type: 'join', code, instance: joinInstance });
-    await sendMedia(context, env, phone, turnQrUrl(code), '📷 QR de tu turno.');
+    await sendMedia(context, env, phone, turnQrUrl(code), '📷 Muestra este QR al barbero cuando llegues.');
     return json(state, 200);
   }
 
