@@ -1401,12 +1401,15 @@
       if (data.state) { state = normalizeState(data.state); renderAll(); }
       var input = $('attendance-code');
       if (input) input.value = '';
+      var detail = '#' + data.number + ' ' + (data.client || 'Cliente') +
+        (data.service ? ' · ' + data.service : '') + (data.barberName ? ' · ' + data.barberName : '');
       if (resultEl) {
         resultEl.className = 'attendance-result is-ok';
-        resultEl.textContent = 'Asistencia marcada: #' + data.number + ' ' + (data.client || 'Cliente') +
-          (data.service ? ' · ' + data.service : '') + (data.barberName ? ' · ' + data.barberName : '');
+        resultEl.textContent = 'Asistencia marcada: ' + detail;
       }
-      toast('Asistencia marcada.');
+      var dialog = $('attendance-dialog');
+      setText('attendance-dialog-message', detail);
+      if (dialog && dialog.showModal && !dialog.open) dialog.showModal();
     } catch (err) {
       if (resultEl) { resultEl.className = 'attendance-result is-error'; resultEl.textContent = (err && err.message) || 'No se pudo marcar la asistencia.'; }
       if (err && err.status === 401) showLogin('Tu sesión terminó. Ingresa de nuevo.');
@@ -1454,6 +1457,8 @@
       setText('attendance-camera-hint', 'Apunta al QR del turno...');
       attendanceTimer = window.setInterval(async function () {
         if (!attendanceStream || !video.videoWidth) return;
+        var dialog = $('attendance-dialog');
+        if (dialog && dialog.open) return;
         try {
           var codes = await detector.detect(video);
           if (!codes || !codes.length) return;
@@ -2851,6 +2856,11 @@
       e.preventDefault();
       var input = $('attendance-code');
       markAttendance(input ? input.value.trim() : '');
+    });
+    var attendanceDialog = $('attendance-dialog');
+    ['attendance-dialog-close', 'attendance-dialog-ok'].forEach(function (id) {
+      var btn = $(id);
+      if (btn && attendanceDialog) btn.addEventListener('click', function () { attendanceDialog.close(); });
     });
 
     $('staff-notify-foot').addEventListener('click', function () {
