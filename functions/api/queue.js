@@ -169,18 +169,22 @@ function availableSlots(barber, duration, config, dateKey) {
   const minutes = Math.max(5, toInt(duration) || 15);
   if (!schedule) return [];
   const busy = barberBusyRanges(barber, key);
-  // El siguiente horario avanza según la duración del servicio elegido.
-  // El primer horario se ajusta a bloques de 5 minutos para no perder el
-  // último espacio posible antes del cierre; después, cada opción avanza
-  // exactamente lo que dura el servicio.
+  // Los horarios avanzan según la duración del servicio seleccionado.
+  // Si un turno existente ocupa el intervalo, saltamos hasta el final de
+  // ese turno para que ningún otro servicio se cruce con él.
   const FIRST_STEP = 5;
   const first = Math.max(schedule.open, Math.ceil((schedule.nowMinutes + 5) / FIRST_STEP) * FIRST_STEP);
   const slots = [];
-  for (let start = first; start + minutes <= schedule.close; start += minutes) {
+  let start = first;
+  while (start + minutes <= schedule.close) {
     const end = start + minutes;
-    const clash = busy.some((range) => start < range.end && end > range.start);
-    if (clash) continue;
+    const conflicts = busy.filter((range) => start < range.end && end > range.start);
+    if (conflicts.length) {
+      start = Math.max(...conflicts.map((range) => range.end));
+      continue;
+    }
     slots.push({ minutes: start, label: timeLabel12(start), endLabel: timeLabel12(end), iso: businessIso(key, start) });
+    start += minutes;
   }
   return slots;
 }
