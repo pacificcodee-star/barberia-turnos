@@ -36,7 +36,8 @@ const DEFAULT_BARBER = () => ({
   currentStatus: '',
   approachAt: '',
   servedCount: 0,
-  waiting: []
+  waiting: [],
+  noShowBlocks: []
 });
 
 const DEFAULT_STATE = {
@@ -187,6 +188,14 @@ function barberBusyRanges(barber, dateKey, config) {
     if (start !== null) ranges.push({ start, end: start + serviceDuration(barber.currentService, barber.currentDuration, config) });
   }
   (barber.waiting || []).forEach((item) => {
+    const at = Date.parse(item.scheduledAt || '');
+    if (!Number.isFinite(at)) return;
+    const start = minutesOnBusinessDate(at, dateKey, config);
+    if (start === null) return;
+    ranges.push({ start, end: start + serviceDuration(item.service, item.duration, config) });
+  });
+  // Un no-show conserva ocupado el horario original; solo se libera si se elimina el turno.
+  (barber.noShowBlocks || []).forEach((item) => {
     const at = Date.parse(item.scheduledAt || '');
     if (!Number.isFinite(at)) return;
     const start = minutesOnBusinessDate(at, dateKey, config);
@@ -379,6 +388,12 @@ function normalizeBarber(b) {
   base.currentStatus = typeof b.currentStatus === 'string' ? b.currentStatus.slice(0, 20) : '';
   base.approachAt = typeof b.approachAt === 'string' ? b.approachAt : '';
   base.servedCount = toInt(b.servedCount);
+  base.noShowBlocks = Array.isArray(b.noShowBlocks) ? b.noShowBlocks.slice(-1000).map((item) => ({
+    code: cleanCode(item && item.code),
+    scheduledAt: typeof (item && item.scheduledAt) === 'string' ? item.scheduledAt : '',
+    service: typeof (item && item.service) === 'string' ? item.service.slice(0, 60) : '',
+    duration: toInt(item && item.duration)
+  })).filter((item) => item.scheduledAt) : [];
   base.waiting = Array.isArray(b.waiting)
     ? b.waiting.map((item) => ({
         number: toInt(item && item.number),
@@ -1197,13 +1212,20 @@ async function handleQueuePost(context) {
     if (barber.currentNumber <= 0) return json({ error: 'No hay un turno en atención.' }, 400);
     if (barber.currentStatus === 'atendiendo') return json({ error: 'El turno está en atención; usa Finalizar.' }, 409);
     if (cleanCode(body.code) && cleanCode(barber.currentCode) !== cleanCode(body.code)) return json({ error: 'Ese turno ya cambió. Actualiza la página.' }, 409);
+    const missedHistory = (await readHistory(env)).find((item) => cleanCode(item.code || item.id) === cleanCode(barber.currentCode));
     const missed = {
       number: barber.currentNumber,
       code: barber.currentCode,
       client: String(barber.currentName + ' ' + barber.currentLastName).replace(/\s+/g, ' ').trim(),
       service: barber.currentService,
-      phone: barber.currentPhone || ''
+      phone: barber.currentPhone || '',
+      scheduledAt: missedHistory && missedHistory.scheduledAt || '',
+      duration: barber.currentDuration || (missedHistory && missedHistory.duration) || 0
     };
+    if (missed.scheduledAt && !barber.noShowBlocks.some((item) => cleanCode(item.code) === cleanCode(missed.code))) {
+      barber.noShowBlocks.push({ code: missed.code, scheduledAt: missed.scheduledAt, service: missed.service, duration: missed.duration });
+      barber.noShowBlocks = barber.noShowBlocks.slice(-1000);
+    }
     barber.currentNumber = 0;
     barber.currentName = '';
     barber.currentLastName = '';
@@ -1250,6 +1272,7 @@ async function handleQueuePost(context) {
       else if (toInt(barber.currentNumber) === number) code = cleanCode(barber.currentCode);
     }
     if (barber && code) {
+      barber.noShowBlocks = (barber.noShowBlocks || []).filter((item) => cleanCode(item.code) !== code);
       const found = removeTurn(state, targetBarberId, code);
       if (found) { removedQueue = true; promoted = promoteConfirmed(barber); }
     }
@@ -1441,6 +1464,10 @@ async function handleQueuePost(context) {
     const index = (barber.waiting || []).findIndex((item) => cleanCode(item.code) === code);
     if (index < 0) return json({ error: 'No encontramos ese turno en espera.' }, 404);
     const item = barber.waiting.splice(index, 1)[0];
+    if (!attended && item.scheduledAt && !barber.noShowBlocks.some((block) => cleanCode(block.code) === cleanCode(item.code))) {
+      barber.noShowBlocks.push({ code: item.code, scheduledAt: item.scheduledAt, service: item.service, duration: item.duration });
+      barber.noShowBlocks = barber.noShowBlocks.slice(-1000);
+    }
     const closeConfig = await readConfig(env);
     const closeClient = String((item.name || '') + ' ' + (item.lastName || '')).trim();
     let closeThanks = null;
