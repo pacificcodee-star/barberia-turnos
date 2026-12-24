@@ -123,42 +123,74 @@ function timeLabel12(minutes) {
   return h12 + ':' + String(m).padStart(2, '0') + (h >= 12 ? ' p. m.' : ' a. m.');
 }
 
+function shiftDateKey(dateKey, days) {
+  const parts = String(dateKey || '').split('-').map(Number);
+  if (parts.length !== 3 || !parts[0]) return '';
+  const date = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + Number(days || 0)));
+  return date.getUTCFullYear() + '-' + String(date.getUTCMonth() + 1).padStart(2, '0') + '-' + String(date.getUTCDate()).padStart(2, '0');
+}
+
 function scheduleForDate(config, dateKey) {
   const todayKey = businessParts().dateKey;
-  const parts = businessParts(new Date(String(dateKey || todayKey) + 'T12:00:00Z'));
+  const key = String(dateKey || todayKey);
+  const parts = businessParts(new Date(key + 'T12:00:00Z'));
   const activeSchedule = (config && config.schedule) || {};
   const days = Array.isArray(activeSchedule.days) ? activeSchedule.days : [];
   const entry = days.find((item) => Number(item.day) === parts.day);
   if (!entry || entry.closed) return null;
   const open = timeToMinutes(entry.open);
-  const close = timeToMinutes(entry.close);
-  if (!(close > open)) return null;
-  const isToday = String(dateKey || todayKey) === todayKey;
+  const closeAt = timeToMinutes(entry.close);
+  if (closeAt === open) return null;
+  // Si el cierre es después de medianoche, se expresa como minutos del día
+  // siguiente para que los turnos puedan terminar hasta esa hora.
+  const close = closeAt < open ? closeAt + 1440 : closeAt;
+  const isToday = key === todayKey;
   const currentMinutes = isToday ? businessParts().minutes : 0;
-  // Antes de abrir se muestran las horas desde la apertura; durante la jornada,
-  // desde cinco minutos después de la hora actual. Tras el cierre no hay más
-  // reservas para hoy: se habilitarán cuando comience el siguiente día.
-  if (isToday && currentMinutes >= close) return null;
-  const nowMinutes = isToday && currentMinutes >= open ? currentMinutes : 0;
-  return { open, close, nowMinutes, dateKey: String(dateKey || todayKey) };
+  // Antes de abrir se muestran los horarios desde la apertura. Durante la
+  // jornada se parte cinco minutos después de la hora actual.
+  let nowMinutes = 0;
+  if (isToday && currentMinutes >= open && currentMinutes < close) nowMinutes = currentMinutes;
+  else if (isToday && close > 1440 && currentMinutes < closeAt) nowMinutes = currentMinutes + 1440;
+  return { open, close, nowMinutes, dateKey: key, closeAt };
+}
+
+function businessDateForTimestamp(config, timestamp) {
+  const parts = businessParts(new Date(timestamp));
+  const sameDay = scheduleForDate(config, parts.dateKey);
+  if (sameDay && parts.minutes >= sameDay.open && parts.minutes < sameDay.close) return parts.dateKey;
+  const previousKey = shiftDateKey(parts.dateKey, -1);
+  const previous = scheduleForDate(config, previousKey);
+  const previousMinutes = parts.minutes + 1440;
+  if (previous && previous.close > 1440 && previousMinutes >= previous.open && previousMinutes < previous.close) return previousKey;
+  return parts.dateKey;
+}
+
+function minutesOnBusinessDate(timestamp, dateKey, config) {
+  const parts = businessParts(new Date(timestamp));
+  if (parts.dateKey === String(dateKey)) return parts.minutes;
+  if (parts.dateKey === shiftDateKey(dateKey, 1)) {
+    const schedule = scheduleForDate(config, dateKey);
+    if (schedule && schedule.close > 1440) return parts.minutes + 1440;
+  }
+  return null;
 }
 
 function barberBusyRanges(barber, dateKey, config) {
   const ranges = [];
   if (!barber) return ranges;
-  const todayKey = businessParts().dateKey;
-  if (String(dateKey) === todayKey && barber.currentNumber > 0) {
-    const duration = serviceDuration(barber.currentService, barber.currentDuration, config);
-    const started = Date.parse(barber.currentStartedAt || '');
-    const start = Number.isFinite(started) ? businessParts(new Date(started)).minutes : businessParts().minutes;
-    ranges.push({ start, end: start + duration });
+  if (barber.currentNumber > 0 && barber.currentStartedAt) {
+    const started = Date.parse(barber.currentStartedAt);
+    if (Number.isFinite(started)) {
+      const start = minutesOnBusinessDate(started, dateKey, config);
+      if (start !== null) ranges.push({ start, end: start + serviceDuration(barber.currentService, barber.currentDuration, config) });
+    }
   }
   (barber.waiting || []).forEach((item) => {
     const at = Date.parse(item.scheduledAt || '');
     if (!Number.isFinite(at)) return;
-    const parts = businessParts(new Date(at));
-    if (parts.dateKey !== String(dateKey)) return;
-    ranges.push({ start: parts.minutes, end: parts.minutes + serviceDuration(item.service, item.duration, config) });
+    const start = minutesOnBusinessDate(at, dateKey, config);
+    if (start === null) return;
+    ranges.push({ start, end: start + serviceDuration(item.service, item.duration, config) });
   });
   return ranges;
 }
@@ -755,14 +787,14 @@ async function handleQueuePost(context) {
         const startMinutes=parts.minutes,endMinutes=startMinutes+duration;
         // La validación del panel aplica el mismo minuto de separación que los horarios públicos.
         const clash=barberBusyRanges(barber,slotDate,config).some((range)=>startMinutes<=range.end&&endMinutes>range.start);
-        if(!schedule||startMinutes<schedule.open||endMinutes>schedule.close||(slotDate===businessParts().dateKey&&requestedAt<Date.now()-60000)||clash)
+        if(!schedule||startMinutes===null||startMinutes<schedule.open||endMinutes>schedule.close||(slotBusinessDate===businessParts().dateKey&&requestedAt<Date.now()-60000)||clash)
           return json({error:'Esa hora no está disponible para el barbero o queda fuera del horario del negocio.'},409);
         slot={minutes:startMinutes,label:timeLabel12(startMinutes),endLabel:timeLabel12(endMinutes),iso:new Date(requestedAt).toISOString()};
       } else {
-        slot=availableSlots(barber,duration,config,slotDate).find((item)=>Math.abs(Date.parse(item.iso)-requestedAt)<60000)||null;
+        slot=availableSlots(barber,duration,config,slotBusinessDate).find((item)=>Math.abs(Date.parse(item.iso)-requestedAt)<60000)||null;
       }
       if(!slot)return json({error:'Esa hora ya no está disponible. Elige otra.'},400);
-      const blockDay=businessParts(new Date(requestedAt)).day;
+      const blockDay=businessParts(new Date(slotBusinessDate + 'T12:00:00-05:00')).day;
       const blocks=(await readUnavailability(env)).entries.filter((entry)=>{if(entry.barberId!==barberId)return false;return entry.date?entry.date===slotDate:Number(entry.day)===blockDay;});
       const startMinutes=slot.minutes,endMinutes=startMinutes+duration;
       if(blocks.some((entry)=>startMinutes<timeToMinutes(entry.end)&&endMinutes>timeToMinutes(entry.start)))
