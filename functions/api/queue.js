@@ -1122,7 +1122,7 @@ async function handleQueuePost(context) {
     return json({ error: 'No encontramos un turno con ese código.' }, 404);
   }
 
-  if (action === 'next' || action === 'attend' || action === 'done' || action === 'noshow' || action === 'close' || action === 'delete' || action === 'reset') {
+  if (action === 'next' || action === 'attend' || action === 'done' || action === 'noshow' || action === 'close' || action === 'set-attendance' || action === 'delete' || action === 'reset') {
     if (!(await requireAuth(body, env))) return json({ error: 'Inicia sesión en /acceso para gestionar la fila.' }, 401);
     if (action === 'reset' && body && body.barberId === 'all') {
       const tokenSession = await verifySession(String(body.token || ''), String(env.AUTH_SECRET || env.ADMIN_PIN || '1234')).catch(() => null);
@@ -1371,6 +1371,49 @@ async function handleQueuePost(context) {
     if (item.confirmed === true) return json(state, 200);
     item.confirmed = true;
     item.confirmedAt = new Date().toISOString();
+    await writeState(env, state);
+    wakeNotifier(context, env);
+    return json(state, 200);
+  }
+
+  // Corrección posterior del estado de asistencia desde el historial, sin duplicar ventas.
+  if (action === 'set-attendance') {
+    if (!(await requireAuth(body, env))) return json({ error: 'Inicia sesión para corregir la asistencia.' }, 401);
+    const code = cleanCode(body.code);
+    if (!code || !barberId) return json({ error: 'Falta el código del turno o el barbero.' }, 400);
+    const attended = body.attended === true || body.attended === 'true' || body.attended === 1 || body.attended === '1';
+    const history = await import('../turn-history.js');
+    const records = await history.readHistory(env);
+    const record = records.find((item) => cleanCode(item.code || item.id) === code && item.barberId === barberId);
+    if (!record) return json({ error: 'No encontramos el turno en el historial.' }, 404);
+    const config = await readConfig(env);
+    const existingIndex = (state.sales || []).findIndex((sale) => cleanCode(sale.code) === code && sale.barberId === barberId);
+    if (attended) {
+      if (existingIndex < 0) {
+        const service = (config.services || []).find((entry) => entry.name === record.service);
+        const price = toInt(record.price) || (service ? Math.round(toInt(service.price) * (1 + specialPercent(config, new Date()) / 100)) : 0);
+        const barberMeta = (config.barbers || []).find((entry) => entry.id === barberId) || {};
+        if (!Array.isArray(state.sales)) state.sales = [];
+        state.sales.unshift({
+          id: 's_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+          barberId, barberName: record.barberName || barberMeta.name || barberId,
+          service: record.service || '', price, duration: serviceDuration(record.service, record.duration),
+          number: record.number, code, client: record.client || 'Cliente',
+          at: new Date().toISOString()
+        });
+        state.sales = state.sales.slice(0, 5000);
+        const barberState = ensureBarber(state, barberId);
+        barberState.servedCount = toInt(barberState.servedCount) + 1;
+      }
+      await recordTurn(env, { id: code, code, barberId, status: 'finalizado', price: existingIndex >= 0 ? state.sales[existingIndex].price : (toInt(record.price) || undefined), by: 'equipo' });
+    } else {
+      if (existingIndex >= 0) {
+        state.sales.splice(existingIndex, 1);
+        const barberState = ensureBarber(state, barberId);
+        barberState.servedCount = Math.max(0, toInt(barberState.servedCount) - 1);
+      }
+      await recordTurn(env, { id: code, code, barberId, status: 'no_asistio', by: 'equipo' });
+    }
     await writeState(env, state);
     wakeNotifier(context, env);
     return json(state, 200);
