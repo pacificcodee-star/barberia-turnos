@@ -1342,7 +1342,14 @@
     var barbers=turnBarbers(),select=$('turns-barber');
     if(select){
       if(!isBusiness()&&String(currentUser().barberId||'')){turnsBarber=String(currentUser().barberId||'');fillSelect(select,barbers.map(function(b){return{value:b.id,label:b.name};}),turnsBarber);select.disabled=true;}
-      else{fillSelect(select,[{value:'all',label:'Todos'}].concat(barbers.map(function(b){return{value:b.id,label:b.name};})),turnsBarber);turnsBarber=select.value||'all';select.disabled=false;}
+      else{
+        if(turnsBarber==='all'){
+          var angel=barbers.filter(function(b){return String(b.name||'').trim().toLocaleLowerCase('es')==='angel gabriel';})[0];
+          if(angel)turnsBarber=angel.id;
+        }
+        fillSelect(select,[{value:'all',label:'Todos'}].concat(barbers.map(function(b){return{value:b.id,label:b.name};})),turnsBarber);
+        select.disabled=false;
+      }
     }
     var cb=$('turn-create-barber');if(cb)fillSelect(cb,barbers.map(function(b){return{value:b.id,label:b.name};}),cb.value);
     var barberField=$('turn-create-barber-field');if(barberField)barberField.hidden=!isBusiness();
@@ -2723,8 +2730,9 @@
       applySidebarState(!isSidebarCollapsed(), true);
     });
 
-    $('turns-barber').addEventListener('change', function () { turnsBarber = this.value || 'all'; renderTurnos(); });
-    $('turns-status').addEventListener('change', function () { turnsStatus = this.value || 'all'; renderTurnos(); });
+    // Los filtros solo se aplican al pulsar el botón Aplicar.
+    $('turns-barber').addEventListener('change', function () {});
+    $('turns-status').addEventListener('change', function () {});
     $('turn-create-form').addEventListener('submit', async function (e) {
       e.preventDefault();
       setText('turns-error', '');
@@ -2768,8 +2776,13 @@
       openTurnCreateAt(selectedTurnDate,minute);
     });
     $('turns-today').addEventListener('click',function(){selectedTurnDate=dateKey(new Date());renderTurnos();});
-    $('turns-go-date-btn').addEventListener('click',function(){var v=$('turns-go-date').value;if(v){selectedTurnDate=v;renderTurnos();}});
-    $('turns-go-date').addEventListener('change',function(){if(this.value){selectedTurnDate=this.value;renderTurnos();}});
+    $('turns-go-date-btn').addEventListener('click',function(){
+      var dateValue=$('turns-go-date').value;
+      turnsBarber=$('turns-barber').value||'all';
+      turnsStatus=$('turns-status').value||'all';
+      if(dateValue)selectedTurnDate=dateValue;
+      renderTurnos();
+    });
     $('turns-month').addEventListener('change',function(){if(!this.value)return;var day=Number(selectedTurnDate.slice(8,10))||1,parts=this.value.split('-'),last=new Date(Date.UTC(Number(parts[0]),Number(parts[1]),0)).getUTCDate();selectedTurnDate=this.value+'-'+String(Math.min(day,last)).padStart(2,'0');renderTurnos();});
     $('turns-month-prev').addEventListener('click',function(){var d=dateFromKey(selectedTurnDate);d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()-1);selectedTurnDate=d.toISOString().slice(0,10);renderTurnos();});
     $('turns-month-next').addEventListener('click',function(){var d=dateFromKey(selectedTurnDate);d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+1);selectedTurnDate=d.toISOString().slice(0,10);renderTurnos();});
