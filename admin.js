@@ -1137,18 +1137,24 @@
   }
 
   function turnRows(){
-    var rows=[];
+    var rows=[],seen={};
+    function add(row){
+      var key=String(row.code||'').trim().toUpperCase();
+      if(key&&seen[key])return;
+      if(key)seen[key]=true;
+      rows.push(row);
+    }
     turnBarbers().forEach(function(b){
       var bs=getBarberState(b.id);
       if(bs.currentNumber>0){
         var approaching=bs.currentStatus==='acercandose';
-        rows.push({kind:'current',status:'confirmed',statusLabel:approaching?'Confirmada · llamada':'Confirmada · atendiendo',
+        add({kind:'current',status:'confirmed',statusLabel:approaching?'Confirmada · llamada':'Confirmada · atendiendo',
           barberId:b.id,barberName:b.name,number:bs.currentNumber,name:String(bs.currentName+' '+(bs.currentLastName||'')).trim()||'Cliente',
           phone:bs.currentPhone||'',service:bs.currentService||'Servicio por definir',duration:bs.currentDuration||0,
           code:bs.currentCode||'',at:bs.currentStartedAt||bs.approachAt||new Date().toISOString(),barberWhatsapp:b.whatsapp||''});
       }
       bs.waiting.forEach(function(item,index){
-        rows.push({kind:'waiting',status:item.confirmed?'confirmed':'waiting',statusLabel:item.confirmed?'Confirmada':'Pendiente',
+        add({kind:'waiting',status:item.confirmed?'confirmed':'waiting',statusLabel:item.confirmed?'Confirmada':'Pendiente',
           confirmed:item.confirmed===true,barberId:b.id,barberName:b.name,number:item.number,
           name:String(item.name+' '+(item.lastName||'')).trim()||'Cliente',phone:item.phone||'',service:item.service||'Servicio por definir',
           duration:item.duration||0,notes:item.notes||'',code:item.code||'',at:item.scheduledAt||item.joinedAt||'',
@@ -1157,22 +1163,32 @@
     });
     scopedSales().forEach(function(s){
       var owner=getBarber(s.barberId);
-      rows.push({kind:'sale',status:'done',statusLabel:'Atendida',barberId:s.barberId,barberName:(owner&&owner.name)||s.barberName||'Barbero',
+      add({kind:'sale',status:'done',statusLabel:'Atendida',barberId:s.barberId,barberName:(owner&&owner.name)||s.barberName||'Barbero',
         number:s.number,name:s.client||'Cliente',phone:'',service:s.service||'Servicio por definir',duration:serviceDuration(s.service,s.duration),
         code:s.code||'',at:s.at||'',price:toInt(s.price),barberWhatsapp:(owner&&owner.whatsapp)||'',saleId:s.id||''});
     });
-    var seen={};
-    lastStaffNotices.filter(function(n){return(n.type==='cancel'||n.type==='noshow')&&n.at;}).forEach(function(n){
-      var key=n.code||(n.barberId+'-'+n.number+'-'+dateKey(n.at));if(seen[key])return;seen[key]=true;
-      var history=turnHistory.filter(function(t){return String(t.id||t.code||'').toUpperCase()===String(n.code||'').toUpperCase();})[0]||{};
-      rows.push({kind:n.type==='noshow'?'noshow':'cancelled',status:n.type==='noshow'?'noshow':'cancelled',statusLabel:n.type==='noshow'?'No asistió':'Cancelada',
-        barberId:n.barberId,barberName:n.barberName||'',number:n.number,name:n.client||'Cliente',phone:n.phone||history.phone||'',
-        service:n.service||history.service||'Servicio por definir',duration:serviceDuration(n.service||history.service,history.duration),code:n.code||'',at:n.at||''});
+    (Array.isArray(turnHistory)?turnHistory:[]).forEach(function(item){
+      if(!item)return;
+      var code=String(item.code||item.id||'').trim().toUpperCase();
+      if(code&&seen[code])return;
+      var raw=String(item.status||'').toLowerCase();
+      if(raw==='eliminado')return;
+      var status=raw==='finalizado'||raw==='done'?'done'
+        :raw==='cancelado'||raw==='cancelada'||raw==='cancelled'?'cancelled'
+        :raw==='no_asistio'||raw==='noshow'?'noshow'
+        :raw==='confirmado'||raw==='confirmed'||raw==='atendiendo'?'confirmed'
+        :raw==='renovado'?'renewed':'waiting';
+      var owner=getBarber(item.barberId);
+      add({kind:status==='done'?'sale':status==='cancelled'?'cancelled':status==='noshow'?'noshow':'history',
+        status:status,statusLabel:status==='done'?'Atendida':status==='cancelled'?'Cancelada':status==='noshow'?'No asistió':status==='confirmed'?'Confirmada':status==='renewed'?'Renovada':'Pendiente',
+        barberId:item.barberId||'',barberName:item.barberName||(owner&&owner.name)||'Barbero',number:item.number||0,
+        name:item.client||'Cliente',phone:item.phone||'',service:item.service||'Servicio por definir',
+        duration:serviceDuration(item.service,item.duration),code:code,at:item.scheduledAt||item.createdAt||item.updatedAt||'',
+        price:toInt(item.price),barberWhatsapp:(owner&&owner.whatsapp)||''});
     });
     rows.sort(function(a,b){return String(a.at).localeCompare(String(b.at))||(toInt(a.number)-toInt(b.number));});
     return rows;
   }
-
   function dateFromKey(key){return new Date(String(key)+'T12:00:00-05:00');}
   function shiftDateKey(key,amount){var d=dateFromKey(key);d.setUTCDate(d.getUTCDate()+amount);return d.toISOString().slice(0,10);}
   function weekStartKey(key){var day=dateFromKey(key).getUTCDay();return shiftDateKey(key,day===0?-6:1-day);}
@@ -1370,10 +1386,6 @@
     if(select){
       if(!isBusiness()&&String(currentUser().barberId||'')){turnsBarber=String(currentUser().barberId||'');fillSelect(select,barbers.map(function(b){return{value:b.id,label:b.name};}),turnsBarber);select.disabled=true;}
       else{
-        if(turnsBarber==='all'){
-          var angel=barbers.filter(function(b){return String(b.name||'').trim().toLocaleLowerCase('es')==='angel gabriel';})[0];
-          if(angel)turnsBarber=angel.id;
-        }
         fillSelect(select,[{value:'all',label:'Todos'}].concat(barbers.map(function(b){return{value:b.id,label:b.name};})),turnsBarber);
         select.disabled=false;
       }
@@ -1426,6 +1438,7 @@
       var data = await request(QUEUE_URL, { method: 'POST', body: payload });
       state = normalizeState(data.state || data);
       renderAll();
+      await loadTurnHistory();
       loadStaffNotices();
       var doneMessage = action === 'done' ? 'Turno terminado y venta registrada.'
         : action === 'close' ? (btn.dataset.attended === '1' ? 'Cliente marcado como asistió y turno finalizado.' : 'Cliente marcado como no asistió.')
@@ -2073,6 +2086,7 @@
     } catch (err) { /* el historial no bloquea reportes */ }
     renderReportTable();
     renderTopClients();
+    if (currentModule === 'turnos') renderTurnos();
   }
 
   // Clientes que más servicios han comprado, agrupados por celular en el servidor.
@@ -2116,7 +2130,7 @@
 
   function renderModule(name) {
     try {
-      if (name === 'turnos') { renderTurnos(); return; }
+      if (name === 'turnos') { renderTurnos(); loadTurnHistory(); return; }
       if (name === 'indisponibilidad') { renderUnavailability(); return; }
       if (name === 'whatsapp') { renderWhatsApp(); return; }
       if (name === 'barberos') { renderBarberTable(); return; }

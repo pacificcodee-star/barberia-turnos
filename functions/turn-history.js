@@ -79,10 +79,26 @@ async function recordTurn(env, turn) {
   return (saved || [])[0] || null;
 }
 
+async function removeTurnHistory(env, filter) {
+  const code = clean(filter && filter.code, 24).toUpperCase();
+  const barberId = clean(filter && filter.barberId, 40);
+  const number = positiveInt(filter && filter.number);
+  const list = await readHistory(env);
+  const next = list.filter((item) => {
+    if (!item) return false;
+    if (code && clean(item.code || item.id, 24).toUpperCase() === code) return false;
+    if (!code && number && positiveInt(item.number) === number && (!barberId || clean(item.barberId, 40) === barberId)) return false;
+    return true;
+  });
+  const removed = list.length - next.length;
+  if (removed) await writeHistory(env, next);
+  return removed;
+}
+
 async function listHistory(env, filter) {
   const list = await readHistory(env);
   const owner = filter && filter.barberId;
   return list.filter((item) => !owner || item.barberId === owner).slice(0, (filter && filter.limit) || 100);
 }
 
-export { HISTORY_KEY, readHistory, writeHistory, recordTurn, recordTurns, listHistory };
+export { HISTORY_KEY, readHistory, writeHistory, recordTurn, recordTurns, listHistory, removeTurnHistory };

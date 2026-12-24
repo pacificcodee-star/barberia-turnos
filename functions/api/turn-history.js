@@ -21,7 +21,7 @@ export async function onRequestGet(context) {
   const session = await verifyToken(tokenFrom(request), env);
   if (!session) return json({ error: 'Inicia sesión para ver el historial.' }, 401);
   const scope = session.role === 'negocio' ? '' : session.barberId;
-  const turns = await listHistory(env, { barberId: scope, limit: 100 });
+  const turns = await listHistory(env, { barberId: scope, limit: 1000 });
 
   // Clientes frecuentes: se agrupan por número de celular sobre todo el historial.
   const all = await readHistory(env);

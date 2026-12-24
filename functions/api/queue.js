@@ -9,11 +9,11 @@ import { verifySession } from '../auth-token.js';
 import { readConfig } from '../config-store.js';
 import { addStaffNotice, addStaffNotices, removeStaffNotices, listStaffNotices } from '../staff-notices.js';
 import { businessDayKey, collectLeftovers, clearLeftovers } from '../queue-day.js';
-import { recordTurn } from '../turn-history.js';
+import { recordTurn, removeTurnHistory } from '../turn-history.js';
 import { businessParts } from '../business-time.js';
 import { readUnavailability } from '../unavailability-store.js';
 import { notifyWhatsApp, sendWhatsAppMedia, turnQrUrl, turnJoinedMessage, turnCancelledMessage, turnRenewedMessage, turnApproachMessage, turnApproachNextMessage, turnCalledMessage, turnNoShowMessage, turnThanksMessage } from '../whatsapp.js';
-import { addStaffEvent, readClientSubs, writeClientSubs } from '../push-store.js';
+import { addStaffEvent, readClientSubs, writeClientSubs, readStaffEvents, writeStaffEvents } from '../push-store.js';
 
 const STATE_KEY = 'queue_state_v2';
 const SERVICE_MINUTES = {
@@ -1127,79 +1127,74 @@ async function handleQueuePost(context) {
   }
 
   if (action === 'delete') {
-    const code = cleanCode(body.code);
-    const number = toInt(body.number);
+    let code = cleanCode(body.code);
+    let number = toInt(body.number);
+    let targetBarberId = barberId;
     const saleId = String(body.saleId || '').slice(0, 40);
     if (!code && !number && !saleId) return json({ error: 'Falta el turno a eliminar.' }, 400);
 
-    const barber = state.barbers[barberId] || null;
-    let removedInfo = null;
-    let promoted = null;
-
-    if (barber && code) {
-      const found = removeTurn(state, barberId, code);
-      if (found) {
-        removedInfo = {
-          number: found.item.number,
-          code,
-          name: String((found.item.name || '') + ' ' + (found.item.lastName || '')).trim(),
-          service: found.item.service || ''
-        };
-        promoted = promoteConfirmed(barber);
-      }
+    const salesBefore = Array.isArray(state.sales) ? state.sales.slice() : [];
+    const selectedSale = saleId ? salesBefore.find((sale) => sale && sale.id === saleId) : null;
+    if (selectedSale) {
+      code = code || cleanCode(selectedSale.code);
+      number = number || toInt(selectedSale.number);
+      targetBarberId = targetBarberId || selectedSale.barberId || '';
     }
 
-    const salesBefore = Array.isArray(state.sales) ? state.sales.slice() : [];
+    let promoted = null;
+    let removedQueue = false;
+    const barber = state.barbers[targetBarberId] || null;
+    if (barber && !code && number) {
+      const waitingMatch = (barber.waiting || []).find((item) => toInt(item.number) === number);
+      if (waitingMatch) code = cleanCode(waitingMatch.code);
+      else if (toInt(barber.currentNumber) === number) code = cleanCode(barber.currentCode);
+    }
+    if (barber && code) {
+      const found = removeTurn(state, targetBarberId, code);
+      if (found) { removedQueue = true; promoted = promoteConfirmed(barber); }
+    }
+
     state.sales = salesBefore.filter((sale) => {
       if (!sale) return false;
       if (saleId && sale.id === saleId) return false;
       if (code && cleanCode(sale.code) === code) return false;
-      if (number && toInt(sale.number) === number && (!barberId || sale.barberId === barberId)) return false;
+      if (number && toInt(sale.number) === number && (!targetBarberId || sale.barberId === targetBarberId)) return false;
       return true;
     });
     const removedSales = salesBefore.filter((sale) => state.sales.indexOf(sale) < 0);
     removedSales.forEach((sale) => {
       const owner = state.barbers[sale.barberId];
       if (owner) owner.servedCount = Math.max(0, toInt(owner.servedCount) - 1);
-      if (!removedInfo) {
-        removedInfo = { number: sale.number, code: sale.code || '', name: sale.client || '', service: sale.service || '' };
-      }
     });
 
-    if (removedInfo) {
-      await writeState(env, state);
-      if (removedInfo.code) await recordTurn(env, { id: removedInfo.code, status: 'eliminado', price: 0, by: 'equipo' });
-    }
-
+    const historyRemoved = await removeTurnHistory(env, { code, barberId: targetBarberId, number });
     const noticesRemoved = await removeStaffNotices(env, (notice) => {
       if (!notice) return false;
       if (code && cleanCode(notice.code) === code) return true;
-      if (number && toInt(notice.number) === number && (!barberId || notice.barberId === barberId)) return true;
-      return false;
+      return !!(number && toInt(notice.number) === number && (!targetBarberId || notice.barberId === targetBarberId));
     });
 
-    if (removedInfo) {
-      await recordStaffEvent(env, {
-        type: 'delete', barberId,
-        number: removedInfo.number,
-        code: removedInfo.code,
-        name: removedInfo.name,
-        service: removedInfo.service,
-        notifyStaff: false,
-        notifyClient: true
-      });
-      wakeNotifier(context, env);
+    if (code) {
+      const subs = await readClientSubs(env);
+      if (Object.prototype.hasOwnProperty.call(subs, code)) {
+        delete subs[code];
+        await writeClientSubs(env, subs);
+      }
+      const events = await readStaffEvents(env);
+      const keptEvents = events.filter((event) => !event || cleanCode(event.code) !== code);
+      if (keptEvents.length !== events.length) await writeStaffEvents(env, keptEvents);
     }
+
+    const removed = !!(removedQueue || historyRemoved || noticesRemoved || removedSales.length);
+    if (!removed && !selectedSale) return json({ error: 'No encontramos ese turno.' }, 404);
+    await writeState(env, state);
 
     if (promoted) {
       const deleteConfig = await readConfig(env);
-      await notifyApproach(context, env, barberId, deleteConfig, promoted);
+      await notifyApproach(context, env, targetBarberId, deleteConfig, promoted);
     }
-
-    if (!removedInfo && !noticesRemoved) return json({ error: 'No encontramos ese turno.' }, 404);
     return json(state, 200);
   }
-
   if (action === 'done') {
     if (!barberId) return json({ error: 'Falta el barbero.' }, 400);
     const barber = ensureBarber(state, barberId);
