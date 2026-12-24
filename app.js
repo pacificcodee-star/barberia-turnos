@@ -60,6 +60,7 @@
   var summaryService = document.getElementById('summary-service');
   var slotGrid = document.getElementById('slot-grid');
   var slotHint = document.getElementById('slot-hint');
+  var slotTitle = document.querySelector('.slot-card .field-label');
   var slotError = document.getElementById('slot-error');
   var dayChips = document.getElementById('day-chips');
   var selectedSlot = null;
@@ -932,6 +933,10 @@
     var requestId = ++slotRequest;
     if (!selectedDate) selectedDate = dateKey(new Date());
     selectedSlot = null;
+    if (slotTitle) {
+      var chosenDuration = serviceInput.value ? serviceDuration(serviceInput.value) : 0;
+      slotTitle.textContent = chosenDuration ? 'Hora de tu turno · ' + chosenDuration + ' min' : 'Hora de tu turno';
+    }
     slotGrid.innerHTML = '';
     if (slotError) slotError.textContent = '';
     if (!selectedBarberId || !serviceInput.value) {
