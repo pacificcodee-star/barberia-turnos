@@ -101,6 +101,8 @@
   var lookupClose = document.getElementById('lookup-close');
   var barberNext = document.getElementById('barber-next');
   var serviceNext = document.getElementById('service-next');
+  var serviceBack = document.getElementById('service-back');
+  var dataBack = document.getElementById('data-back');
   var summaryChange = document.getElementById('summary-change');
   var serviceTotal = document.getElementById('service-total');
   var totalSubtotal = document.getElementById('total-subtotal');
@@ -1415,7 +1417,9 @@
   buildDayChips();
 
   if (barberNext) barberNext.addEventListener('click', function () { if (selectedBarberId) showStep(2); });
-  if (serviceNext) serviceNext.addEventListener('click', function () { if (serviceInput.value) showStep(3); });
+  if (serviceBack) serviceBack.addEventListener('click', function () { showStep(1); });
+  if (serviceNext) serviceNext.addEventListener('click', function () { if (serviceInput.value && selectedSlot) showStep(3); });
+  if (dataBack) dataBack.addEventListener('click', function () { showStep(2); });
   if (summaryChange) summaryChange.addEventListener('click', function () { showStep(1); });
   nameInput.addEventListener('input', function () { nameError.textContent = ''; nameInput.removeAttribute('aria-invalid'); });
   lastNameInput.addEventListener('input', function () { lastNameError.textContent = ''; lastNameInput.removeAttribute('aria-invalid'); });
