@@ -784,9 +784,12 @@
       barberSelect.innerHTML = '<option value="">Selecciona un barbero</option>';
       BARBERS.forEach(function (b) {
         var opt = document.createElement('option');
-        opt.value = b.id; opt.textContent = b.name; barberSelect.appendChild(opt);
+        opt.value = b.id; opt.textContent = b.name; opt.disabled = barberUnavailableNow(b.id); barberSelect.appendChild(opt);
       });
     }
+    Array.prototype.forEach.call(barberSelect.options, function (opt) {
+      if (opt.value) opt.disabled = barberUnavailableNow(opt.value);
+    });
     barberSelect.value = current || '';
     barberSelect.disabled = false;
   }
@@ -799,12 +802,13 @@
       var waiting = bs.waiting.length;
       var windowInfo = barberWindow(b.id);
       var closedNow = !isOpenNow();
-      // El cliente puede elegir al barbero y reservar una hora futura de hoy.
-      // Los horarios ocupados o bloqueados se filtran en la lista de horas.
-      var available = true;
-      var availabilityText = windowInfo.blocked || isBusy
-        ? 'Ocupado ahora · horarios futuros'
-        : (closedNow ? 'Reservas por horario' : 'Disponible');
+      // Un bloqueo de indisponibilidad impide elegir al barbero durante ese intervalo.
+      // Estar atendiendo un turno no equivale a una indisponibilidad programada.
+      var available = !windowInfo.blocked;
+      var availabilityText = windowInfo.blocked
+        ? 'No disponible · ' + barberAvailabilityText(b.id)
+        : (isBusy ? 'Ocupado ahora · horarios futuros'
+          : (closedNow ? 'Reservas por horario' : 'Disponible'));
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'barber-card';
@@ -848,17 +852,23 @@
       head.appendChild(photoWrap); head.appendChild(infoWrap); head.appendChild(mark);
 
       btn.setAttribute('aria-disabled', available ? 'false' : 'true');
+      btn.disabled = !available;
       if (!available) btn.classList.add('is-unavailable');
       var meta = document.createElement('div');
       meta.className = 'barber-meta';
       // El estado "Disponible" solo se comunica mientras el negocio está abierto.
       // Fuera del horario no se muestra ningún texto de disponibilidad.
-      if (isOpenNow()) {
-        meta.innerHTML = '<span class="barber-availability ' + (windowInfo.blocked || isBusy ? 'is-busy' : '') + '"><span class="avail-dot" aria-hidden="true"></span><span>' + (windowInfo.blocked || isBusy ? 'Ocupado ahora · horarios futuros' : 'Disponible') + '</span></span>';
+      if (windowInfo.blocked) {
+        meta.innerHTML = '<span class="barber-availability is-busy"><span class="avail-dot" aria-hidden="true"></span><span>' + escapeHtml(availabilityText) + '</span></span>';
+      } else if (isOpenNow()) {
+        meta.innerHTML = '<span class="barber-availability ' + (isBusy ? 'is-busy' : '') + '"><span class="avail-dot" aria-hidden="true"></span><span>' + (isBusy ? 'Ocupado ahora · horarios futuros' : 'Disponible') + '</span></span>';
       }
 
       btn.appendChild(head); btn.appendChild(meta);
-      btn.addEventListener('click', function () { selectBarber(b.id, true); });
+      btn.addEventListener('click', function () {
+        if (barberUnavailableNow(b.id)) return;
+        selectBarber(b.id, true);
+      });
       barberGrid.appendChild(btn);
     });
   }
@@ -1182,6 +1192,10 @@
   }
 
   function selectBarber(id, scroll) {
+    if (barberUnavailableNow(id)) {
+      renderBarberCards();
+      return;
+    }
     selectedBarberId = id;
     barberSelect.value = id;
     clearFieldErrors();
