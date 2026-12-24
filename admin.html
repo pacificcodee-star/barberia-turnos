@@ -504,9 +504,10 @@
           <div class="dash-card-body">
             <div class="turns-filter-layout">
               <div class="turns-date-controls">
-                <label class="field-label" for="turns-go-date">Ir a fecha</label>
-                <div class="turns-date-action"><input class="input" id="turns-go-date" type="date"><button type="button" class="btn btn-ghost btn-small" id="turns-go-date-btn">Ir</button></div>
-                <label class="field-label" for="turns-month">Mes</label><input class="input" id="turns-month" type="month">
+                <div class="turns-date-field">
+                  <label class="field-label" for="turns-go-date">Ir a fecha</label>
+                  <div class="turns-date-action"><input class="input" id="turns-go-date" type="date"><button type="button" class="btn btn-ghost btn-small" id="turns-go-date-btn">Ir</button></div>
+                </div>
               </div>
               <div class="dash-filters turns-filter-fields">
                 <label class="field-label" for="turns-barber">Barbero</label><select class="input" id="turns-barber"><option value="all">Todos</option></select>
@@ -530,7 +531,7 @@
 
         <section class="turn-calendar-section" aria-labelledby="turn-calendar-title">
           <div class="turn-month-toolbar">
-            <div class="turn-month-nav"><button type="button" class="turn-week-nav" id="turns-month-prev" aria-label="Mes anterior">‹</button><h2 id="turns-month-label">diciembre 2026</h2><button type="button" class="turn-week-nav" id="turns-month-next" aria-label="Mes siguiente">›</button></div>
+            <div class="turn-month-nav"><button type="button" class="turn-week-nav" id="turns-month-prev" aria-label="Mes anterior">‹</button><h2 id="turns-month-label">diciembre 2026</h2><button type="button" class="turn-week-nav" id="turns-month-next" aria-label="Mes siguiente">›</button><label class="turn-month-picker" for="turns-month"><span>Cambiar mes</span><input class="input" id="turns-month" type="month" aria-label="Seleccionar mes y año"></label></div>
             <button type="button" class="btn btn-ghost btn-small" id="turns-today">Hoy</button><button type="button" class="btn btn-gold btn-small" id="turns-add-date">Agendar turno</button><span class="turn-week-total" id="turns-month-count">0 turnos en el mes</span>
           </div>
           <div class="turn-calendar-heading"><div><h2 id="turn-calendar-title">Turnos del día</h2><p>Los turnos se muestran en orden de hora para la fecha seleccionada.</p></div><span class="turn-calendar-date" id="turn-calendar-date"></span></div>
