@@ -320,7 +320,20 @@
 
   function serviceTooLong(duration) {
     var remaining = minutesUntilClose();
-    return remaining !== Infinity && Number(duration || 15) > remaining;
+    if (remaining === Infinity) return false;
+    var now = businessParts(new Date());
+    var entry = scheduleEntry(now.day);
+    if (!entry || entry.closed || remaining <= 0) return true;
+
+    // Los horarios se ofrecen cada 15 minutos y nunca antes de 5 minutos
+    // desde ahora. El servicio debe caber completo desde el primer horario
+    // que realmente podría mostrarse, no solo desde el minuto actual.
+    var open = timeToMinutes(entry.open);
+    var close = timeToMinutes(entry.close);
+    var firstSlot = Math.max(open, Math.ceil((now.minutes + 5) / 15) * 15);
+    if (close <= open && now.minutes >= open) close += 1440;
+    if (firstSlot < now.minutes) firstSlot += 1440;
+    return firstSlot + Number(duration || 15) > close;
   }
 
   // Bloqueos de hoy del barbero, unidos y ordenados por hora de inicio.
