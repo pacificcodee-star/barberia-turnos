@@ -1165,7 +1165,7 @@
     var seen={};
     lastStaffNotices.filter(function(n){return(n.type==='cancel'||n.type==='noshow')&&n.at;}).forEach(function(n){
       var key=n.code||(n.barberId+'-'+n.number+'-'+dateKey(n.at));if(seen[key])return;seen[key]=true;
-      rows.push({kind:'cancelled',status:'cancelled',statusLabel:n.type==='noshow'?'No asistió':'Cancelada',
+      rows.push({kind:n.type==='noshow'?'noshow':'cancelled',status:n.type==='noshow'?'noshow':'cancelled',statusLabel:n.type==='noshow'?'No asistió':'Cancelada',
         barberId:n.barberId,barberName:n.barberName||'',number:n.number,name:n.client||'Cliente',phone:'',
         service:n.service||'Servicio por definir',duration:serviceDuration(n.service,n.duration),code:n.code||'',at:n.at||''});
     });
@@ -1176,25 +1176,14 @@
   function dateFromKey(key){return new Date(String(key)+'T12:00:00-05:00');}
   function shiftDateKey(key,amount){var d=dateFromKey(key);d.setUTCDate(d.getUTCDate()+amount);return d.toISOString().slice(0,10);}
   function weekStartKey(key){var day=dateFromKey(key).getUTCDay();return shiftDateKey(key,day===0?-6:1-day);}
-  function renderTurnWeek(rows){
-    var strip=$('turns-week-strip');if(!strip)return;
-    var start=weekStartKey(selectedTurnDate),end=shiftDateKey(start,6),sd=dateFromKey(start),ed=dateFromKey(end);
-    var monthFmt=new Intl.DateTimeFormat('es-CO',{month:'long',year:'numeric',timeZone:'America/Bogota'});
-    var label=start.slice(0,7)===end.slice(0,7)?sd.getUTCDate()+' – '+ed.getUTCDate()+' de '+monthFmt.format(sd):
-      new Intl.DateTimeFormat('es-CO',{day:'numeric',month:'long',timeZone:'America/Bogota'}).format(sd)+' – '+
-      new Intl.DateTimeFormat('es-CO',{day:'numeric',month:'long',year:'numeric',timeZone:'America/Bogota'}).format(ed);
-    setText('turns-week-label',label);
-    var weekRows=rows.filter(function(r){var k=r.at?dateKey(r.at):'';return k>=start&&k<=end;});
-    setText('turns-week-count',weekRows.length+(weekRows.length===1?' cita esta semana':' citas esta semana'));
-    strip.innerHTML='';var names=['dom','lun','mar','mié','jue','vie','sáb'];
-    for(var i=0;i<7;i++){
-      var key=shiftDateKey(start,i),date=dateFromKey(key),count=weekRows.filter(function(r){return r.at&&dateKey(r.at)===key;}).length;
-      var b=document.createElement('button');b.type='button';b.className='turn-week-day'+(key===selectedTurnDate?' is-selected':'')+(key===dateKey(new Date())?' is-today':'');b.dataset.date=key;
-      var w=document.createElement('span');w.textContent=names[date.getUTCDay()];
-      var n=document.createElement('strong');n.textContent=String(date.getUTCDate());
-      var c=document.createElement('small');c.textContent=count?count+(count===1?' cita':' citas'):'Libre';
-      b.appendChild(w);b.appendChild(n);b.appendChild(c);strip.appendChild(b);
-    }
+  function renderTurnMonth(rows){
+    var key=selectedTurnDate.slice(0,7),input=$('turns-month');
+    if(input&&input.value!==key)input.value=key;
+    var date=dateFromKey(key+'-01');
+    var label=new Intl.DateTimeFormat('es-CO',{month:'long',year:'numeric',timeZone:'America/Bogota'}).format(date);
+    setText('turns-month-label',label);
+    var count=rows.filter(function(r){return r.at&&dateKey(r.at).slice(0,7)===key;}).length;
+    setText('turns-month-count',count+(count===1?' turno en el mes':' turnos en el mes'));
   }
   function showTurnDetails(row){
     var d=$('turn-detail-dialog');if(!d)return;setText('turn-detail-title',(row.name||'Cliente')+' · #'+(row.number||'—'));
@@ -1222,54 +1211,32 @@
     var cal=$('turn-calendar');if(!cal)return;cal.innerHTML='';
     var selected=dateFromKey(selectedTurnDate),dateLabel=$('turn-calendar-date');
     if(dateLabel)dateLabel.textContent=new Intl.DateTimeFormat('es-CO',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'America/Bogota'}).format(selected);
-    var selectedSchedule=scheduleDay(selected.getUTCDay())||{};var openValue=selectedSchedule.open||(config.schedule&&config.schedule.open)||'07:00';var closeValue=selectedSchedule.close||(config.schedule&&config.schedule.close)||'22:00';var openMinutes=timeToMinutes(openValue),closeMinutes=timeToMinutes(closeValue);if(closeMinutes===0&&openMinutes>0)closeMinutes=1440;var START=Math.max(0,Math.min(23,Math.floor(openMinutes/60))),END=Math.max(START+1,Math.min(24,Math.ceil(closeMinutes/60))),HEIGHT=68,total=(END-START)*60;
-    var sorted=rows.filter(function(r){return r.at&&dateKey(r.at)===selectedTurnDate;}).map(function(r){
-      var d=new Date(r.at);if(Number.isNaN(d.getTime()))return null;
-      var p=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'America/Bogota'}).formatToParts(d);
-      var hour=Number(p.filter(function(x){return x.type==='hour';})[0].value),minute=Number(p.filter(function(x){return x.type==='minute';})[0].value);
-      return Object.assign({},r,{_minutes:hour*60+minute,_duration:Math.max(15,serviceDuration(r.service,r.duration)||30)});
-    }).filter(function(r){return r&&r._minutes>=START*60&&r._minutes<END*60;}).sort(function(a,b){return a._minutes-b._minutes||String(a.barberName).localeCompare(String(b.barberName));});
-    var grid=document.createElement('div');grid.className='turn-calendar-day';grid.style.setProperty('--calendar-hours',String(END-START));grid.style.setProperty('--calendar-hour-height',HEIGHT+'px');
-    var corner=document.createElement('div');corner.className='turn-calendar-corner';corner.textContent='GMT-5';grid.appendChild(corner);
-    var allday=document.createElement('div');allday.className='turn-calendar-all-day';allday.textContent=(sorted.length?sorted.length+(sorted.length===1?' cita programada':' citas programadas'):'Sin citas programadas · toca un espacio libre para agendar')+' · Horario: '+timeLabel12(openValue)+' – '+timeLabel12(closeValue);grid.appendChild(allday);
-    var axis=document.createElement('div');axis.className='turn-calendar-axis';
-    for(var h=START;h<=END;h++){var tick=document.createElement('div');tick.className='turn-calendar-hour';var l=document.createElement('span');l.textContent=h===12?'12 p. m.':(h>12?(h-12)+' p. m.':h+' a. m.');tick.appendChild(l);axis.appendChild(tick);}grid.appendChild(axis);
-    var day=document.createElement('div');day.className='turn-calendar-day-column';day.setAttribute('aria-label','Citas del día');
-    var head=document.createElement('div');head.className='turn-calendar-day-head';head.innerHTML='<span>'+(selectedTurnDate===dateKey(new Date())?'HOY':'DÍA')+'</span><strong>'+selected.getUTCDate()+'</strong>';day.appendChild(head);
-    var slots=document.createElement('div');slots.className='turn-calendar-slots';slots.dataset.date=selectedTurnDate;slots.style.height=(total/60*HEIGHT)+'px';
-    for(var line=0;line<=END-START;line++){var rule=document.createElement('div');rule.className='turn-calendar-rule is-hour';rule.style.top=(line*HEIGHT)+'px';slots.appendChild(rule);}
-    var positioned=[];sorted.forEach(function(r){var st=r._minutes,en=Math.min(st+r._duration,END*60),lane=0;while(positioned.some(function(x){return x.lane===lane&&st<x.end&&en>x.start;}))lane++;positioned.push({lane:lane,start:st,end:en,row:r});});
-    var lanes=Math.max(1,positioned.reduce(function(m,x){return Math.max(m,x.lane+1);},1));
-    positioned.forEach(function(item){
-      var r=item.row,e=document.createElement('article');e.className='turn-calendar-event is-'+r.status;e.dataset.turnEvent='1';e.dataset.turnCode=r.code||'';e._turnRow=r;e.tabIndex=0;e.setAttribute('role','button');e.setAttribute('aria-label','Ver cita de '+(r.name||'Cliente'));
-      e.style.top=((item.start-START*60)/60*HEIGHT+2)+'px';e.style.height=Math.max(34,((item.end-item.start)/60*HEIGHT)-4)+'px';e.style.left='calc('+(item.lane*100/lanes)+'% + 3px)';e.style.width='calc('+(100/lanes)+'% - 6px)';e.style.zIndex=String(2+item.lane);
-      var hd=document.createElement('div');hd.className='turn-calendar-event-heading';var tm=document.createElement('strong');tm.className='turn-calendar-time';tm.textContent=turnTimeLabel(r.at);
-      var no=document.createElement('span');no.className='turn-calendar-number';no.textContent='#'+toInt(r.number);hd.appendChild(tm);hd.appendChild(no);
-      var cl=document.createElement('strong');cl.className='turn-calendar-client';cl.textContent=r.name||'Cliente';
-      var de=document.createElement('span');de.className='turn-calendar-service';de.textContent=(r.service||'Servicio por definir')+' · '+(r.barberName||'Barbero');
-      var st=document.createElement('span');st.className='turn-calendar-status';st.textContent=r.statusLabel||'Pendiente';e.appendChild(hd);e.appendChild(cl);e.appendChild(de);e.appendChild(st);
-      if(r.phone){var ph=document.createElement('span');ph.className='turn-calendar-phone';ph.textContent=r.phone;e.appendChild(ph);}
-      var acts=document.createElement('div');acts.className='turn-calendar-actions';
-      if(r.kind==='waiting'){if(r.first&&!r.hasCurrent)acts.appendChild(turnActionButton('call',r,'Llamar','btn-ghost'));acts.appendChild(turnActionButton('close-attended',r,'Asistió','btn-ghost'));acts.appendChild(turnActionButton('close-noshow',r,'No asistió','btn-danger-ghost'));acts.appendChild(turnActionButton('cancel',r,'Cancelar','btn-danger-ghost'));}
-      else if(r.kind==='current'){acts.appendChild(turnActionButton('attend',r,'Atender','btn-ghost'));acts.appendChild(turnActionButton('finish',r,'Terminar','btn-ghost'));acts.appendChild(turnActionButton('cancel',r,'Cancelar','btn-danger-ghost'));}
-      acts.appendChild(turnDeleteButton(r));e.appendChild(acts);slots.appendChild(e);
+    var sorted=rows.filter(function(r){return r.at&&dateKey(r.at)===selectedTurnDate;}).map(function(r){var d=new Date(r.at);return Number.isNaN(d.getTime())?null:Object.assign({},r,{_sort:d.getTime(),_duration:Math.max(15,serviceDuration(r.service,r.duration)||30)});}).filter(Boolean).sort(function(a,b){return a._sort-b._sort;});
+    if(!sorted.length){var empty=document.createElement('p');empty.className='turn-calendar-empty';empty.textContent='No hay turnos para esta fecha.';cal.appendChild(empty);return;}
+    sorted.forEach(function(r){
+      var e=document.createElement('article');e.className='turn-calendar-event is-'+r.status;e.dataset.turnEvent='1';e.dataset.turnCode=r.code||'';e._turnRow=r;e.tabIndex=0;e.setAttribute('role','button');
+      var time=document.createElement('div');time.className='turn-calendar-time';time.textContent=turnTimeLabel(r.at);
+      var body=document.createElement('div');body.className='turn-calendar-event-body';var top=document.createElement('div');top.className='turn-calendar-event-top';
+      var client=document.createElement('strong');client.className='turn-calendar-client';client.textContent=r.name||'Cliente';
+      var number=document.createElement('span');number.className='turn-calendar-number';number.textContent='#'+toInt(r.number);top.appendChild(client);top.appendChild(number);
+      var service=document.createElement('p');service.className='turn-calendar-service';service.textContent=(r.service||'Servicio por definir')+' · '+(r.barberName||'Barbero')+' · '+r._duration+' min';
+      var status=document.createElement('span');status.className='turn-calendar-status';status.textContent=r.statusLabel||'Pendiente';
+      body.appendChild(top);body.appendChild(service);body.appendChild(status);if(r.phone){var ph=document.createElement('span');ph.className='turn-calendar-phone';ph.textContent=r.phone;body.appendChild(ph);}
+      var actions=document.createElement('div');actions.className='turn-calendar-actions';
+      if(r.kind==='waiting'){if(r.first&&!r.hasCurrent)actions.appendChild(turnActionButton('call',r,'Llamar','btn-ghost'));actions.appendChild(turnActionButton('close-attended',r,'Asistió','btn-ghost'));actions.appendChild(turnActionButton('close-noshow',r,'No asistió','btn-danger-ghost'));actions.appendChild(turnActionButton('cancel',r,'Cancelar','btn-danger-ghost'));}
+      else if(r.kind==='current'){actions.appendChild(turnActionButton('attend',r,'Atender','btn-ghost'));actions.appendChild(turnActionButton('finish',r,'Terminar','btn-ghost'));actions.appendChild(turnActionButton('cancel',r,'Cancelar','btn-danger-ghost'));}
+      actions.appendChild(turnDeleteButton(r));e.appendChild(time);e.appendChild(body);e.appendChild(actions);cal.appendChild(e);
     });
-    var now=new Date();if(selectedTurnDate===dateKey(now)){
-      var np=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'America/Bogota'}).formatToParts(now);
-      var nm=Number(np.filter(function(x){return x.type==='hour';})[0].value)*60+Number(np.filter(function(x){return x.type==='minute';})[0].value);
-      if(nm>=START*60&&nm<=closeMinutes){var nl=document.createElement('div');nl.className='turn-calendar-now';nl.style.top=((nm-START*60)/60*HEIGHT)+'px';nl.innerHTML='<span></span>';slots.appendChild(nl);}
-    }
-    day.appendChild(slots);grid.appendChild(day);cal.appendChild(grid);
-    if(!sorted.length){var empty=document.createElement('p');empty.className='turn-calendar-empty';empty.textContent='No hay citas para este día. Toca una hora libre para agendar.';cal.appendChild(empty);}
   }
 
   function renderTurnos(){
-    if(!selectedTurnDate)selectedTurnDate=dateKey(new Date());
+    if(!selectedTurnDate)selectedTurnDate='2026-12-01';
     var all=turnRows(),selected=all.filter(function(r){return r.at&&dateKey(r.at)===selectedTurnDate;});
     setText('turns-count-waiting',String(selected.filter(function(r){return r.status==='waiting';}).length));
     setText('turns-count-confirmed',String(selected.filter(function(r){return r.status==='confirmed'||r.status==='called'||r.status==='current';}).length));
     setText('turns-count-done',String(selected.filter(function(r){return r.status==='done';}).length));
     setText('turns-count-cancelled',String(selected.filter(function(r){return r.status==='cancelled';}).length));
+    setText('turns-count-noshow',String(selected.filter(function(r){return r.status==='noshow';}).length));
     var barbers=turnBarbers(),select=$('turns-barber');
     if(!isBusiness()&&String(currentUser().barberId||'')){turnsBarber=String(currentUser().barberId||'');fillSelect(select,barbers.map(function(b){return{value:b.id,label:b.name};}),turnsBarber);select.disabled=true;}
     else{fillSelect(select,[{value:'all',label:'Todos'}].concat(barbers.map(function(b){return{value:b.id,label:b.name};})),turnsBarber);turnsBarber=select.value||'all';select.disabled=false;}
@@ -1277,7 +1244,7 @@
     var ss=$('turn-create-service');fillSelect(ss,(config.services||[]).map(function(s){return{value:s.name,label:s.name};}),ss.value);$('turn-create-save').disabled=!barbers.length||!(config.services||[]).length;
     var query=turnsSearch.trim().toLowerCase();
     var list=selected.filter(function(r){if(turnsBarber!=='all'&&r.barberId!==turnsBarber)return false;if(turnsStatus!=='all'&&r.status!==turnsStatus)return false;if(query&&(r.name+' '+r.phone).toLowerCase().indexOf(query)<0)return false;return true;});
-    setText('turns-total',String(list.length));renderTurnWeek(all);renderTurnCalendar(list);
+    setText('turns-total',String(list.length));renderTurnMonth(all);renderTurnCalendar(list);
   }
 
   function turnActionButton(action, row, label, variant) {
@@ -2693,9 +2660,11 @@
       } finally { setBusy(btn, false); }
     });
     $('turns-today').addEventListener('click',function(){selectedTurnDate=dateKey(new Date());renderTurnos();});
-    $('turns-week-prev').addEventListener('click',function(){selectedTurnDate=shiftDateKey(selectedTurnDate,-7);renderTurnos();});
-    $('turns-week-next').addEventListener('click',function(){selectedTurnDate=shiftDateKey(selectedTurnDate,7);renderTurnos();});
-    $('turns-week-strip').addEventListener('click',function(e){var d=e.target.closest?e.target.closest('button[data-date]'):null;if(!d)return;selectedTurnDate=d.dataset.date;renderTurnos();});
+    $('turns-go-date-btn').addEventListener('click',function(){var v=$('turns-go-date').value;if(v){selectedTurnDate=v;renderTurnos();}});
+    $('turns-go-date').addEventListener('change',function(){if(this.value){selectedTurnDate=this.value;renderTurnos();}});
+    $('turns-month').addEventListener('change',function(){if(!this.value)return;var day=Number(selectedTurnDate.slice(8,10))||1,parts=this.value.split('-'),last=new Date(Date.UTC(Number(parts[0]),Number(parts[1]),0)).getUTCDate();selectedTurnDate=this.value+'-'+String(Math.min(day,last)).padStart(2,'0');renderTurnos();});
+    $('turns-month-prev').addEventListener('click',function(){var d=dateFromKey(selectedTurnDate);d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()-1);selectedTurnDate=d.toISOString().slice(0,10);renderTurnos();});
+    $('turns-month-next').addEventListener('click',function(){var d=dateFromKey(selectedTurnDate);d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+1);selectedTurnDate=d.toISOString().slice(0,10);renderTurnos();});
     $('turn-detail-close').addEventListener('click',function(){var d=$('turn-detail-dialog');if(d&&d.open)d.close();});
     $('turn-calendar').addEventListener('click', function (e) {
       var btn = e.target.closest ? e.target.closest('button[data-turn-action]') : null;
