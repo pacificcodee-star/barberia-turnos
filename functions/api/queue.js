@@ -132,7 +132,11 @@ function scheduleForDate(config, dateKey) {
   const open = timeToMinutes(entry.open);
   const close = timeToMinutes(entry.close);
   if (!(close > open)) return null;
-  return { open, close, nowMinutes: String(dateKey) === todayKey ? businessParts().minutes : 0, dateKey: String(dateKey || todayKey) };
+  const currentMinutes = String(dateKey) === todayKey ? businessParts().minutes : 0;
+  const currentlyInsideHours = String(dateKey) !== todayKey || (currentMinutes >= open && currentMinutes < close);
+  // Si hoy está cerrado por la hora (antes de abrir o después del cierre),
+  // mostrar los horarios completos de hoy, sin ignorar reservas ni bloqueos.
+  return { open, close, nowMinutes: currentlyInsideHours ? currentMinutes : 0, dateKey: String(dateKey || todayKey) };
 }
 
 function barberBusyRanges(barber, dateKey) {

@@ -1,5 +1,5 @@
 /* Service worker: red primero (siempre actualizado), copia para offline y notificaciones push */
-const CACHE_NAME = 'barberia-turnos-v154-secure-login-url';
+const CACHE_NAME = 'barberia-turnos-v155-closed-day-booking';
 const APP_SHELL = [
   '/',
   '/index.html',

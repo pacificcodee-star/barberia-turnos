@@ -324,7 +324,10 @@
     if (remaining === Infinity) return false;
     var now = businessParts(new Date());
     var entry = scheduleEntry(now.day);
-    if (!entry || entry.closed || remaining <= 0) return true;
+    // Si está cerrado por la hora actual, se permiten reservas para los espacios
+    // libres del horario de hoy; la API sigue filtrando reservas e indisponibilidades.
+    if (entry && !entry.closed && remaining <= 0) return false;
+    if (!entry || entry.closed) return true;
 
     // Los horarios se ofrecen cada 15 minutos y nunca antes de 5 minutos
     // desde ahora. El servicio debe caber completo desde el primer horario
@@ -841,8 +844,11 @@
       if (!available) btn.classList.add('is-unavailable');
       var meta = document.createElement('div');
       meta.className = 'barber-meta';
-      meta.innerHTML = '<span class="barber-availability ' + (!available ? 'is-closed' : (isBusy ? 'is-busy' : '')) + '"><span class="avail-dot" aria-hidden="true"></span><span>' + availabilityText + '</span></span>' +
-        '<span class="barber-meta-item"><span class="barber-meta-value">' + waiting + '</span><span class="barber-meta-label">en espera</span></span>';
+      // El estado "Disponible" solo se comunica mientras el negocio está abierto.
+      // Fuera del horario no se muestra ningún texto de disponibilidad.
+      if (isOpenNow()) {
+        meta.innerHTML = '<span class="barber-availability ' + (windowInfo.blocked || isBusy ? 'is-busy' : '') + '"><span class="avail-dot" aria-hidden="true"></span><span>' + (windowInfo.blocked || isBusy ? 'Ocupado ahora · horarios futuros' : 'Disponible') + '</span></span>';
+      }
 
       btn.appendChild(head); btn.appendChild(meta);
       btn.addEventListener('click', function () { selectBarber(b.id, true); });
