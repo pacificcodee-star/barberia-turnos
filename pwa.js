@@ -78,7 +78,9 @@
     document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
 
     navigator.serviceWorker.addEventListener('controllerchange', function () {
-      if (!updateReady || reloading) return;
+      // Cuando se activa una versión nueva, recargar también sin exigir
+      // que el usuario pulse el aviso; así no queda visible el HTML anterior.
+      if (!hadController || reloading) return;
       reloading = true;
       window.location.reload();
     });
