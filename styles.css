@@ -3304,3 +3304,16 @@ html:has(.dash-body)::-webkit-scrollbar-button { display: none; width: 0; height
   box-shadow:none!important;
 }
 #turn-detail-dialog .turn-detail-quick-btn.is-wa strong{color:#168b49!important}
+
+
+/* Navegación entre pasos del flujo de toma de turno */
+.step-navigation{display:flex;align-items:center;justify-content:flex-end;gap:10px}
+.step-back{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 18px;border:1px solid var(--color-border-strong);background:var(--color-surface);color:var(--color-fg);font-weight:700}
+.step-back:hover{background:var(--color-surface-2);border-color:var(--color-accent);color:var(--color-fg)}
+.step-back span[aria-hidden="true"]{font-size:1.25rem;line-height:1}
+.step-back-top{display:flex;justify-content:flex-start;margin:0 0 14px}
+@media(max-width:560px){
+  .step-navigation{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);width:100%}
+  .step-navigation .btn{width:100%;min-width:0}
+  .step-back-top .step-back{width:auto}
+}
