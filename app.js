@@ -891,6 +891,7 @@
     }
     if (slotError) slotError.textContent = '';
     renderSummary();
+    syncFormState();
   }
 
   function loadSlots() {
