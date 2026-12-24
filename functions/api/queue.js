@@ -810,7 +810,7 @@ async function handleQueuePost(context) {
       const scheduledAt = Date.parse(waiting.scheduledAt || '');
       const confirmRequestedAt = Date.parse(waiting.confirmRequestedAt || '');
       const now = Date.now();
-      if (!Number.isFinite(scheduledAt) || !Number.isFinite(confirmRequestedAt) || now < scheduledAt - 30 * 60000 || now > scheduledAt) {
+      if (!Number.isFinite(scheduledAt) || !Number.isFinite(confirmRequestedAt) || now < scheduledAt - 30 * 60000 || now >= scheduledAt) {
         return json({ error: Number.isFinite(scheduledAt) && now > scheduledAt ? 'El tiempo para confirmar tu asistencia ya terminó.' : 'La confirmación estará disponible 30 minutos antes de tu cita.' }, 409);
       }
       waiting.confirmed = true;
@@ -835,13 +835,7 @@ async function handleQueuePost(context) {
         inChair = true;
       }
     } else if (cleanCode(barber.currentCode) === code && barber.currentNumber > 0) {
-      if (barber.currentStatus === 'atendiendo') return json(state, 200);
-      barber.currentStatus = 'atendiendo';
-      number = barber.currentNumber;
-      client = String((barber.currentName || '') + ' ' + (barber.currentLastName || '')).trim();
-      service = barber.currentService || '';
-      phone = barber.currentPhone || '';
-      inChair = true;
+      return json({ error: 'La hora de tu turno ya llegó. Ya no puedes confirmar la asistencia.' }, 409);
     } else {
       if (await codeAttemptsExceeded(env, request)) return json({ error: 'Demasiados intentos. Espera unos minutos.' }, 429);
       return json({ error: 'No encontramos ese turno.' }, 404);

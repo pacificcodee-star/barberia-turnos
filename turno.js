@@ -238,7 +238,7 @@
     if (btnRenovar) btnRenovar.hidden = !activeTurn || lockedTurn;
     if (btnCancelar) btnCancelar.hidden = !activeTurn || lockedTurn;
     var appointmentAt = Date.parse(result.scheduledAt || '');
-    var confirmAvailable = result.type === 'waiting' && !result.confirmed && !!result.confirmRequestedAt && Number.isFinite(appointmentAt) && Date.now() >= appointmentAt - 30 * 60000 && Date.now() <= appointmentAt;
+    var confirmAvailable = result.type === 'waiting' && !result.confirmed && !!result.confirmRequestedAt && Number.isFinite(appointmentAt) && Date.now() >= appointmentAt - 30 * 60000 && Date.now() < appointmentAt;
     if (btnConfirmarAsistencia) btnConfirmarAsistencia.hidden = !confirmAvailable;
     if (result.type === 'waiting' && !result.confirmed && Number.isFinite(appointmentAt)) {
       tPosicion.textContent = result.confirmRequestedAt ? 'Confirma tu asistencia antes de la hora de tu cita.' : 'Te enviaremos por WhatsApp la confirmación 30 minutos antes de tu cita.';
