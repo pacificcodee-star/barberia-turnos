@@ -37,6 +37,7 @@ function buildRecord(turn, status, now) {
     phone: clean(turn.phone, 20),
     service: clean(turn.service, 60),
     duration: positiveInt(turn.duration),
+    scheduledAt: clean(turn.scheduledAt, 40),
     price: positiveInt(turn.price),
     status: clean(status, 20) || 'pendiente',
     createdAt: now,
@@ -59,6 +60,8 @@ async function recordTurns(env, turns) {
       if (status) existing.status = status;
       existing.updatedAt = now;
       if (turn.price != null) existing.price = positiveInt(turn.price);
+      if (turn.scheduledAt) existing.scheduledAt = clean(turn.scheduledAt, 40);
+      if (turn.phone) existing.phone = clean(turn.phone, 20);
       if (turn.code) existing.code = clean(turn.code, 24).toUpperCase();
       if (turn.barberName) existing.barberName = clean(turn.barberName, 60);
       existing.events = (existing.events || []).concat([{ status: status || existing.status, at: now, by: clean(turn.by, 20) || 'sistema' }]).slice(-20);
