@@ -124,7 +124,7 @@ function messageFooter(data) {
 }
 
 function turnJoinedMessage(data) {
-  return '💈 *CONFIRMACIÓN DE TURNO*\n\n' +
+  return '*CONFIRMACIÓN DE TURNO*\n\n' +
     '💈 ¡Hola, ' + (data.name || 'cliente') + '!\n\n' +
     '✅ Tu turno *#' + data.number + '* en *' + businessNameOf(data) + '* quedó registrado.\n' +
     '✂️ Servicio: *' + (data.service || 'Por definir') + '*\n' +
