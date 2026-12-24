@@ -1264,7 +1264,7 @@
     var phoneIcon=document.createElement('span');phoneIcon.className='turn-detail-phone-icon';phoneIcon.innerHTML='<img class="turn-detail-phone-image" src="https://cdn-icons-png.flaticon.com/512/319/319046.png" alt="" aria-hidden="true">';
     var phoneInfo=document.createElement('div');phoneInfo.className='turn-detail-phone-info';
     var phoneLabel=document.createElement('span');phoneLabel.textContent='Teléfono';
-    var phoneValue=document.createElement('strong');phoneValue.textContent=row.phone||'No registrado';
+    var phoneValue=document.createElement('strong');phoneValue.textContent=row.phone?String(row.phone).replace(/^\\s*\\+57\\s*/, '').trim():'No registrado';
     phoneInfo.appendChild(phoneLabel);phoneInfo.appendChild(phoneValue);phone.appendChild(phoneIcon);phone.appendChild(phoneInfo);contact.appendChild(phone);box.appendChild(contact);
     var actionWrap=document.createElement('div');actionWrap.className='turn-detail-actions';
     var specs=row.kind==='waiting'?[['close-attended','Asistió','btn-ghost'],['close-noshow','No asistió','btn-danger-ghost'],['cancel','Cancelar','btn-danger-ghost']]:row.kind==='current'?[['attend','Atender','btn-ghost'],['finish','Terminar','btn-ghost'],['cancel','Cancelar','btn-danger-ghost']]:[];
