@@ -477,7 +477,7 @@ async function runWhatsAppOutbox(env) {
     if (!raw) continue;
     let pending;
     try { pending = JSON.parse(raw); } catch { await env.TURNOS_KV.delete(key.name); continue; }
-    if (!pending.to || !pending.message || !['join', 'thanks', 'confirm_request'].includes(String(pending.meta && pending.meta.type || ''))) { await env.TURNOS_KV.delete(key.name); continue; }
+    if (!pending.to || !pending.message || !['join', 'thanks', 'confirm_request', 'approach'].includes(String(pending.meta && pending.meta.type || ''))) { await env.TURNOS_KV.delete(key.name); continue; }
     if (pending.nextAt && Number(pending.nextAt) > now) continue;
     const at = Date.parse(pending.at || '');
     if (Number.isFinite(at) && now - at > 86400000) { await env.TURNOS_KV.delete(key.name); continue; }
