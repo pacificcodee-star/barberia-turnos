@@ -454,6 +454,14 @@ async function runConfirmTimeout(env) {
       if (!item || item.confirmed === true) return true;
       const scheduledAt = Date.parse(item.scheduledAt || '');
       if (!Number.isFinite(scheduledAt) || scheduledAt > now) return true;
+      if (item.scheduledAt && !Array.isArray(barber.noShowBlocks)) barber.noShowBlocks = [];
+      if (item.scheduledAt && !barber.noShowBlocks.some((block) => String(block.code || '').toUpperCase() === String(item.code || '').toUpperCase())) {
+        barber.noShowBlocks.push({
+          code: item.code || '', scheduledAt: item.scheduledAt,
+          service: item.service || '', duration: Number(item.duration) || 0
+        });
+        barber.noShowBlocks = barber.noShowBlocks.slice(-1000);
+      }
       removed.push({ barberId, item });
       return false;
     });
