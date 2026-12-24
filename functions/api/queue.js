@@ -178,7 +178,8 @@ function availableSlots(barber, duration, config, dateKey) {
   let start = first;
   while (start + minutes <= schedule.close) {
     const end = start + minutes;
-    const conflicts = busy.filter((range) => start < range.end && end > range.start);
+    // Un turno nuevo solo puede comenzar desde el minuto siguiente al fin de otro.
+    const conflicts = busy.filter((range) => start <= range.end && end > range.start);
     if (conflicts.length) {
       const busyUntil = Math.max(...conflicts.map((range) => range.end));
       start = Math.max(start + 1, busyUntil + 1);
@@ -752,7 +753,8 @@ async function handleQueuePost(context) {
       if (staff) {
         const schedule=scheduleForDate(config,slotDate),parts=businessParts(new Date(requestedAt));
         const startMinutes=parts.minutes,endMinutes=startMinutes+duration;
-        const clash=barberBusyRanges(barber,slotDate).some((range)=>startMinutes<range.end&&endMinutes>range.start);
+        // La validación del panel aplica el mismo minuto de separación que los horarios públicos.
+        const clash=barberBusyRanges(barber,slotDate).some((range)=>startMinutes<=range.end&&endMinutes>range.start);
         if(!schedule||startMinutes<schedule.open||endMinutes>schedule.close||(slotDate===businessParts().dateKey&&requestedAt<Date.now()-60000)||clash)
           return json({error:'Esa hora no está disponible para el barbero o queda fuera del horario del negocio.'},409);
         slot={minutes:startMinutes,label:timeLabel12(startMinutes),endLabel:timeLabel12(endMinutes),iso:new Date(requestedAt).toISOString()};
