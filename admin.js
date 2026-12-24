@@ -3452,6 +3452,16 @@
   }
 
   function init() {
+    // Nunca conservar credenciales que hayan llegado por query string.
+    try {
+      var accessUrl = new URL(window.location.href);
+      var hadCredentials = accessUrl.searchParams.has('username') || accessUrl.searchParams.has('password');
+      if (hadCredentials) {
+        accessUrl.searchParams.delete('username');
+        accessUrl.searchParams.delete('password');
+        window.history.replaceState(window.history.state, '', accessUrl.pathname + accessUrl.search + accessUrl.hash);
+      }
+    } catch (e) {}
     bindEvents();
     setUnavailabilityRanges();
     applySidebarState(isSidebarCollapsed(), false);

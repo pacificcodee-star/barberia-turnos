@@ -76,7 +76,7 @@
         <h1 id="login-titulo">Bienvenido de nuevo</h1>
         <p class="dash-login-lead">Ingresa con tu usuario y contraseña. El sistema abrirá el panel que te corresponde.</p>
 
-        <form id="login-form" class="dash-form" novalidate>
+        <form id="login-form" class="dash-form" method="post" action="/api/auth" novalidate>
           <div class="field">
             <label class="field-label" for="login-username">Usuario</label>
             <input class="input" id="login-username" name="username" type="text" autocomplete="username" spellcheck="false" maxlength="40" placeholder="Tu usuario" required aria-describedby="login-error">
