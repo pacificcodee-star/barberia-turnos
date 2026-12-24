@@ -3261,7 +3261,7 @@ html:has(.dash-body)::-webkit-scrollbar-button { display: none; width: 0; height
 #turn-detail-dialog .turn-detail-quick-btn:not(.is-wa) .turn-detail-action-icon{filter:brightness(0) saturate(100%) invert(24%) sepia(18%) saturate(1281%) hue-rotate(163deg) brightness(93%) contrast(91%)}
 #turn-detail-dialog .turn-detail-quick-btn.is-wa{background:#20b85a!important;color:#fff!important}
 #turn-detail-dialog .turn-detail-quick-btn.is-wa:hover{background:#169b49!important;color:#fff!important}
-#turn-detail-dialog .turn-detail-quick-btn.is-wa .turn-detail-action-icon{filter:brightness(0) invert(1)}
+#turn-detail-dialog .turn-detail-quick-btn.is-wa .turn-detail-action-icon{filter:none!important}
 #turn-detail-dialog .turn-detail-phone-icon{display:grid;place-items:center}
 #turn-detail-dialog .turn-detail-phone-image{width:20px;height:20px;object-fit:contain;filter:brightness(0) saturate(100%) invert(24%) sepia(18%) saturate(1281%) hue-rotate(163deg) brightness(93%) contrast(91%)}
 #turn-detail-dialog .turn-detail-icon-credit{grid-column:1/-1;display:block;text-align:right;margin-top:-2px;color:var(--color-fg-muted);font-size:9px;line-height:1.2}

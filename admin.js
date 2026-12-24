@@ -1234,11 +1234,11 @@
     hero.appendChild(avatar);hero.appendChild(identity);box.appendChild(hero);
     var quick=document.createElement('nav');quick.className='turn-detail-quick';quick.setAttribute('aria-label','Acciones de contacto');
     if(row.phone){
-      var call=document.createElement('a');call.className='turn-detail-quick-btn';call.href='tel:'+String(row.phone).replace(/[^+0-9]/g,'');call.innerHTML='<img class="turn-detail-action-icon" src="https://cdn-icons-png.flaticon.com/512/86/86077.png" alt="" aria-hidden="true"><strong>Llamar</strong>';call.setAttribute('aria-label','Llamar al cliente');quick.appendChild(call);
-      var wa=document.createElement('a');wa.className='turn-detail-quick-btn is-wa';wa.href=whatsappHref(row.phone);wa.target='_blank';wa.rel='noopener';wa.innerHTML='<img class="turn-detail-action-icon" src="https://cdn-icons-png.flaticon.com/512/3781/3781677.png" alt="" aria-hidden="true"><strong>WhatsApp</strong>';wa.setAttribute('aria-label','Escribir por WhatsApp');quick.appendChild(wa);
+      var call=document.createElement('a');call.className='turn-detail-quick-btn';call.href='tel:'+String(row.phone).replace(/[^+0-9]/g,'');call.innerHTML='<img class="turn-detail-action-icon" src="https://cdn.simpleicons.org/whatsapp/25D366" alt="" aria-hidden="true"><strong>Llamar</strong>';call.setAttribute('aria-label','Llamar al cliente');quick.appendChild(call);
+      var wa=document.createElement('a');wa.className='turn-detail-quick-btn is-wa';wa.href=whatsappHref(row.phone);wa.target='_blank';wa.rel='noopener';wa.innerHTML='<img class="turn-detail-action-icon" src="https://cdn.simpleicons.org/whatsapp/25D366" alt="" aria-hidden="true"><strong>WhatsApp</strong>';wa.setAttribute('aria-label','Escribir por WhatsApp');quick.appendChild(wa);
     }
     box.appendChild(quick);
-    var iconCredit=document.createElement('small');iconCredit.className='turn-detail-icon-credit';iconCredit.innerHTML='Iconos de <a href="https://www.flaticon.com/free-icon/phone-call_86077" target="_blank" rel="noopener">Freepik</a> y <a href="https://www.flaticon.com/free-icon/whatsapp_3781677" target="_blank" rel="noopener">Magnific</a> · Flaticon';quick.appendChild(iconCredit);
+    var iconCredit=document.createElement('small');iconCredit.className='turn-detail-icon-credit';iconCredit.innerHTML='Icono de teléfono diseñado por <a href="https://www.flaticon.com/free-icon/phone-call_319046" target="_blank" rel="noopener">Smashicons</a> · Flaticon';quick.appendChild(iconCredit);
     var section=document.createElement('section');section.className='turn-detail-section';
     var heading=document.createElement('h3');heading.textContent='Información del turno';section.appendChild(heading);
     var details=[
@@ -1261,7 +1261,7 @@
     var contact=document.createElement('section');contact.className='turn-detail-contact';
     var contactHead=document.createElement('h3');contactHead.textContent='Datos de contacto';contact.appendChild(contactHead);
     var phone=document.createElement('div');phone.className='turn-detail-phone';
-    var phoneIcon=document.createElement('span');phoneIcon.className='turn-detail-phone-icon';phoneIcon.innerHTML='<img class="turn-detail-phone-image" src="https://cdn-icons-png.flaticon.com/512/86/86077.png" alt="" aria-hidden="true">';
+    var phoneIcon=document.createElement('span');phoneIcon.className='turn-detail-phone-icon';phoneIcon.innerHTML='<img class="turn-detail-phone-image" src="https://cdn-icons-png.flaticon.com/512/319/319046.png" alt="" aria-hidden="true">';
     var phoneInfo=document.createElement('div');phoneInfo.className='turn-detail-phone-info';
     var phoneLabel=document.createElement('span');phoneLabel.textContent='Teléfono';
     var phoneValue=document.createElement('strong');phoneValue.textContent=row.phone||'No registrado';
