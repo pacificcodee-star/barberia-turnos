@@ -1,5 +1,5 @@
 /* Service worker: red primero (siempre actualizado), copia para offline y notificaciones push */
-const CACHE_NAME = 'barberia-turnos-v125';
+const CACHE_NAME = 'barberia-turnos-v126';
 const APP_SHELL = [
   '/',
   '/index.html',
