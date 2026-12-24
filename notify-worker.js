@@ -517,15 +517,17 @@ async function runBusinessDayRollover(env) {
   if (!raw) return;
   let state;
   try { state = JSON.parse(raw); } catch { return; }
-  const key = businessDayKey(new Date());
+  let config = {};
+  try { config = JSON.parse((await env.TURNOS_KV.get(CONFIG_KEY)) || '{}'); } catch { config = {}; }
+  const key = businessDayKey(new Date(), config);
   if (!state.businessDay) {
     state.businessDay = key;
     await env.TURNOS_KV.put(STATE_KEY, JSON.stringify(state));
     return;
   }
   if (state.businessDay === key) return;
-  const leftovers = collectLeftovers(state);
-  clearLeftovers(state, key);
+  const leftovers = collectLeftovers(state, key, config);
+  clearLeftovers(state, key, config);
   await env.TURNOS_KV.put(STATE_KEY, JSON.stringify(state));
   if (leftovers.length) {
     await addStaffNotices(env, leftovers.map((item) => ({

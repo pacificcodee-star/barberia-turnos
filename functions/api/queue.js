@@ -396,11 +396,12 @@ function normalizeState(s) {
 }
 
 async function rolloverDay(env, state) {
-  const key = businessDayKey(new Date());
+  const config = await readConfig(env);
+  const key = businessDayKey(new Date(), config);
   if (!state.businessDay) { state.businessDay = key; return state; }
   if (state.businessDay === key) return state;
-  const leftovers = collectLeftovers(state);
-  clearLeftovers(state, key);
+  const leftovers = collectLeftovers(state, key, config);
+  clearLeftovers(state, key, config);
   await env.TURNOS_KV.put(STATE_KEY, JSON.stringify(state));
   if (leftovers.length) {
     await addStaffNotices(env, leftovers.map((item) => ({
