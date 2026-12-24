@@ -3081,3 +3081,37 @@ html:has(.dash-body)::-webkit-scrollbar-button { display: none; width: 0; height
   #module-turnos .turns-filter-layout{grid-template-columns:minmax(0,1fr);gap:14px}
   #module-turnos .turns-date-controls{grid-column:auto}
 }
+
+
+/* Aplicar junto al filtro Estado, con acabado negro y texto blanco */
+#module-turnos .turns-filter-layout{
+  grid-template-columns:minmax(190px,1.15fr) minmax(160px,1fr) minmax(160px,1fr) auto;
+  align-items:end;
+  gap:16px;
+}
+#module-turnos .turns-date-action{display:block}
+#module-turnos .turns-apply-field{display:flex;align-items:flex-end;min-width:0}
+#module-turnos .turns-apply-btn{
+  min-width:104px;
+  min-height:44px;
+  padding:0 20px;
+  color:#fff!important;
+  background:#111827!important;
+  border:1px solid #111827!important;
+  font-weight:700;
+  white-space:nowrap;
+}
+#module-turnos .turns-apply-btn:hover{
+  color:#fff!important;
+  background:#000!important;
+  border-color:#000!important;
+}
+@media(max-width:760px){
+  #module-turnos .turns-filter-layout{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  #module-turnos .turns-date-controls{grid-column:auto}
+  #module-turnos .turns-apply-field{align-items:flex-end}
+  #module-turnos .turns-apply-btn{width:100%;min-width:0}
+}
+@media(max-width:480px){
+  #module-turnos .turns-filter-layout{grid-template-columns:minmax(0,1fr);gap:14px}
+}

@@ -504,7 +504,7 @@
               <div class="turns-date-controls">
                 <div class="turns-filter-field turns-date-field">
                   <label class="field-label" for="turns-go-date">Ir a fecha</label>
-                  <div class="turns-date-action"><input class="input" id="turns-go-date" type="date"><button type="button" class="btn btn-primary btn-small turns-apply-btn" id="turns-go-date-btn">Aplicar</button></div>
+                  <div class="turns-date-action"><input class="input" id="turns-go-date" type="date"></div>
                 </div>
               </div>
               <div class="turns-filter-field turns-barber-field">
@@ -516,6 +516,9 @@
                 <select class="input" id="turns-status">
                   <option value="all">Todos</option><option value="waiting">Pendiente</option><option value="confirmed">Confirmada</option><option value="done">Atendida</option><option value="cancelled">Cancelada</option><option value="noshow">No asistió</option>
                 </select>
+              </div>
+              <div class="turns-apply-field">
+                <button type="button" class="btn btn-small turns-apply-btn" id="turns-go-date-btn">Aplicar</button>
               </div>
             </div>
             <p class="field-error" id="turns-error" role="alert" aria-live="polite"></p>
