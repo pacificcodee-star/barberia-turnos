@@ -123,12 +123,10 @@ function timeLabel12(minutes) {
   return h12 + ':' + String(m).padStart(2, '0') + (h >= 12 ? ' p. m.' : ' a. m.');
 }
 
-function scheduleForDate(config, dateKey, barberId) {
+function scheduleForDate(config, dateKey) {
   const todayKey = businessParts().dateKey;
   const parts = businessParts(new Date(String(dateKey || todayKey) + 'T12:00:00Z'));
-  const barberConfig = (config && Array.isArray(config.barbers) ? config.barbers : []).find((item) => item && item.id === String(barberId || ''));
-  const barberSchedule = barberConfig && barberConfig.schedule && Array.isArray(barberConfig.schedule.days) ? barberConfig.schedule : null;
-  const activeSchedule = barberSchedule || (config && config.schedule) || {};
+  const activeSchedule = (config && config.schedule) || {};
   const days = Array.isArray(activeSchedule.days) ? activeSchedule.days : [];
   const entry = days.find((item) => Number(item.day) === parts.day);
   if (!entry || entry.closed) return null;
@@ -166,9 +164,9 @@ function barberBusyRanges(barber, dateKey) {
 }
 
 /** Horarios libres de una fecha para un barbero y una duración. */
-function availableSlots(barber, duration, config, dateKey, barberId) {
+function availableSlots(barber, duration, config, dateKey) {
   const key = String(dateKey || businessParts().dateKey);
-  const schedule = scheduleForDate(config, key, barberId);
+  const schedule = scheduleForDate(config, key);
   const minutes = Math.max(5, toInt(duration) || 15);
   if (!schedule) return [];
   const busy = barberBusyRanges(barber, key);
@@ -666,7 +664,7 @@ async function handleQueuePost(context) {
     const todayKey = businessParts().dateKey;
     const date = /^\d{4}-\d{2}-\d{2}$/.test(String(body.date || '')) ? String(body.date) : todayKey;
     if (date !== todayKey) return json({ error: 'Solo puedes sacar turnos para hoy.' }, 400);
-    const slots = availableSlots(barber, duration, config, date, barberId);
+    const slots = availableSlots(barber, duration, config, date);
     const day = businessParts(new Date(date + 'T12:00:00-05:00')).day;
     const blocks = (await readUnavailability(env)).entries.filter((entry) => {
       if (entry.barberId !== barberId) return false;
@@ -752,14 +750,14 @@ async function handleQueuePost(context) {
     let slot = null;
     if (Number.isFinite(requestedAt)) {
       if (staff) {
-        const schedule=scheduleForDate(config,slotDate,barberId),parts=businessParts(new Date(requestedAt));
+        const schedule=scheduleForDate(config,slotDate),parts=businessParts(new Date(requestedAt));
         const startMinutes=parts.minutes,endMinutes=startMinutes+duration;
         const clash=barberBusyRanges(barber,slotDate).some((range)=>startMinutes<range.end&&endMinutes>range.start);
         if(!schedule||startMinutes<schedule.open||endMinutes>schedule.close||(slotDate===businessParts().dateKey&&requestedAt<Date.now()-60000)||clash)
           return json({error:'Esa hora no está disponible para el barbero o queda fuera del horario del negocio.'},409);
         slot={minutes:startMinutes,label:timeLabel12(startMinutes),endLabel:timeLabel12(endMinutes),iso:new Date(requestedAt).toISOString()};
       } else {
-        slot=availableSlots(barber,duration,config,slotDate,barberId).find((item)=>Math.abs(Date.parse(item.iso)-requestedAt)<60000)||null;
+        slot=availableSlots(barber,duration,config,slotDate).find((item)=>Math.abs(Date.parse(item.iso)-requestedAt)<60000)||null;
       }
       if(!slot)return json({error:'Esa hora ya no está disponible. Elige otra.'},400);
       const blockDay=businessParts(new Date(requestedAt)).day;
