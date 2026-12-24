@@ -206,7 +206,11 @@ function availableSlots(barber, duration, config, dateKey) {
   // La separación entre horarios disponibles depende de la duración del servicio.
   // Si un horario se cruza con una reserva, el siguiente comienza un minuto
   // después de que termine el último intervalo ocupado que lo bloquea.
-  const first = Math.max(schedule.open, Math.ceil(schedule.nowMinutes + 5));
+  const earliest = Math.max(schedule.open, Math.ceil(schedule.nowMinutes + 5));
+  // Mantener la cadencia anclada a la apertura: avanzar bloques completos
+  // desde la hora de apertura evita perder el último turno antes del cierre.
+  const steps = Math.max(0, Math.ceil((earliest - schedule.open) / minutes));
+  const first = schedule.open + steps * minutes;
   const slots = [];
   let start = first;
   while (start + minutes <= schedule.close) {
