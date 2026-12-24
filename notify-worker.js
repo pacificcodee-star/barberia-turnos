@@ -393,6 +393,7 @@ async function runAutoDone(env) {
     barber.currentDuration = 0;
     barber.currentStartedAt = '';
     barber.currentCode = '';
+    barber.currentConfirmed = false;
     barber.currentStatus = '';
     barber.approachAt = '';
     changed = true;
@@ -568,6 +569,7 @@ async function runAutoAttend(env) {
     barber.currentDuration = Number(first.duration) || 15;
     barber.currentStartedAt = '';
     barber.currentCode = first.code || '';
+    barber.currentConfirmed = first.confirmed === true;
     barber.currentStatus = 'acercandose';
     barber.approachAt = new Date().toISOString();
     changed = true;
