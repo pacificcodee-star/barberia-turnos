@@ -48,8 +48,7 @@ function normalizeBarber(b) {
     photo: /^(https?:\/\/|\/|data:image\/)/i.test(photo) ? photo : '',
     whatsapp: String(b.whatsapp || '').replace(/\D/g, '').slice(0, 15),
     whatsappInstance: String(b.whatsappInstance || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40),
-    active: b.active !== false,
-    schedule: b.schedule && typeof b.schedule === 'object' ? normalizeSchedule(b.schedule) : null
+    active: b.active !== false
   };
 }
 
