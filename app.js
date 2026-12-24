@@ -1042,8 +1042,8 @@
     serviceError.textContent = '';
     renderSummary();
     syncFormState();
-    // Una actualización de configuración no debe reiniciar la selección.
-    if (serviceChanged) loadSlots();
+    // Refrescar disponibilidad siempre; loadSlots restaura la hora si sigue libre.
+    loadSlots();
   }
 
   function clearServiceSelection() {
