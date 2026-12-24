@@ -3164,3 +3164,11 @@ html:has(.dash-body)::-webkit-scrollbar-button { display: none; width: 0; height
   overflow-y:auto;
   overscroll-behavior:contain;
 }
+
+
+/* Mejor contraste en la cabecera del detalle: texto oscuro sobre los fondos de estado. */
+#turn-detail-dialog .turn-detail-hero{color:#111827!important}
+#turn-detail-dialog .turn-detail-status,
+#turn-detail-dialog .turn-detail-client,
+#turn-detail-dialog .turn-detail-when,
+#turn-detail-dialog .turn-detail-code{color:#111827!important}
