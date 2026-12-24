@@ -914,6 +914,7 @@
 
   function loadSlots() {
     if (!slotGrid) return;
+    var requestId = ++slotRequest;
     if (!selectedDate) selectedDate = dateKey(new Date());
     selectedSlot = null;
     slotGrid.innerHTML = '';
@@ -924,7 +925,6 @@
       return;
     }
     if (slotHint) slotHint.textContent = 'Cargando horarios...';
-    var requestId = ++slotRequest;
     apiPostRaw({ action: 'slots', barberId: selectedBarberId, service: serviceInput.value, duration: serviceDuration(serviceInput.value), date: selectedDate })
       .then(function (data) {
         if (requestId !== slotRequest) return;
