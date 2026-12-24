@@ -1230,7 +1230,8 @@
   }
 
   function renderTurnos(){
-    if(!selectedTurnDate)selectedTurnDate='2026-12-01';
+    if(!selectedTurnDate)selectedTurnDate=dateKey(new Date());
+    var dateInput=$('turns-go-date');if(dateInput&&dateInput.value!==selectedTurnDate)dateInput.value=selectedTurnDate;
     var all=turnRows(),selected=all.filter(function(r){return r.at&&dateKey(r.at)===selectedTurnDate;});
     setText('turns-count-waiting',String(selected.filter(function(r){return r.status==='waiting';}).length));
     setText('turns-count-confirmed',String(selected.filter(function(r){return r.status==='confirmed'||r.status==='called'||r.status==='current';}).length));
@@ -2658,6 +2659,13 @@
       } catch (err) {
         setText('turns-error', err.message || 'No se pudo agregar el turno.');
       } finally { setBusy(btn, false); }
+    });
+    $('turns-add-date').addEventListener('click',function(){
+      var date=dateFromKey(selectedTurnDate),schedule=scheduleDay(date.getUTCDay())||{},open=timeToMinutes(schedule.open||'07:00'),close=timeToMinutes(schedule.close||'22:00');
+      var minute=open,now=new Date();
+      if(selectedTurnDate===dateKey(now)){var parts=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'America/Bogota'}).formatToParts(now);var current=Number(parts.filter(function(x){return x.type==='hour';})[0].value)*60+Number(parts.filter(function(x){return x.type==='minute';})[0].value);minute=Math.max(open,Math.ceil(current/15)*15);}
+      if(schedule.closed||minute>=close){setText('turns-error','No hay horario disponible para agendar en esta fecha.');return;}
+      openTurnCreateAt(selectedTurnDate,minute);
     });
     $('turns-today').addEventListener('click',function(){selectedTurnDate=dateKey(new Date());renderTurnos();});
     $('turns-go-date-btn').addEventListener('click',function(){var v=$('turns-go-date').value;if(v){selectedTurnDate=v;renderTurnos();}});
