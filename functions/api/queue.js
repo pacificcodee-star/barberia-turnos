@@ -162,9 +162,9 @@ function availableSlots(barber, duration, config, dateKey) {
   const minutes = Math.max(5, toInt(duration) || 15);
   if (!schedule) return [];
   const busy = barberBusyRanges(barber, key);
-  // Las horas se ofrecen en intervalos fijos de 15 minutos; la duración
-  // del servicio solo determina si cabe antes del cierre y si se cruza con otra reserva.
-  const SLOT_STEP = 15;
+  // Inicios cada 5 minutos para permitir reservar hasta el último tramo
+  // válido del día (p. ej. 11:10–11:40 para un servicio de 30 min).
+  const SLOT_STEP = 5;
   const first = Math.max(schedule.open, Math.ceil((schedule.nowMinutes + 5) / SLOT_STEP) * SLOT_STEP);
   const slots = [];
   for (let start = first; start + minutes <= schedule.close; start += SLOT_STEP) {
