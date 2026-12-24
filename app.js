@@ -307,7 +307,7 @@
     var open = timeToMinutes(entry.open);
     var close = timeToMinutes(entry.close);
     if (open === close) return 0;
-    if (open < close) return now.minutes >= open && now.minutes < close ? close - now.minutes : 0;
+    if (open < close) return now.minutes < open ? close - open : (now.minutes < close ? close - now.minutes : 0);
     if (now.minutes >= open) return close + 1440 - now.minutes;
     if (now.minutes < close) return close - now.minutes;
     return 0;
@@ -1005,13 +1005,13 @@
     var hasService = !!serviceInput.value;
     var ready = hasBarber && hasService;
     for (var i = 0; i < serviceOptionBtns.length; i++) {
-      serviceOptionBtns[i].disabled = !hasBarber || serviceTooLong(serviceOptionBtns[i].dataset.duration) || serviceBlockedByBarber(serviceOptionBtns[i].dataset.duration);
+      serviceOptionBtns[i].disabled = !hasBarber || serviceTooLong(serviceOptionBtns[i].dataset.duration);
     }
     nameInput.disabled = !ready;
     lastNameInput.disabled = !ready;
     phoneInput.disabled = !ready;
     if (notesInput) notesInput.disabled = !ready;
-    submitBtn.disabled = !ready;
+    submitBtn.disabled = !ready || !selectedSlot;
   }
 
   function clearClientFields() {
@@ -1181,11 +1181,6 @@
   form.addEventListener('submit', async function (e) {
     e.preventDefault();
     clearFieldErrors();
-    if (!isOpenNow()) {
-      formError.textContent = 'El negocio está cerrado ahora. Vuelve en el horario de atención.';
-      return;
-    }
-
     var barberId = barberSelect.value;
     var name = nameInput.value.trim();
     var lastName = lastNameInput.value.trim();
@@ -1206,16 +1201,6 @@
       ok = false;
     } else if (serviceTooLong(serviceDuration(service))) {
       serviceError.textContent = 'Ese servicio no alcanza antes del cierre. Elige uno más corto.';
-      serviceInput.setAttribute('aria-invalid', 'true');
-      if (ok) serviceInput.focus();
-      ok = false;
-    } else if (barberUnavailableNow(barberId)) {
-      serviceError.textContent = 'El barbero no está disponible ahora' + (barberAvailabilityText(barberId) ? ' (' + barberAvailabilityText(barberId) + ')' : '') + '.';
-      serviceInput.setAttribute('aria-invalid', 'true');
-      if (ok) serviceInput.focus();
-      ok = false;
-    } else if (serviceBlockedByBarber(serviceDuration(service))) {
-      serviceError.textContent = 'Ese servicio no alcanza antes del bloqueo del barbero. Elige uno más corto.';
       serviceInput.setAttribute('aria-invalid', 'true');
       if (ok) serviceInput.focus();
       ok = false;
@@ -1494,11 +1479,6 @@
         attendedCleared = mine.code;
         clearClientFields();
       }
-    }
-    if ((!isOpenNow() || barberUnavailableNow(selectedBarberId)) && selectedBarberId) {
-      selectedBarberId = '';
-      barberSelect.value = '';
-      clearServiceSelection();
     }
     renderBarberSelect();
     renderBarberCards();
