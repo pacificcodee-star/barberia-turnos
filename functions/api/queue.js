@@ -334,6 +334,8 @@ function normalizeBarber(b) {
         code: typeof (item && item.code) === 'string' ? cleanCode(item.code) : '',
         confirmed: !!(item && item.confirmed === true),
         confirmRequestedAt: typeof (item && item.confirmRequestedAt) === 'string' ? item.confirmRequestedAt : '',
+        scheduledAt: typeof (item && item.scheduledAt) === 'string' ? item.scheduledAt : '',
+        notes: typeof (item && item.notes) === 'string' ? item.notes.slice(0, 200) : '',
         joinedAt: typeof (item && item.joinedAt) === 'string' ? item.joinedAt : ''
       })).filter((item) => item.number > 0)
     : [];
