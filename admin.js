@@ -259,6 +259,9 @@
         duration: serviceDuration(item && item.service, item && item.duration),
         code: typeof (item && item.code) === 'string' ? item.code : '',
         confirmed: !!(item && item.confirmed === true),
+        confirmRequestedAt: typeof (item && item.confirmRequestedAt) === 'string' ? item.confirmRequestedAt : '',
+        scheduledAt: typeof (item && item.scheduledAt) === 'string' ? item.scheduledAt : '',
+        notes: typeof (item && item.notes) === 'string' ? item.notes : '',
         joinedAt: typeof (item && item.joinedAt) === 'string' ? item.joinedAt : ''
       };
     }).filter(function (item) { return item.number > 0; }) : [];
