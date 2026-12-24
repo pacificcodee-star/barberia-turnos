@@ -346,6 +346,7 @@ export {
   setInstanceWebhook,
   notifyWhatsApp,
   turnJoinedMessage,
+  turnBarberNewTurnMessage,
   turnCancelledMessage,
   turnRenewedMessage,
   turnApproachMessage,
