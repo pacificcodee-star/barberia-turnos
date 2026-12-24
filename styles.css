@@ -3115,3 +3115,21 @@ html:has(.dash-body)::-webkit-scrollbar-button { display: none; width: 0; height
 @media(max-width:480px){
   #module-turnos .turns-filter-layout{grid-template-columns:minmax(0,1fr);gap:14px}
 }
+
+
+/* Cierre persistente del detalle: permanece visible incluso al desplazarse dentro del diálogo. */
+#turn-detail-dialog{position:fixed!important;isolation:isolate}
+#turn-detail-dialog>.turn-detail-close{
+  position:sticky!important;
+  top:10px!important;
+  display:grid!important;
+  margin:10px 10px -48px auto!important;
+  width:38px!important;
+  height:38px!important;
+  z-index:100!important;
+  opacity:1!important;
+  visibility:visible!important;
+  pointer-events:auto!important;
+  flex:0 0 38px!important;
+}
+#turn-detail-dialog>.turn-detail-content{position:relative;z-index:1}

@@ -1196,7 +1196,9 @@
     var status=document.createElement('span');status.className='turn-detail-status turn-detail-status-'+statusKey;status.textContent=row.statusLabel||'Pendiente';
     var toneKey=statusKey==='cancelled'?'cancelled-blue':statusKey;
     var hero=document.createElement('section');hero.className='turn-detail-hero turn-detail-tone-'+toneKey;
-    var closeControl=d.querySelector('.turn-detail-close');if(closeControl)hero.appendChild(closeControl);
+    // El botón de cierre permanece como hijo directo del diálogo para que no desaparezca al reconstruir el contenido.
+    var closeControl=d.querySelector('.turn-detail-close');
+    if(closeControl){if(closeControl.parentElement!==d)d.insertBefore(closeControl,$('turn-detail-content'));closeControl.textContent='×';closeControl.setAttribute('aria-label','Cerrar');}
     var avatar=document.createElement('span');avatar.className='turn-detail-avatar';avatar.textContent=String(row.name||'C').trim().charAt(0).toUpperCase()||'C';
     var identity=document.createElement('div');identity.className='turn-detail-identity';
     identity.appendChild(status);
@@ -2789,6 +2791,8 @@
     $('turns-week-prev').addEventListener('click',function(){selectedTurnDate=shiftDateKey(selectedTurnDate,-7);renderTurnos();});
     $('turns-week-next').addEventListener('click',function(){selectedTurnDate=shiftDateKey(selectedTurnDate,7);renderTurnos();});
     $('turn-detail-close').addEventListener('click',function(){var d=$('turn-detail-dialog');if(d&&d.open)d.close();});
+    $('turn-detail-dialog').addEventListener('click',function(e){if(e.target===this)this.close();});
+    $('turn-detail-dialog').addEventListener('close',function(){var content=$('turn-detail-content');if(content)content.innerHTML='';});
     $('turn-calendar').addEventListener('click', function (e) {
       var btn = e.target.closest ? e.target.closest('button[data-turn-action]') : null;
       if (!btn) {
