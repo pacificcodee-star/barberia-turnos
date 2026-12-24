@@ -1359,6 +1359,23 @@ async function handleQueuePost(context) {
     return json(state, 200);
   }
 
+  // El equipo puede confirmar la asistencia de un turno desde el módulo Turnos.
+  if (action === 'staff-confirm') {
+    if (!barberId) return json({ error: 'Falta el barbero.' }, 400);
+    if (!(await requireAuth(body, env))) return json({ error: 'No tienes permiso para confirmar este turno.' }, 401);
+    const code = cleanCode(body.code);
+    if (!code) return json({ error: 'Falta el código del turno.' }, 400);
+    const barber = ensureBarber(state, barberId);
+    const item = (barber.waiting || []).find((turn) => cleanCode(turn.code) === code);
+    if (!item) return json({ error: 'No encontramos ese turno en espera.' }, 404);
+    if (item.confirmed === true) return json(state, 200);
+    item.confirmed = true;
+    item.confirmedAt = new Date().toISOString();
+    await writeState(env, state);
+    wakeNotifier(context, env);
+    return json(state, 200);
+  }
+
   // Cierre manual de un turno en espera: el barbero indica si el cliente asistió o no.
   if (action === 'close') {
     if (!barberId) return json({ error: 'Falta el barbero.' }, 400);
