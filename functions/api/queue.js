@@ -145,12 +145,13 @@ function scheduleForDate(config, dateKey) {
   // siguiente para que los turnos puedan terminar hasta esa hora.
   const close = closeAt < open ? closeAt + 1440 : closeAt;
   const isToday = key === todayKey;
-  const currentMinutes = isToday ? businessParts().minutes : 0;
-  // Antes de abrir se muestran los horarios desde la apertura. Durante la
-  // jornada se parte cinco minutos después de la hora actual.
+  const currentMinutes = businessParts().minutes;
+  const isOvernightContinuation = close > 1440 && shiftDateKey(key, 1) === todayKey && currentMinutes < closeAt;
+  // Antes de abrir se muestran los horarios desde la apertura. Si la jornada
+  // continúa después de medianoche, se conserva su minuto relativo extendido.
   let nowMinutes = 0;
   if (isToday && currentMinutes >= open && currentMinutes < close) nowMinutes = currentMinutes;
-  else if (isToday && close > 1440 && currentMinutes < closeAt) nowMinutes = currentMinutes + 1440;
+  else if ((isToday || isOvernightContinuation) && close > 1440 && currentMinutes < closeAt) nowMinutes = currentMinutes + 1440;
   return { open, close, nowMinutes, dateKey: key, closeAt };
 }
 
@@ -815,13 +816,24 @@ async function handleQueuePost(context) {
       }
       if (!slot) return json({ error: 'Esa hora ya no está disponible. Elige otra hora.' }, 400);
       const blockDay = businessParts(new Date(slotBusinessDate + 'T12:00:00-05:00')).day;
+      const blockSchedule = scheduleForDate(config, slotBusinessDate);
       const blocks = (await readUnavailability(env)).entries.filter((entry) => {
         if (entry.barberId !== barberId) return false;
         return entry.date ? (entry.date === slotBusinessDate || entry.date === slotDate) : Number(entry.day) === blockDay;
       });
       const startMinutes = slot.minutes, endMinutes = startMinutes + duration;
-      if (blocks.some((entry) => startMinutes < timeToMinutes(entry.end) && endMinutes > timeToMinutes(entry.start)))
-        return json({ error: 'Ese horario no está disponible para este barbero. Elige otra hora.' }, 409);
+      const blocked = blocks.some((entry) => {
+        let blockStart = timeToMinutes(entry.start);
+        let blockEnd = timeToMinutes(entry.end);
+        if (blockSchedule && blockSchedule.close > 1440) {
+          if (blockStart < blockSchedule.open) blockStart += 1440;
+          if (blockEnd < blockSchedule.open || blockEnd <= blockStart) blockEnd += 1440;
+        } else if (blockEnd <= blockStart) {
+          blockEnd += 1440;
+        }
+        return startMinutes < blockEnd && endMinutes > blockStart;
+      });
+      if (blocked) return json({ error: 'Ese horario no está disponible para este barbero. Elige otra hora.' }, 409);
     }
     const reservedNumber = await reserveTurnNumber(context, env, barberId, state.businessDay, barber.lastNumber);
     const nextNumber = reservedNumber || nextBarberNumber(state, barber);
