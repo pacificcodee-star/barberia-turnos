@@ -137,6 +137,19 @@ function turnJoinedMessage(data) {
     messageFooter(data);
 }
 
+function turnBarberNewTurnMessage(data) {
+  return '*NUEVO TURNO REGISTRADO*\n\n' +
+    'Cliente: *' + (data.name || 'Cliente') + '*\n' +
+    'Turno: *#' + data.number + '*\n' +
+    'Servicio: *' + (data.service || 'Por definir') + '*\n' +
+    (data.slot ? 'Hora: *' + data.slot + '*\n' : '') +
+    (data.code ? 'Código: *' + data.code + '*\n' : '') +
+    '\n*RESUMEN DE TU AGENDA*\n' +
+    'Clientes pendientes por atender: *' + (Number(data.pendingCount) || 0) + '*\n' +
+    (data.currentNumber ? 'Turno actualmente en atención: *#' + data.currentNumber + '*\n' : 'No tienes un turno en atención.\n') +
+    '\n' + (data.businessName || DEFAULT_BUSINESS_NAME);
+}
+
 function turnCancelledMessage(data) {
   return '💈 *TURNO CANCELADO*\n\n' +
     '❌ Hola, ' + (data.name || 'cliente') + '.\n\n' +

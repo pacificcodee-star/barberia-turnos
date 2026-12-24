@@ -12,7 +12,7 @@ import { businessDayKey, collectLeftovers, clearLeftovers } from '../queue-day.j
 import { recordTurn, removeTurnHistory } from '../turn-history.js';
 import { businessParts } from '../business-time.js';
 import { readUnavailability } from '../unavailability-store.js';
-import { notifyWhatsApp, sendWhatsAppMedia, turnQrUrl, turnJoinedMessage, turnCancelledMessage, turnRenewedMessage, turnApproachMessage, turnApproachNextMessage, turnCalledMessage, turnNoShowMessage, turnThanksMessage } from '../whatsapp.js';
+import { notifyWhatsApp, sendWhatsAppMedia, turnQrUrl, turnJoinedMessage, turnBarberNewTurnMessage, turnCancelledMessage, turnRenewedMessage, turnApproachMessage, turnApproachNextMessage, turnCalledMessage, turnNoShowMessage, turnThanksMessage } from '../whatsapp.js';
 import { addStaffEvent, readClientSubs, writeClientSubs, readStaffEvents, writeStaffEvents } from '../push-store.js';
 
 const STATE_KEY = 'queue_state_v2';
@@ -793,6 +793,20 @@ async function handleQueuePost(context) {
       name: fullClientName, number: nextNumber, businessName: config.businessName, service, code,
       slot: slot ? slot.label : '', slotEnd: slot ? slot.endLabel : '', duration, notes: joinedItem.notes
     }), { type: 'join', code, instance: joinInstance });
+
+    // Notifica al WhatsApp configurado para este barbero cada nueva reserva.
+    if (joinBarber.whatsapp) {
+      await sendWhatsApp(context, env, joinBarber.whatsapp, turnBarberNewTurnMessage({
+        name: fullClientName,
+        number: nextNumber,
+        businessName: config.businessName,
+        service,
+        code,
+        slot: slot ? slot.label : '',
+        pendingCount: barber.waiting.length,
+        currentNumber: barber.currentNumber || 0
+      }), { type: 'barber_new_turn', code, instance: joinInstance });
+    }
     return json(Object.assign({}, state, { turn: joinedItem }), 200);
   }
 
