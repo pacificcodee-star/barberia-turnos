@@ -174,6 +174,8 @@
         code: typeof item.code === 'string' ? cleanCode(item.code) : '',
         confirmed: item.confirmed === true,
         confirmRequestedAt: typeof item.confirmRequestedAt === 'string' ? item.confirmRequestedAt : '',
+        scheduledAt: typeof item.scheduledAt === 'string' ? item.scheduledAt : '',
+        notes: typeof item.notes === 'string' ? item.notes : '',
         joinedAt: typeof item.joinedAt === 'string' ? item.joinedAt : ''
       };
     }).filter(function (item) { return item.number > 0; }) : [];
@@ -564,20 +566,26 @@
     try { state = await apiGet(own); return state; } catch (e) { state = loadLocal(); return state; }
   }
   async function joinQueue(barberId, name, lastName, phone, service, code, scheduledAt) {
-    try {
-      state = await apiPost({ action: 'join', barberId: barberId, name: name, lastName: lastName, phone: phone, service: service, duration: serviceDuration(service), code: code, scheduledAt: scheduledAt || '' });
-      saveLocal(state);
-      return state;
-    } catch (e) {
-      if (e && e.status) throw e;
-      state = loadLocal();
-      var b = state.barbers[barberId] || defaultBarberState();
-      var next = nextBarberNumber(state, b);
-      b.waiting.push({ number: next, name: name, lastName: lastName, phone: phone, service: service, duration: serviceDuration(service), code: code, scheduledAt: scheduledAt || '', joinedAt: new Date().toISOString() });
-      state.barbers[barberId] = b;
-      saveLocal(state);
-      return state;
-    }
+    // Una reserva solo se considera creada cuando el servidor confirma el guardado en KV.
+    // No se crea una fila local de respaldo porque no aparecería en el dashboard ni en los otros dispositivos.
+    state = await apiPost({
+      action: 'join',
+      barberId: barberId,
+      name: name,
+      lastName: lastName,
+      phone: phone,
+      service: service,
+      duration: serviceDuration(service),
+      code: code,
+      scheduledAt: scheduledAt || ''
+    });
+    saveLocal(state);
+    var savedBarber = state.barbers && state.barbers[barberId];
+    var savedTurn = savedBarber && Array.isArray(savedBarber.waiting)
+      ? savedBarber.waiting.find(function (item) { return cleanCode(item.code) === cleanCode(code); })
+      : null;
+    if (!savedTurn) throw new Error('El servidor no confirmó el guardado del turno. Intenta nuevamente.');
+    return { state: state, turn: savedTurn };
   }
 
   function removeTurnFromState(s, barberId, code) {
@@ -1239,20 +1247,24 @@
 
     try {
       var provisional = makeClientCode(barberId, getBarberState(barberId).lastNumber + 1);
-      await joinQueue(barberId, name, lastName, phone, service, provisional, selectedSlot ? selectedSlot.iso : '');
-      var bs = getBarberState(barberId);
-      var myNumber = bs.lastNumber;
-      var myCode = provisional;
-      var myPhone = phone;
-      for (var i = bs.waiting.length - 1; i >= 0; i--) {
-        if (bs.waiting[i].name === name && bs.waiting[i].lastName === lastName && bs.waiting[i].service === service) {
-          myNumber = bs.waiting[i].number;
-          myCode = bs.waiting[i].code || myCode;
-          myPhone = bs.waiting[i].phone || myPhone;
-          break;
-        }
-      }
-      setMyTurn({ number: myNumber, name: name, lastName: lastName, phone: myPhone, service: service, duration: serviceDuration(service), barberId: barberId, code: myCode });
+      var booking = await joinQueue(barberId, name, lastName, phone, service, provisional, selectedSlot ? selectedSlot.iso : '');
+      var savedTurn = booking.turn;
+      var myNumber = savedTurn.number;
+      var myCode = savedTurn.code || provisional;
+      var myPhone = savedTurn.phone || phone;
+      setMyTurn({
+        number: myNumber,
+        name: savedTurn.name || name,
+        lastName: savedTurn.lastName || lastName,
+        phone: myPhone,
+        service: savedTurn.service || service,
+        duration: savedTurn.duration || serviceDuration(service),
+        barberId: barberId,
+        barberName: (getBarber(barberId) || {}).name || '',
+        code: myCode,
+        scheduledAt: savedTurn.scheduledAt || (selectedSlot ? selectedSlot.iso : ''),
+        joinedAt: savedTurn.joinedAt || new Date().toISOString()
+      });
       form.reset();
       clearServiceSelection();
       resetDataScroll();
