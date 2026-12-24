@@ -656,7 +656,9 @@ async function handleQueuePost(context) {
     if (!barberId) return json({ error: 'Selecciona un barbero.' }, 400);
     const config = await readConfig(env);
     const service = cleanService(body.service);
-    const duration = serviceDuration(service, body.duration, config);
+    const configuredService = (config.services || []).find((item) => item && item.name === service) || {};
+    // La duración oficial siempre sale de la configuración del negocio, no del navegador.
+    const duration = serviceDuration(service, configuredService.duration, config);
     const barber = state.barbers[barberId] || null;
     const todayKey = businessParts().dateKey;
     const date = /^\d{4}-\d{2}-\d{2}$/.test(String(body.date || '')) ? String(body.date) : todayKey;
@@ -690,7 +692,8 @@ async function handleQueuePost(context) {
     if (!staff && (!phone || !isValidCoPhone(phone))) return json({ error: 'Escribe un WhatsApp válido (10 dígitos). Se guardará con +57.' }, 400);
 
     const configured = config.services.find((item) => item.name === service) || {};
-    const duration = serviceDuration(service, body.duration || configured.duration);
+    // Usar la duración oficial evita que una página desactualizada calcule otros horarios.
+    const duration = serviceDuration(service, configured.duration, config);
     const requestedCode = cleanCode(body.code);
     if (requestedCode) {
       let existingTurn = null;
