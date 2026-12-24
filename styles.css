@@ -3133,3 +3133,34 @@ html:has(.dash-body)::-webkit-scrollbar-button { display: none; width: 0; height
   flex:0 0 38px!important;
 }
 #turn-detail-dialog>.turn-detail-content{position:relative;z-index:1}
+
+
+/* Fix definitivo del cierre del detalle: el scroll queda dentro del contenido,
+   mientras la X permanece anclada al diálogo en cada apertura. */
+#turn-detail-dialog.turn-detail-dialog{
+  position:fixed!important;
+  overflow:hidden!important;
+  isolation:isolate;
+}
+#turn-detail-dialog>.turn-detail-close{
+  position:absolute!important;
+  top:12px!important;
+  right:12px!important;
+  margin:0!important;
+  z-index:1000!important;
+  display:grid!important;
+  place-items:center!important;
+  flex:none!important;
+  opacity:1!important;
+  visibility:visible!important;
+  pointer-events:auto!important;
+}
+#turn-detail-dialog>.turn-detail-content{
+  position:relative;
+  z-index:1;
+  box-sizing:border-box;
+  max-height:min(88vh,820px);
+  overflow-x:hidden;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+}
