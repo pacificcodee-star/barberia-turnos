@@ -22,16 +22,37 @@ function businessDayKey(value, config) {
   if (!now.dateKey) return '';
   const days = config && config.schedule && Array.isArray(config.schedule.days) ? config.schedule.days : [];
   const entry = days.find((item) => Number(item.day) === now.day);
+  const previousKey = new Date(now.dateKey + 'T12:00:00Z');
+  previousKey.setUTCDate(previousKey.getUTCDate() - 1);
+  const previousDateKey = previousKey.toISOString().slice(0, 10);
+  const previousParts = businessParts(new Date(previousDateKey + 'T12:00:00-05:00'));
+  const previousEntry = days.find((item) => Number(item.day) === previousParts.day);
+
+  // Después de medianoche, una jornada nocturna sigue perteneciendo al día
+  // en que abrió, incluso si el día calendario actual tiene otro horario.
+  if (previousEntry && !previousEntry.closed) {
+    const previousOpen = timeToMinutes(previousEntry.open);
+    const previousClose = timeToMinutes(previousEntry.close);
+    if (previousOpen >= 0 && previousClose >= 0 && previousClose < previousOpen && now.minutes < previousClose) {
+      return previousDateKey;
+    }
+  }
+
   if (entry && entry.closed) return now.dateKey;
   const open = entry ? timeToMinutes(entry.open) : -1;
   const close = entry ? timeToMinutes(entry.close) : -1;
 
-  // Los horarios nocturnos o incompletos mantienen el comportamiento anterior.
-  if (open < 0 || close <= open) {
+  if (open >= 0 && close >= 0 && close < open) {
+    // La jornada nocturna comienza hoy, continúa tras medianoche y termina
+    // exactamente al llegar al cierre configurado.
+    if (now.minutes >= open) return now.dateKey;
+    if (now.minutes < close) return previousDateKey;
+    return now.dateKey;
+  }
+
+  if (open < 0 || close < 0 || close === open) {
     if (now.minutes >= DAY_START_MINUTES) return now.dateKey;
-    const previous = new Date(now.dateKey + 'T12:00:00Z');
-    previous.setUTCDate(previous.getUTCDate() - 1);
-    return previous.toISOString().slice(0, 10);
+    return previousDateKey;
   }
 
   // Al alcanzar el cierre, la jornada operativa siguiente queda preparada.
