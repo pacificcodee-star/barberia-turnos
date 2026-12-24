@@ -529,18 +529,18 @@
           <div class="status-chip"><span>Cancelados</span><span class="badge-soft red" id="turns-count-cancelled">0</span></div>
         </div>
 
-        <section class="turns-board-section" aria-labelledby="turns-board-title">
-          <div class="turns-board-heading">
+        <section class="turn-calendar-section" aria-labelledby="turn-calendar-title">
+          <div class="turn-calendar-heading">
             <div>
-              <h2 id="turns-board-title">Filas por barbero</h2>
-              <p>Los turnos de cada profesional se muestran por separado y en su propio orden.</p>
+              <h2 id="turn-calendar-title">Agenda de hoy</h2>
+              <p>Reservas organizadas por hora.</p>
             </div>
-            <span class="turns-board-live"><span></span> Actualización en vivo</span>
+            <span class="turn-calendar-date" id="turn-calendar-date"></span>
           </div>
-          <div class="turns-barber-board" id="turns-barber-board" aria-live="polite"></div>
+          <div class="turn-calendar" id="turn-calendar" aria-live="polite"></div>
         </section>
 
-        <article class="dash-card dash-card-split">
+        <article class="dash-card dash-card-split turns-create-legacy" hidden>
           <div class="dash-card-head">
             <div class="dash-card-heading">
               <span class="head-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="16" height="16" fill="none"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
@@ -576,22 +576,6 @@
           </div>
         </article>
 
-        <article class="dash-card dash-card-split">
-          <div class="dash-card-head">
-            <div class="dash-card-heading">
-              <span class="head-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="16" height="16" fill="none"><path d="M3 5h14M3 10h14M3 15h9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span>
-              <h2 class="dash-card-title">Detalle y acciones de los turnos</h2>
-            </div>
-            <span class="badge-soft" id="turns-total">0</span>
-          </div>
-          <div class="dash-table-wrap">
-            <table class="dash-table turns-table">
-              <caption class="visually-hidden">Turnos del día</caption>
-              <thead><tr><th scope="col">Turno</th><th scope="col">Hora</th><th scope="col">Cliente</th><th scope="col">Servicio</th><th scope="col">Barbero</th><th scope="col">Estado</th><th scope="col">Acciones</th></tr></thead>
-              <tbody id="turns-rows"></tbody>
-            </table>
-          </div>
-        </article>
       </section>
 
       <section class="dash-module" id="module-indisponibilidad" data-module-panel="indisponibilidad" data-role="barber" hidden>
