@@ -2874,3 +2874,16 @@ html:has(.dash-body)::-webkit-scrollbar-button { display: none; width: 0; height
 .turn-month-picker{display:flex;align-items:center;gap:7px;color:var(--ui-text-3);font-size:.72rem;font-weight:700}.turn-month-picker .input{width:145px;min-height:34px;padding:5px 8px;font-size:.76rem}
 .cal-tools{gap:10px}
 @media(max-width:900px){.cal-tools{width:100%;justify-content:flex-start}.cal-month{order:0}.turn-month-picker{order:1}}
+
+/* Adaptación de los tokens del calendario de citas a la paleta de Turniqo */
+.turn-week-calendar{
+ --ui-bg:var(--color-bg);--ui-surface:var(--color-surface);--ui-surface-2:var(--color-surface-2);
+ --ui-border:var(--color-border);--ui-border-strong:var(--color-border-strong);
+ --ui-text:var(--color-fg);--ui-text-2:var(--color-fg-muted);--ui-text-3:var(--color-fg-muted);
+ --c-amber:var(--color-amber);--c-amber-soft:var(--color-amber-soft);
+ --c-blue:var(--color-info);--c-blue-soft:var(--color-info-soft);
+ --c-emerald:var(--color-success);--c-emerald-soft:var(--color-success-soft);
+ --c-red:var(--color-danger);--c-red-soft:var(--color-danger-soft);
+ --c-rose:var(--color-danger);--c-brand:var(--color-accent);--c-brand-soft:var(--color-accent-soft);
+ --tone:var(--color-accent);--tone-soft:var(--color-accent-soft);
+}
