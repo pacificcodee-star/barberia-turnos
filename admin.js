@@ -1222,7 +1222,7 @@
     var cal=$('turn-calendar');if(!cal)return;cal.innerHTML='';
     var selected=dateFromKey(selectedTurnDate),dateLabel=$('turn-calendar-date');
     if(dateLabel)dateLabel.textContent=new Intl.DateTimeFormat('es-CO',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'America/Bogota'}).format(selected);
-    var START=7,END=22,HEIGHT=68,total=(END-START)*60;
+    var selectedSchedule=scheduleDay(selected.getUTCDay())||{};var openValue=selectedSchedule.open||(config.schedule&&config.schedule.open)||'07:00';var closeValue=selectedSchedule.close||(config.schedule&&config.schedule.close)||'22:00';var openMinutes=timeToMinutes(openValue),closeMinutes=timeToMinutes(closeValue);if(closeMinutes===0&&openMinutes>0)closeMinutes=1440;var START=Math.max(0,Math.min(23,Math.floor(openMinutes/60))),END=Math.max(START+1,Math.min(24,Math.ceil(closeMinutes/60))),HEIGHT=68,total=(END-START)*60;
     var sorted=rows.filter(function(r){return r.at&&dateKey(r.at)===selectedTurnDate;}).map(function(r){
       var d=new Date(r.at);if(Number.isNaN(d.getTime()))return null;
       var p=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'America/Bogota'}).formatToParts(d);
@@ -1231,7 +1231,7 @@
     }).filter(function(r){return r&&r._minutes>=START*60&&r._minutes<END*60;}).sort(function(a,b){return a._minutes-b._minutes||String(a.barberName).localeCompare(String(b.barberName));});
     var grid=document.createElement('div');grid.className='turn-calendar-day';grid.style.setProperty('--calendar-hours',String(END-START));grid.style.setProperty('--calendar-hour-height',HEIGHT+'px');
     var corner=document.createElement('div');corner.className='turn-calendar-corner';corner.textContent='GMT-5';grid.appendChild(corner);
-    var allday=document.createElement('div');allday.className='turn-calendar-all-day';allday.textContent=sorted.length?sorted.length+(sorted.length===1?' cita programada':' citas programadas'):'Sin citas programadas · toca un espacio libre para agendar';grid.appendChild(allday);
+    var allday=document.createElement('div');allday.className='turn-calendar-all-day';allday.textContent=(sorted.length?sorted.length+(sorted.length===1?' cita programada':' citas programadas'):'Sin citas programadas · toca un espacio libre para agendar')+' · Horario: '+timeLabel12(openValue)+' – '+timeLabel12(closeValue);grid.appendChild(allday);
     var axis=document.createElement('div');axis.className='turn-calendar-axis';
     for(var h=START;h<=END;h++){var tick=document.createElement('div');tick.className='turn-calendar-hour';var l=document.createElement('span');l.textContent=h===12?'12 p. m.':(h>12?(h-12)+' p. m.':h+' a. m.');tick.appendChild(l);axis.appendChild(tick);}grid.appendChild(axis);
     var day=document.createElement('div');day.className='turn-calendar-day-column';day.setAttribute('aria-label','Citas del día');
@@ -1257,7 +1257,7 @@
     var now=new Date();if(selectedTurnDate===dateKey(now)){
       var np=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'America/Bogota'}).formatToParts(now);
       var nm=Number(np.filter(function(x){return x.type==='hour';})[0].value)*60+Number(np.filter(function(x){return x.type==='minute';})[0].value);
-      if(nm>=START*60&&nm<=END*60){var nl=document.createElement('div');nl.className='turn-calendar-now';nl.style.top=((nm-START*60)/60*HEIGHT)+'px';nl.innerHTML='<span></span>';slots.appendChild(nl);}
+      if(nm>=START*60&&nm<=closeMinutes){var nl=document.createElement('div');nl.className='turn-calendar-now';nl.style.top=((nm-START*60)/60*HEIGHT)+'px';nl.innerHTML='<span></span>';slots.appendChild(nl);}
     }
     day.appendChild(slots);grid.appendChild(day);cal.appendChild(grid);
     if(!sorted.length){var empty=document.createElement('p');empty.className='turn-calendar-empty';empty.textContent='No hay citas para este día. Toca una hora libre para agendar.';cal.appendChild(empty);}

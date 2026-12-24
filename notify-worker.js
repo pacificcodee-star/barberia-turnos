@@ -5,7 +5,7 @@
 import { addStaffNotice, addStaffNotices } from './functions/staff-notices.js';
 import { businessDayKey, collectLeftovers, clearLeftovers } from './functions/queue-day.js';
 import { recordTurn, recordTurns } from './functions/turn-history.js';
-import { notifyWhatsApp, sendWhatsApp, turnThanksMessage, turnApproachNextMessage, turnConfirmSoonMessage, turnConfirmRequestMessage, turnNoShowMessage } from './functions/whatsapp.js';
+import { notifyWhatsApp, sendWhatsApp, turnThanksMessage, turnConfirmRequestMessage } from './functions/whatsapp.js';
 import { businessParts } from './functions/business-time.js';
 import { readClientSubs, writeClientSubs, readStaffSubs, writeStaffSubs, readStaffEvents, writeStaffEvents } from './functions/push-store.js';
 
@@ -28,6 +28,8 @@ export default {
       try {
         await withTurnLock(env, async () => {
           await runBusinessDayRollover(env);
+          await runConfirmPrompt(env);
+          await runConfirmTimeout(env);
           await runApproachTimeout(env);
           await runAutoDone(env);
           await runAutoAttend(env);
@@ -408,27 +410,28 @@ async function runConfirmPrompt(env) {
   try { state = JSON.parse(raw); } catch { return; }
   let config = {};
   try { config = JSON.parse((await env.TURNOS_KV.get(CONFIG_KEY)) || '{}'); } catch { config = {}; }
-
+  const now = Date.now();
+  const windowMs = 30 * 60000;
   let changed = false;
   for (const [barberId, barber] of Object.entries(state.barbers || {})) {
-    if (!barber || barber.currentNumber > 0) continue;
-    const first = (Array.isArray(barber.waiting) ? barber.waiting : [])[0];
-    if (!first || first.confirmed === true || first.confirmRequestedAt || !first.phone) continue;
-    first.confirmRequestedAt = new Date().toISOString();
-    changed = true;
-    const barberMeta = (config.barbers || []).find((item) => item.id === barberId) || {};
-    const name = String((first.name || '') + ' ' + (first.lastName || '')).trim();
-    const url = String(env.APP_URL || 'https://turniqo.site').replace(/\/+$/, '') + '/turno?code=' + encodeURIComponent(first.code);
-    await notifyWhatsApp(env, first.phone, turnConfirmRequestMessage({
-      name: name,
-      businessName: config.businessName,
-      address: config.address,
-      barber: barberMeta.name || '',
-      service: first.service,
-      number: first.number,
-      code: first.code,
-      url: url
-    }), { type: 'confirm_request', code: first.code, instance: barberMeta.whatsappInstance || '' });
+    if (!barber || !Array.isArray(barber.waiting)) continue;
+    for (const item of barber.waiting) {
+      if (!item || item.confirmed === true || item.confirmRequestedAt || !item.phone) continue;
+      const scheduledAt = Date.parse(item.scheduledAt || '');
+      if (!Number.isFinite(scheduledAt)) continue;
+      const remaining = scheduledAt - now;
+      if (remaining <= 0 || remaining > windowMs) continue;
+      item.confirmRequestedAt = new Date().toISOString();
+      changed = true;
+      const barberMeta = (config.barbers || []).find((entry) => entry.id === barberId) || {};
+      const name = String((item.name || '') + ' ' + (item.lastName || '')).trim();
+      const url = String(env.APP_URL || 'https://turniqo.site').replace(/\/+$/, '') + '/turno?code=' + encodeURIComponent(item.code || '');
+      await notifyWhatsApp(env, item.phone, turnConfirmRequestMessage({
+        name, businessName: config.businessName, address: config.address,
+        barber: barberMeta.name || '', service: item.service, number: item.number,
+        code: item.code, url
+      }), { type: 'confirm_request', code: item.code, instance: barberMeta.whatsappInstance || '' });
+    }
   }
   if (changed) await env.TURNOS_KV.put(STATE_KEY, JSON.stringify(state));
 }
@@ -440,47 +443,28 @@ async function runConfirmTimeout(env) {
   if (!raw) return;
   let state;
   try { state = JSON.parse(raw); } catch { return; }
-  let seen = {};
-  try { seen = JSON.parse((await env.TURNOS_KV.get('staff_milestone_seen_v1')) || '{}') || {}; } catch { seen = {}; }
-  let config = {};
-  try { config = JSON.parse((await env.TURNOS_KV.get(CONFIG_KEY)) || '{}'); } catch { config = {}; }
-
   const now = Date.now();
   const removed = [];
   for (const [barberId, barber] of Object.entries(state.barbers || {})) {
     if (!barber || !Array.isArray(barber.waiting)) continue;
-    // Con el barbero libre se espera 5 minutos; si está atendiendo, 15.
-    const limit = (barber.currentNumber === 0 ? 5 : 15) * 60000;
     barber.waiting = barber.waiting.filter((item) => {
       if (!item || item.confirmed === true) return true;
-      const requestedAt = Date.parse(item.confirmRequestedAt || '') || Number(seen['soon:' + String(item.code || '')] || 0);
-      if (!requestedAt || now - requestedAt < limit) return true;
+      const scheduledAt = Date.parse(item.scheduledAt || '');
+      if (!Number.isFinite(scheduledAt) || scheduledAt > now) return true;
       removed.push({ barberId, item });
       return false;
     });
   }
   if (!removed.length) return;
-
   await env.TURNOS_KV.put(STATE_KEY, JSON.stringify(state));
   await addStaffNotices(env, removed.map(({ barberId, item }) => ({
-    type: 'noshow', actor: 'equipo', barberId,
-    number: item.number, code: item.code,
+    type: 'noshow', actor: 'sistema', barberId, number: item.number, code: item.code,
     client: String((item.name || '') + ' ' + (item.lastName || '')).trim(),
     service: item.service || ''
   })));
   await recordTurns(env, removed.map(({ item }) => ({
-    id: item.code || '',
-    status: 'no_asistio',
-    by: 'sistema'
-  })).filter((item) => item.id));
-
-  for (const { barberId, item } of removed.slice(0, 10)) {
-    const barberMeta = (config.barbers || []).find((barber) => barber.id === barberId) || {};
-    const name = String((item.name || '') + ' ' + (item.lastName || '')).trim();
-    await notifyWhatsApp(env, item.phone, turnNoShowMessage({ name, number: item.number, businessName: config.businessName }), {
-      type: 'noshow', code: item.code, instance: barberMeta.whatsappInstance || ''
-    });
-  }
+    id: item.code || '', status: 'no_asistio', by: 'sistema'
+  })).filter((entry) => entry.id));
 }
 
 /** Reintenta los WhatsApp que fallaron, con espera creciente. */
@@ -570,9 +554,9 @@ async function runAutoAttend(env) {
   for (const [barberId, barber] of Object.entries(state.barbers || {})) {
     if (!barber || barber.currentNumber > 0) continue;
     const first = (Array.isArray(barber.waiting) ? barber.waiting : [])[0];
-    if (!first) continue;
+    if (!first || first.confirmed !== true) continue;
     var firstAt = Date.parse(first.scheduledAt || '');
-    if (Number.isFinite(firstAt) && firstAt - Date.now() > 10 * 60000) continue;
+    if (Number.isFinite(firstAt) && firstAt > Date.now()) continue;
     barber.waiting.shift();
     barber.currentNumber = first.number;
     barber.currentName = first.name || '';
@@ -593,16 +577,6 @@ async function runAutoAttend(env) {
       service: first.service || ''
     });
     const barberMeta = (config.barbers || []).find((item) => item.id === barberId) || {};
-    const clientName = String((first.name || '') + ' ' + (first.lastName || '')).trim();
-    await notifyWhatsApp(env, first.phone, turnApproachNextMessage({
-      name: clientName,
-      businessName: config.businessName,
-      address: config.address,
-      barber: barberMeta.name || '',
-      service: first.service,
-      number: first.number,
-      code: first.code
-    }), { type: 'approach', code: first.code, instance: barberMeta.whatsappInstance || '' });
     await pushClient(env, {
       type: 'approach',
       code: first.code,

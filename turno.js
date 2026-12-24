@@ -45,6 +45,7 @@
   var btnSacarOtro = document.getElementById('btn-sacar-otro');
   var btnNuevoTurno = document.getElementById('btn-nuevo-turno');
   var btnRenovar = document.getElementById('btn-renovar');
+  var btnConfirmarAsistencia = document.getElementById('btn-confirmar-asistencia');
   var btnCancelar = document.getElementById('btn-cancelar');
   var tError = document.getElementById('t-error');
   var noticeModal = document.getElementById('notice-modal');
@@ -117,6 +118,7 @@
         code: typeof item.code === 'string' ? cleanCode(item.code) : '',
         confirmed: item.confirmed === true,
         confirmRequestedAt: typeof item.confirmRequestedAt === 'string' ? item.confirmRequestedAt : '',
+        scheduledAt: typeof item.scheduledAt === 'string' ? item.scheduledAt : '',
         joinedAt: typeof item.joinedAt === 'string' ? item.joinedAt : ''
       };
     }).filter(function (item) { return item.number > 0; }) : [];
@@ -192,7 +194,7 @@
       for (var j = 0; j < bs.waiting.length; j++) {
         var item = bs.waiting[j];
         if (cleanCode(item.code) === needle) {
-          return { type: 'waiting', barber: b, barberId: b.id, barberState: bs, number: item.number, name: item.name, lastName: item.lastName, phone: item.phone, service: item.service, duration: item.duration, code: item.code, confirmed: item.confirmed === true, confirmRequestedAt: item.confirmRequestedAt || '', ahead: j };
+          return { type: 'waiting', barber: b, barberId: b.id, barberState: bs, number: item.number, name: item.name, lastName: item.lastName, phone: item.phone, service: item.service, duration: item.duration, code: item.code, confirmed: item.confirmed === true, confirmRequestedAt: item.confirmRequestedAt || '', scheduledAt: item.scheduledAt || '', ahead: j };
         }
       }
     }
@@ -235,6 +237,12 @@
       (result.currentStatus === 'atendiendo' || result.currentStatus === 'acercandose');
     if (btnRenovar) btnRenovar.hidden = !activeTurn || lockedTurn;
     if (btnCancelar) btnCancelar.hidden = !activeTurn || lockedTurn;
+    var appointmentAt = Date.parse(result.scheduledAt || '');
+    var confirmAvailable = result.type === 'waiting' && !result.confirmed && !!result.confirmRequestedAt && Number.isFinite(appointmentAt) && Date.now() >= appointmentAt - 30 * 60000 && Date.now() <= appointmentAt;
+    if (btnConfirmarAsistencia) btnConfirmarAsistencia.hidden = !confirmAvailable;
+    if (result.type === 'waiting' && !result.confirmed && Number.isFinite(appointmentAt)) {
+      tPosicion.textContent = result.confirmRequestedAt ? 'Confirma tu asistencia antes de la hora de tu cita.' : 'Te enviaremos por WhatsApp la confirmación 30 minutos antes de tu cita.';
+    }
     if (tError) tError.textContent = '';
 
     tCodigo.textContent = result.code;
@@ -282,6 +290,21 @@
   }
   if (btnRefrescar) {
     btnRefrescar.addEventListener('click', function () { refresh(); });
+  }
+  if (btnConfirmarAsistencia) {
+    btnConfirmarAsistencia.addEventListener('click', async function () {
+      var result = findTurnByCode(currentCode);
+      if (!result || !result.barberId || result.type !== 'waiting') return;
+      btnConfirmarAsistencia.disabled = true;
+      try {
+        await postQueue({ action: 'confirm', barberId: result.barberId, code: result.code });
+        await refresh();
+        openNotice('Asistencia confirmada', 'Tu asistencia quedó confirmada. ¡Te esperamos!');
+      } catch (e) {
+        if (tError) tError.textContent = (e && e.message) || 'No se pudo confirmar la asistencia.';
+        await refresh();
+      } finally { btnConfirmarAsistencia.disabled = false; }
+    });
   }
   if (btnCancelar) {
     btnCancelar.addEventListener('click', async function () {

@@ -212,7 +212,8 @@ function specialPercent(config, date) {
 }
 
 async function sendWhatsApp(context, env, to, message, meta) {
-  if (!to || !message) return;
+  const type = meta && meta.type;
+  if ((type !== 'join' && type !== 'thanks') || !to || !message) return;
   const task = notifyWhatsApp(env, to, message, meta);
   if (context && typeof context.waitUntil === 'function') { context.waitUntil(task); return; }
   await task;
@@ -256,9 +257,9 @@ async function notifyNextTurn(context, env, barberId, barber, config, excludeCod
 function promoteConfirmed(barber) {
   if (!barber || barber.currentNumber > 0) return null;
   const first = (barber.waiting || [])[0];
-  if (!first) return null;
+  if (!first || first.confirmed !== true) return null;
   const at = Date.parse(first.scheduledAt || '');
-  if (Number.isFinite(at) && at - Date.now() > 10 * 60000) return null;
+  if (Number.isFinite(at) && at > Date.now()) return null;
   barber.waiting.shift();
   barber.currentNumber = first.number;
   barber.currentName = first.name || '';
@@ -788,7 +789,6 @@ async function handleQueuePost(context) {
       name: fullClientName, number: nextNumber, businessName: config.businessName, service, code,
       slot: slot ? slot.label : '', slotEnd: slot ? slot.endLabel : '', duration, notes: joinedItem.notes
     }), { type: 'join', code, instance: joinInstance });
-    await sendMedia(context, env, phone, turnQrUrl(code), '📷 Muestra este QR al barbero cuando llegues.');
     return json(Object.assign({}, state, { turn: joinedItem }), 200);
   }
 
@@ -807,6 +807,12 @@ async function handleQueuePost(context) {
     let inChair = false;
     if (waiting) {
       if (waiting.confirmed === true) return json(state, 200);
+      const scheduledAt = Date.parse(waiting.scheduledAt || '');
+      const confirmRequestedAt = Date.parse(waiting.confirmRequestedAt || '');
+      const now = Date.now();
+      if (!Number.isFinite(scheduledAt) || !Number.isFinite(confirmRequestedAt) || now < scheduledAt - 30 * 60000 || now > scheduledAt) {
+        return json({ error: Number.isFinite(scheduledAt) && now > scheduledAt ? 'El tiempo para confirmar tu asistencia ya terminó.' : 'La confirmación estará disponible 30 minutos antes de tu cita.' }, 409);
+      }
       waiting.confirmed = true;
       waiting.confirmedAt = new Date().toISOString();
       number = waiting.number;
@@ -814,7 +820,7 @@ async function handleQueuePost(context) {
       service = waiting.service || '';
       phone = waiting.phone || '';
       // Si es el primero de la fila y no hay nadie en la silla, pasa de una vez a atendiendo.
-      if (barber.waiting[0] === waiting && barber.currentNumber === 0) {
+      if (barber.waiting[0] === waiting && barber.currentNumber === 0 && scheduledAt <= now) {
         barber.waiting.shift();
         barber.currentNumber = waiting.number;
         barber.currentName = waiting.name || '';
