@@ -212,12 +212,18 @@
         </div>
         <div class="step-footer step-footer-split">
           <p class="step-total" id="service-total">Sin servicio seleccionado</p>
-          <button type="button" class="btn btn-primary step-next" id="service-next" disabled>Continuar a tus datos</button>
+          <div class="step-navigation">
+            <button type="button" class="btn btn-secondary step-back" id="service-back" aria-label="Volver al paso anterior" title="Volver al barbero"><span aria-hidden="true">←</span><span>Volver</span></button>
+            <button type="button" class="btn btn-primary step-next" id="service-next" disabled>Continuar a tus datos</button>
+          </div>
         </div>
       </section>
 
       <section class="section step-block" id="paso-datos" data-step="3" aria-labelledby="paso3-titulo" hidden>
         <p class="step-pill">Paso 3: Datos</p>
+        <div class="step-back-top">
+          <button type="button" class="btn btn-secondary step-back" id="data-back" aria-label="Volver al paso anterior" title="Volver al servicio"><span aria-hidden="true">←</span><span>Volver</span></button>
+        </div>
         <div class="section-head section-head-compact">
           <div>
             <h2 class="section-title step-title" id="paso3-titulo">Tus datos</h2>
