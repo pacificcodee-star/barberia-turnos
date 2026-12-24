@@ -1198,6 +1198,9 @@
       renderBarberCards();
       return;
     }
+    // Cada hora elegida pertenece al calendario del barbero que la ofreció.
+    // Al cambiar de barbero se descarta para no trasladarla al otro calendario.
+    if (selectedBarberId !== id) selectedSlot = null;
     selectedBarberId = id;
     barberSelect.value = id;
     clearFieldErrors();
@@ -1442,6 +1445,7 @@
   barberSelect.addEventListener('change', function () {
     barberError.textContent = ''; barberSelect.removeAttribute('aria-invalid');
     if (barberSelect.value) selectBarber(barberSelect.value, false);
+    else { selectedBarberId = ''; selectedSlot = null; loadSlots(); }
   });
 
   function startAnotherTurn() {
