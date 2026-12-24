@@ -992,14 +992,9 @@
     for (var k = 0; k < serviceOptionBtns.length; k++) {
       if (serviceOptionBtns[k].dataset.service === serviceInput.value) { selectedBtn = serviceOptionBtns[k]; break; }
     }
-    if (selectedBtn && (serviceTooLong(selectedBtn.dataset.duration) || serviceBlockedByBarber(selectedBtn.dataset.duration))) {
-      var closing = serviceTooLong(selectedBtn.dataset.duration);
+    if (selectedBtn && serviceTooLong(selectedBtn.dataset.duration)) {
       clearServiceSelection();
-      serviceError.textContent = closing
-        ? 'Ese servicio ya no alcanza antes del cierre.'
-        : (barberUnavailableNow(selectedBarberId)
-          ? 'El barbero no está disponible ahora.'
-          : 'Ese servicio no alcanza antes del bloqueo del barbero.');
+      serviceError.textContent = 'Ese servicio ya no alcanza antes del cierre.';
       selectedBtn = null;
     }
     var hasService = !!serviceInput.value;
