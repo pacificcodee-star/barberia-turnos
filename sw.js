@@ -1,5 +1,5 @@
 /* Service worker: red primero (siempre actualizado), copia para offline y notificaciones push */
-const CACHE_NAME = 'barberia-turnos-v147-professional-turn-details';;
+const CACHE_NAME = 'barberia-turnos-v148-flaticon-contact-icons';;
 const APP_SHELL = [
   '/',
   '/index.html',

@@ -3252,3 +3252,17 @@ html:has(.dash-body)::-webkit-scrollbar-button { display: none; width: 0; height
   #turn-detail-dialog .turn-detail-contact{padding-left:12px!important;padding-right:12px!important}
   #turn-detail-dialog .turn-detail-actions{padding:10px 12px 12px!important}
 }
+
+
+/* Iconografía de contacto: recursos de Flaticon con contraste y proporciones consistentes. */
+#turn-detail-dialog .turn-detail-quick-btn{align-content:center;justify-items:center;gap:6px;min-height:64px}
+#turn-detail-dialog .turn-detail-action-icon{display:block;width:25px;height:25px;object-fit:contain;flex:none}
+#turn-detail-dialog .turn-detail-quick-btn:not(.is-wa){background:#edf3f8!important;color:#244b69!important}
+#turn-detail-dialog .turn-detail-quick-btn:not(.is-wa) .turn-detail-action-icon{filter:brightness(0) saturate(100%) invert(24%) sepia(18%) saturate(1281%) hue-rotate(163deg) brightness(93%) contrast(91%)}
+#turn-detail-dialog .turn-detail-quick-btn.is-wa{background:#20b85a!important;color:#fff!important}
+#turn-detail-dialog .turn-detail-quick-btn.is-wa:hover{background:#169b49!important;color:#fff!important}
+#turn-detail-dialog .turn-detail-quick-btn.is-wa .turn-detail-action-icon{filter:brightness(0) invert(1)}
+#turn-detail-dialog .turn-detail-phone-icon{display:grid;place-items:center}
+#turn-detail-dialog .turn-detail-phone-image{width:20px;height:20px;object-fit:contain;filter:brightness(0) saturate(100%) invert(24%) sepia(18%) saturate(1281%) hue-rotate(163deg) brightness(93%) contrast(91%)}
+#turn-detail-dialog .turn-detail-icon-credit{grid-column:1/-1;display:block;text-align:right;margin-top:-2px;color:var(--color-fg-muted);font-size:9px;line-height:1.2}
+#turn-detail-dialog .turn-detail-icon-credit a{color:inherit;text-decoration:underline;text-underline-offset:2px}
