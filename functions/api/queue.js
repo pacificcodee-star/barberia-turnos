@@ -694,18 +694,34 @@ async function handleQueuePost(context) {
     // La duración oficial siempre sale de la configuración del negocio, no del navegador.
     const duration = serviceDuration(service, configuredService.duration, config);
     const barber = state.barbers[barberId] || null;
-    const todayKey = businessParts().dateKey;
-    const date = /^\d{4}-\d{2}-\d{2}$/.test(String(body.date || '')) ? String(body.date) : todayKey;
-    if (date !== todayKey) return json({ error: 'Solo puedes sacar turnos para hoy.' }, 400);
+    const calendarToday = businessParts().dateKey;
+    const date = businessDateForTimestamp(config, Date.now());
+    const requestedDate = /^\d{4}-\d{2}-\d{2}$/.test(String(body.date || '')) ? String(body.date) : calendarToday;
+    if (requestedDate !== calendarToday && requestedDate !== date) return json({ error: 'Solo puedes sacar turnos para hoy.' }, 400);
     const slots = availableSlots(barber, duration, config, date);
     const day = businessParts(new Date(date + 'T12:00:00-05:00')).day;
+    const schedule = scheduleForDate(config, date);
     const blocks = (await readUnavailability(env)).entries.filter((entry) => {
       if (entry.barberId !== barberId) return false;
-      return entry.date ? entry.date === date : Number(entry.day) === day;
+      return entry.date ? (entry.date === date || entry.date === calendarToday) : Number(entry.day) === day;
     });
+    const blockRange = (entry) => {
+      let start = timeToMinutes(entry.start);
+      let end = timeToMinutes(entry.end);
+      if (schedule && schedule.close > 1440) {
+        if (start < schedule.open) start += 1440;
+        if (end < schedule.open || end <= start) end += 1440;
+      } else if (end <= start) {
+        end += 1440;
+      }
+      return { start, end };
+    };
     const available = slots.filter((slot) => {
       const end = slot.minutes + duration;
-      return !blocks.some((entry) => slot.minutes < timeToMinutes(entry.end) && end > timeToMinutes(entry.start));
+      return !blocks.some((entry) => {
+        const range = blockRange(entry);
+        return slot.minutes < range.end && end > range.start;
+      });
     });
     return json({ date, slots: available, duration }, 200);
   }
@@ -779,7 +795,7 @@ async function handleQueuePost(context) {
     const barber = ensureBarber(state, barberId);
     const slotDate = Number.isFinite(requestedAt) ? businessParts(new Date(requestedAt)).dateKey : '';
     const slotBusinessDate = Number.isFinite(requestedAt) ? businessDateForTimestamp(config, requestedAt) : '';
-    if (!staff && slotBusinessDate !== businessParts().dateKey) return json({ error: 'Solo puedes sacar turnos para hoy.' }, 400);
+    if (!staff && slotBusinessDate !== businessDateForTimestamp(config, Date.now())) return json({ error: 'Solo puedes sacar turnos para hoy.' }, 400);
     if (staff && slotBusinessDate && slotBusinessDate < businessParts().dateKey) return json({ error: 'Esa fecha ya pasó. Elige otra.' }, 400);
     let slot = null;
     if (Number.isFinite(requestedAt)) {
