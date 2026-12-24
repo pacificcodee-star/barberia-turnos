@@ -1152,7 +1152,7 @@
         add({kind:'current',status:'confirmed',statusLabel:approaching?'Confirmada · llamada':'Confirmada · atendiendo',
           barberId:b.id,barberName:b.name,number:bs.currentNumber,name:String(bs.currentName+' '+(bs.currentLastName||'')).trim()||'Cliente',
           phone:bs.currentPhone||'',service:bs.currentService||'Servicio por definir',duration:bs.currentDuration||0,
-          code:bs.currentCode||'',at:bs.currentStartedAt||bs.approachAt||new Date().toISOString(),barberWhatsapp:b.whatsapp||''});
+          code:bs.currentCode||'',currentStatus:bs.currentStatus||'',at:bs.currentStartedAt||bs.approachAt||new Date().toISOString(),barberWhatsapp:b.whatsapp||''});
       }
       bs.waiting.forEach(function(item,index){
         add({kind:'waiting',status:item.confirmed?'confirmed':'waiting',statusLabel:item.confirmed?'Confirmada':'Pendiente',
@@ -1283,7 +1283,7 @@
     var phoneValue=document.createElement('strong');phoneValue.textContent=row.phone?String(row.phone).replace(/^\\s*\\+57\\s*/, '').trim():'No registrado';
     phoneInfo.appendChild(phoneLabel);phoneInfo.appendChild(phoneValue);phone.appendChild(phoneIcon);phone.appendChild(phoneInfo);contact.appendChild(phone);box.appendChild(contact);
     var actionWrap=document.createElement('div');actionWrap.className='turn-detail-actions';
-    var specs=row.kind==='waiting'?(row.confirmed?[['close-attended','Asistió','btn-ghost'],['close-noshow','No asistió','btn-danger-ghost'],['cancel','Cancelar','btn-danger-ghost']]:[['staff-confirm','Confirmar asistencia','btn-primary'],['close-attended','Asistió','btn-ghost'],['close-noshow','No asistió','btn-danger-ghost'],['cancel','Cancelar','btn-danger-ghost']]):row.kind==='current'?[['attend','Atender','btn-ghost'],['finish','Terminar','btn-ghost'],['cancel','Cancelar','btn-danger-ghost']]:((row.kind==='sale'||row.kind==='noshow'||row.kind==='history')?[...(row.status==='noshow'?[['set-attendance','Cambiar a asistió','btn-primary']]:[['set-no-show','Cambiar a no asistió','btn-danger-ghost']])]:[]);
+    var specs=row.kind==='waiting'?(row.confirmed?[['close-attended','Asistió','btn-ghost'],['close-noshow','No asistió','btn-danger-ghost'],['cancel','Cancelar','btn-danger-ghost']]:[['staff-confirm','Confirmar asistencia','btn-primary'],['close-attended','Asistió','btn-ghost'],['close-noshow','No asistió','btn-danger-ghost'],['cancel','Cancelar','btn-danger-ghost']]):row.kind==='current'?(row.currentStatus==='atendiendo'?[['finish','Terminar','btn-primary'],['cancel','Cancelar','btn-danger-ghost']]:[['attend','Atender','btn-primary'],['cancel','Cancelar','btn-danger-ghost']]):((row.kind==='sale'||row.kind==='noshow'||row.kind==='history')?[...(row.status==='noshow'?[['set-attendance','Cambiar a asistió','btn-primary']]:[['set-no-show','Cambiar a no asistió','btn-danger-ghost']])]:[]);
     specs.forEach(function(spec){var b=turnActionButton(spec[0],row,spec[1],spec[2]);b.addEventListener('click',async function(){if(spec[0]==='cancel'&&!window.confirm('¿Cancelar este turno?'))return;if(spec[0]==='close-noshow'&&!window.confirm('¿Marcar que el cliente no asistió?'))return;if(spec[0]==='close-attended'&&!window.confirm('¿Marcar que el cliente asistió y finalizar su turno?'))return;if(spec[0]==='set-attendance'&&!window.confirm('¿Corregir el registro y marcar este turno como asistido?'))return;if(spec[0]==='set-no-show'&&!window.confirm('¿Corregir el registro y marcar este turno como no asistido?'))return;var action=spec[0];if(action==='close-attended'||action==='close-noshow'){b.dataset.attended=action==='close-attended'?'1':'0';action='close';}if(action==='set-attendance'||action==='set-no-show'){b.dataset.attended=action==='set-attendance'?'1':'0';action='set-attendance';}var ok=await handleTurnAction(action,row.barberId,row.code,b);if(ok&&d.open)d.close();});actionWrap.appendChild(b);});
     var del=turnDeleteButton(row);del.classList.add('btn','btn-danger-ghost','btn-small');del.setAttribute('aria-label','Eliminar turno');del.title='Eliminar turno';
     del.addEventListener('click',async function(){if(!window.confirm('¿Eliminar definitivamente este turno del calendario?'))return;var ok=await handleTurnAction('delete',row.barberId,row.code,del);if(ok&&d.open)d.close();});
@@ -1426,6 +1426,9 @@
   }
 
   async function handleTurnAction(action, barberId, code, btn) {
+    // Los nombres visuales del calendario se normalizan a las acciones reales de la API.
+    if (action === 'finish') action = 'done';
+    if (action === 'call') action = 'next';
     if (busy) return;
     busy = true;
     setBusy(btn, true);
