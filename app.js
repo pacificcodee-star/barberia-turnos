@@ -584,6 +584,18 @@
     var savedTurn = savedBarber && Array.isArray(savedBarber.waiting)
       ? savedBarber.waiting.find(function (item) { return cleanCode(item.code) === cleanCode(code); })
       : null;
+    if (!savedTurn && savedBarber && cleanCode(savedBarber.currentCode) === cleanCode(code) && savedBarber.currentNumber > 0) {
+      savedTurn = {
+        number: savedBarber.currentNumber,
+        name: savedBarber.currentName,
+        lastName: savedBarber.currentLastName,
+        phone: savedBarber.currentPhone,
+        service: savedBarber.currentService,
+        duration: savedBarber.currentDuration,
+        code: savedBarber.currentCode,
+        joinedAt: new Date().toISOString()
+      };
+    }
     if (!savedTurn) throw new Error('El servidor no confirmó el guardado del turno. Intenta nuevamente.');
     return { state: state, turn: savedTurn };
   }
