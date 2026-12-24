@@ -1096,8 +1096,29 @@
     });
   }
 
-  function readScheduleForm() {
-    var rows = document.querySelectorAll('#schedule-days .schedule-row');
+  function renderBarberScheduleForm(schedule) {
+    var wrap = $('barber-schedule-days');
+    if (!wrap) return;
+    var source = schedule && Array.isArray(schedule.days) ? schedule : (config.schedule || { days: [] });
+    wrap.innerHTML = '';
+    DAY_NAMES.forEach(function (item) {
+      var entry = (source.days || []).filter(function (day) { return day && Number(day.day) === item.day; })[0] || { open: '09:00', close: '20:00', closed: false };
+      var row = document.createElement('div'); row.className = 'schedule-row'; row.dataset.day = String(item.day);
+      var name = document.createElement('span'); name.className = 'schedule-day'; name.textContent = item.long;
+      var open = document.createElement('input'); open.className = 'input'; open.type = 'time'; open.value = entry.open || '09:00'; open.setAttribute('data-open', ''); open.setAttribute('aria-label', 'Hora de apertura del ' + item.long.toLowerCase());
+      var close = document.createElement('input'); close.className = 'input'; close.type = 'time'; close.value = entry.close || '20:00'; close.setAttribute('data-close', ''); close.setAttribute('aria-label', 'Hora de cierre del ' + item.long.toLowerCase());
+      var label = document.createElement('label'); label.className = 'schedule-closed';
+      var closed = document.createElement('input'); closed.type = 'checkbox'; closed.checked = entry.closed === true; closed.setAttribute('data-closed', ''); closed.setAttribute('aria-label', 'Cerrado el ' + item.long.toLowerCase());
+      var text = document.createElement('span'); text.textContent = 'Cerrado'; label.appendChild(closed); label.appendChild(text);
+      function applyClosed() { open.disabled = closed.checked; close.disabled = closed.checked; row.classList.toggle('is-closed', closed.checked); }
+      closed.addEventListener('change', applyClosed); applyClosed();
+      row.appendChild(name); row.appendChild(open); row.appendChild(close); row.appendChild(label); wrap.appendChild(row);
+    });
+  }
+
+  function readScheduleForm(containerId) {
+    var target = containerId || 'schedule-days';
+    var rows = document.querySelectorAll('#' + target + ' .schedule-row');
     var days = [];
     for (var i = 0; i < rows.length; i++) {
       var row = rows[i];
@@ -2590,6 +2611,7 @@
     $('barber-whatsapp-instance').value = b.whatsappInstance || '';
     setBarberPhoto(b.photo || '');
     $('barber-active').checked = b.active !== false;
+    renderBarberScheduleForm(b.schedule || config.schedule);
     var access = userForBarber(id);
     $('barber-username').value = access ? access.username : '';
     $('barber-password').value = '';
@@ -2611,6 +2633,7 @@
     $('barber-id').value = '';
     setBarberPhoto('');
     $('barber-active').checked = true;
+    renderBarberScheduleForm(config.schedule);
     $('barber-whatsapp').value = '';
     $('barber-whatsapp-instance').value = '';
     $('barber-username').value = '';
@@ -2930,7 +2953,8 @@
         photo: $('barber-photo').value.trim(),
         whatsapp: whatsapp,
         whatsappInstance: whatsappInstance,
-        active: $('barber-active').checked
+        active: $('barber-active').checked,
+        schedule: readScheduleForm('barber-schedule-days')
       };
       if (existing) next[next.indexOf(existing)] = barber;
       else next.push(barber);
