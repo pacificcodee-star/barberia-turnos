@@ -597,6 +597,7 @@ export async function onRequestGet(context) {
           code: own ? item.code : '',
           confirmed: item.confirmed === true,
           confirmRequestedAt: own ? (item.confirmRequestedAt || '') : '',
+          scheduledAt: item.scheduledAt || '',
           joinedAt: item.joinedAt
         };
       })
@@ -674,11 +675,47 @@ async function handleQueuePost(context) {
     const duration = serviceDuration(service, body.duration || configured.duration);
     const requestedCode = cleanCode(body.code);
     if (requestedCode) {
-      const alreadyExists = Object.values(state.barbers || {}).some((owner) =>
-        (owner.waiting || []).some((item) => cleanCode(item.code) === requestedCode) ||
-        cleanCode(owner.currentCode) === requestedCode
-      );
-      if (alreadyExists) return json(state, 200);
+      let existingTurn = null;
+      let existingBarberId = '';
+      let existingStatus = 'pendiente';
+      Object.entries(state.barbers || {}).some(([ownerId, owner]) => {
+        const waitingItem = (owner.waiting || []).find((item) => cleanCode(item.code) === requestedCode);
+        if (waitingItem) {
+          existingTurn = waitingItem;
+          existingBarberId = ownerId;
+          return true;
+        }
+        if (cleanCode(owner.currentCode) === requestedCode && owner.currentNumber > 0) {
+          existingStatus = owner.currentStatus === 'atendiendo' ? 'atendiendo' : 'llamado';
+          existingTurn = {
+            number: owner.currentNumber,
+            name: owner.currentName,
+            lastName: owner.currentLastName,
+            phone: owner.currentPhone,
+            service: owner.currentService,
+            duration: owner.currentDuration,
+            code: owner.currentCode,
+            scheduledAt: ''
+          };
+          existingBarberId = ownerId;
+          return true;
+        }
+        return false;
+      });
+      if (existingTurn) {
+        const ownerMeta = (config.barbers || []).find((item) => item.id === existingBarberId) || {};
+        await recordTurn(env, {
+          id: requestedCode, day: state.businessDay, barberId: existingBarberId,
+          barberName: ownerMeta.name || '', number: existingTurn.number,
+          code: requestedCode,
+          client: String((existingTurn.name || '') + ' ' + (existingTurn.lastName || '')).trim(),
+          phone: existingTurn.phone || '', service: existingTurn.service || '',
+          duration: existingTurn.duration || duration,
+          scheduledAt: existingTurn.scheduledAt || '',
+          status: existingStatus, by: staff ? 'equipo' : 'cliente'
+        });
+        return json(state, 200);
+      }
     }
 
     const requestedAt = Date.parse(body.scheduledAt || '');
@@ -736,7 +773,7 @@ async function handleQueuePost(context) {
     await recordTurn(env, {
       id: code, day: state.businessDay, barberId, barberName: joinBarber.name || '',
       number: nextNumber, code, client: String(name + ' ' + lastName).trim(), phone,
-      service, duration, status: 'pendiente', by: staff ? 'equipo' : 'cliente'
+      service, duration, scheduledAt: joinedItem.scheduledAt, status: 'pendiente', by: staff ? 'equipo' : 'cliente'
     });
     const fullClientName = String(name + ' ' + lastName).trim();
     await sendWhatsApp(context, env, phone, turnJoinedMessage({
