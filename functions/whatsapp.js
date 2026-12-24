@@ -131,7 +131,7 @@ function turnJoinedMessage(data) {
     '🔑 Código del turno: *' + (data.code || '') + '*\n' +
     (data.slot ? '📅 Tu cita: *' + data.slot + (data.slotEnd ? ' – ' + data.slotEnd : '') + '*\n' : '') +
     (data.notes ? '📝 Nota: ' + data.notes + '\n' : '') +
-    (data.slot ? '⚠️ *NOTA:* si no llegas a la hora de tu cita, se te aplicará una penalización del 20% del valor del corte.\n\n' : '') +
+    (data.slot ? '⚠️ *IMPORTANTE*\\nTe solicitamos llegar puntualmente a la hora reservada. En caso de no presentarte, se aplicará una penalización equivalente al 20% del valor del servicio.\\n\\n' : '') +
     messageFooter(data);
 }
 
