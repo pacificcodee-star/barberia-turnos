@@ -1186,51 +1186,55 @@
   }
   function showTurnDetails(row){
     var d=$('turn-detail-dialog');if(!d)return;
-    var title=(row.name||'Cliente')+' · #'+(row.number||'—');
-    setText('turn-detail-title',title);
     var box=$('turn-detail-content');box.innerHTML='';
     var date=new Date(row.at||'');
     var dateLabel=Number.isNaN(date.getTime())?'—':new Intl.DateTimeFormat('es-CO',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'America/Bogota'}).format(date);
-    var status=document.createElement('div');status.className='turn-detail-status turn-detail-status-'+String(row.status||'waiting');
-    var statusDot=document.createElement('span');statusDot.className='turn-detail-status-dot';status.appendChild(statusDot);
-    var statusText=document.createElement('strong');statusText.textContent=row.statusLabel||'Pendiente';status.appendChild(statusText);
-    box.appendChild(status);
-    var summary=document.createElement('section');summary.className='turn-detail-summary';
-    var avatar=document.createElement('span');avatar.className='turn-detail-avatar';
-    avatar.textContent=String(row.name||'C').trim().charAt(0).toUpperCase()||'C';
+    var rangeLabel=turnTimeLabel(row.at);
+    var duration=serviceDuration(row.service,row.duration);
+    var statusKey=String(row.status||'waiting').toLowerCase();
+    var status=document.createElement('span');status.className='turn-detail-status turn-detail-status-'+statusKey;status.textContent=row.statusLabel||'Pendiente';
+    var hero=document.createElement('section');hero.className='turn-detail-hero turn-detail-tone-'+statusKey;
+    var avatar=document.createElement('span');avatar.className='turn-detail-avatar';avatar.textContent=String(row.name||'C').trim().charAt(0).toUpperCase()||'C';
     var identity=document.createElement('div');identity.className='turn-detail-identity';
-    var client=document.createElement('strong');client.textContent=row.name||'Cliente';
-    var sub=document.createElement('span');sub.textContent=row.code?'Código '+row.code:'Turno #'+(row.number||'—');
-    identity.appendChild(client);identity.appendChild(sub);summary.appendChild(avatar);summary.appendChild(identity);box.appendChild(summary);
+    identity.appendChild(status);
+    var client=document.createElement('strong');client.className='turn-detail-client';client.textContent=row.name||'Cliente';
+    var when=document.createElement('span');when.className='turn-detail-when';when.textContent=rangeLabel+' · '+dateLabel;
+    var code=document.createElement('small');code.className='turn-detail-code';code.textContent=row.code?'Código '+row.code:'Turno #'+(row.number||'—');
+    identity.appendChild(client);identity.appendChild(when);identity.appendChild(code);
+    hero.appendChild(avatar);hero.appendChild(identity);box.appendChild(hero);
+    var quick=document.createElement('nav');quick.className='turn-detail-quick';quick.setAttribute('aria-label','Acciones de contacto');
+    if(row.phone){
+      var call=document.createElement('a');call.className='turn-detail-quick-btn';call.href='tel:'+String(row.phone).replace(/[^+\\d]/g,'');call.innerHTML='<span aria-hidden="true">☎</span><strong>Llamar</strong>';quick.appendChild(call);
+      var wa=document.createElement('a');wa.className='turn-detail-quick-btn is-wa';wa.href=whatsappHref(row.phone);wa.target='_blank';wa.rel='noopener';wa.innerHTML='<span aria-hidden="true">◉</span><strong>WhatsApp</strong>';quick.appendChild(wa);
+    }
+    box.appendChild(quick);
     var section=document.createElement('section');section.className='turn-detail-section';
     var heading=document.createElement('h3');heading.textContent='Información del turno';section.appendChild(heading);
     var details=[
-      ['Fecha',dateLabel,'calendar'],
-      ['Hora',turnTimeLabel(row.at),'clock'],
-      ['Barbero',row.barberName||'—','user'],
-      ['Servicio',row.service||'—','scissors'],
-      ['Duración',serviceDuration(row.service,row.duration)+' minutos','timer']
+      ['Fecha',dateLabel,'▦'],
+      ['Duración',duration+' minutos','◷'],
+      ['Barbero',row.barberName||'—','♙'],
+      ['Servicio',row.service||'—','✂']
     ];
-    if(row.price!==undefined&&row.price!==null)details.push(['Valor',money(row.price),'wallet']);
-    if(row.notes)details.push(['Observaciones',row.notes,'message']);
+    if(row.price!==undefined&&row.price!==null)details.push(['Valor',money(row.price),'$']);
+    if(row.notes)details.push(['Observaciones',row.notes,'✎']);
+    var grid=document.createElement('div');grid.className='turn-detail-grid';
     details.forEach(function(item){
-      var line=document.createElement('div');line.className='turn-detail-row';
-      var label=document.createElement('span');label.textContent=item[0];
-      var value=document.createElement('strong');value.textContent=String(item[1]);
-      line.appendChild(label);line.appendChild(value);section.appendChild(line);
+      var tile=document.createElement('div');tile.className='turn-detail-tile';
+      var icon=document.createElement('span');icon.className='turn-detail-tile-icon';icon.textContent=item[2];
+      var label=document.createElement('span');label.className='turn-detail-label';label.textContent=item[0];
+      var value=document.createElement('strong');value.className='turn-detail-value';value.textContent=String(item[1]);
+      tile.appendChild(icon);tile.appendChild(label);tile.appendChild(value);grid.appendChild(tile);
     });
-    box.appendChild(section);
+    section.appendChild(grid);box.appendChild(section);
     var contact=document.createElement('section');contact.className='turn-detail-contact';
-    var contactTitle=document.createElement('h3');contactTitle.textContent='Datos de contacto';contact.appendChild(contactTitle);
+    var contactHead=document.createElement('h3');contactHead.textContent='Datos de contacto';contact.appendChild(contactHead);
     var phone=document.createElement('div');phone.className='turn-detail-phone';
+    var phoneIcon=document.createElement('span');phoneIcon.className='turn-detail-phone-icon';phoneIcon.textContent='☎';
     var phoneInfo=document.createElement('div');phoneInfo.className='turn-detail-phone-info';
-    var phoneLabel=document.createElement('span');phoneLabel.textContent='WhatsApp';
+    var phoneLabel=document.createElement('span');phoneLabel.textContent='Teléfono';
     var phoneValue=document.createElement('strong');phoneValue.textContent=row.phone||'No registrado';
-    phoneInfo.appendChild(phoneLabel);phoneInfo.appendChild(phoneValue);phone.appendChild(phoneInfo);
-    if(row.phone){
-      var wa=document.createElement('a');wa.className='btn btn-ghost btn-small';wa.href=whatsappHref(row.phone);wa.target='_blank';wa.rel='noopener';wa.textContent='Abrir WhatsApp';phone.appendChild(wa);
-    }
-    contact.appendChild(phone);box.appendChild(contact);
+    phoneInfo.appendChild(phoneLabel);phoneInfo.appendChild(phoneValue);phone.appendChild(phoneIcon);phone.appendChild(phoneInfo);contact.appendChild(phone);box.appendChild(contact);
     if(row.kind==='waiting'||row.kind==='current'||row.kind==='sale'){
       var actionWrap=document.createElement('div');actionWrap.className='turn-detail-actions';
       var specs=row.kind==='waiting'?[['close-attended','Asistió','btn-ghost'],['close-noshow','No asistió','btn-danger-ghost'],['cancel','Cancelar','btn-danger-ghost']]:row.kind==='current'?[['attend','Atender','btn-ghost'],['finish','Terminar','btn-ghost'],['cancel','Cancelar','btn-danger-ghost']]:[];
