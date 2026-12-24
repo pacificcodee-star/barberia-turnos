@@ -78,11 +78,13 @@
     document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
 
     navigator.serviceWorker.addEventListener('controllerchange', function () {
-      // Cuando se activa una versión nueva, recargar también sin exigir
-      // que el usuario pulse el aviso; así no queda visible el HTML anterior.
+      // No recargar automáticamente: el cliente puede estar en medio de una reserva.
+      // La actualización queda disponible en el aviso y solo se aplica si el usuario
+      // pulsa explícitamente "Actualizar".
       if (!hadController || reloading) return;
-      reloading = true;
-      window.location.reload();
+      pendingWorker = null;
+      updateReady = true;
+      showUpdate();
     });
   }
 
