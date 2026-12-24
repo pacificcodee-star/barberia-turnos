@@ -753,10 +753,9 @@
       // El cliente puede elegir al barbero y reservar una hora futura de hoy.
       // Los horarios ocupados o bloqueados se filtran en la lista de horas.
       var available = true;
-      var availabilityText = windowInfo.blocked
-        ? 'Disponible desde ' + barberAvailabilityText(b.id).replace('hasta las ', '')
-        : (closedNow ? 'Reservas por horario'
-          : (isBusy ? 'Ocupado ahora · reserva una hora' : 'Disponible'));
+      var availabilityText = windowInfo.blocked || isBusy
+        ? 'Ocupado ahora · horarios futuros'
+        : (closedNow ? 'Reservas por horario' : 'Disponible');
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'barber-card';
