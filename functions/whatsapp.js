@@ -167,18 +167,13 @@ function turnRenewedMessage(data) {
 }
 
 function turnApproachMessage(data) {
-  return '💈 *ASISTENCIA CONFIRMADA*\n\n' +
-    '✅ ¡Gracias por confirmar!\n\n' +
-    '📍 Ya puedes acercarte a *' + businessNameOf(data) + '*:\n' +
-    (data.address || 'la barbería') + '\n\n' +
-    '💈 Te atenderá: *' + (data.barber || 'tu barbero') + '*\n' +
-    '✂️ Servicio: *' + (data.service || 'por definir') + '*\n' +
-    (data.number ? '🔢 Turno: *#' + data.number + '*\n' : '') +
-    (data.code ? '🔑 Código: *' + data.code + '*\n' : '') +
-    '\n¡Te esperamos! 🙌\n\n' +
-    messageFooter(data);
+  return '💈 *ASISTENCIA CONFIRMADA*\\n\\n' +
+    '¡Hola, ' + (data.name || 'cliente') + '!\\n\\n' +
+    'Tu asistencia ha sido confirmada correctamente.\\n\\n' +
+    'Te esperamos en *' + businessNameOf(data) + '* para brindarte una excelente experiencia.\\n\\n' +
+    (data.address ? '📍 ' + data.address + '\\n\\n' : '') +
+    '_¡Gracias por confiar en nosotros!_';
 }
-
 function turnConfirmRequestMessage(data) {
   return '💈 *CONFIRMACIÓN DE ASISTENCIA*\n\n' +
     '¡Hola, ' + (data.name || 'cliente') + '!\n\n' +
