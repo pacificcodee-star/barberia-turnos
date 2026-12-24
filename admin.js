@@ -231,8 +231,9 @@
   function serviceDuration(service, explicit) {
     var n = toInt(explicit);
     if (n > 0) return Math.min(n, 180);
-    for (var i = 0; i < config.services.length; i++) {
-      if (config.services[i].name === String(service || '').trim()) return toInt(config.services[i].duration) || 15;
+    var services = Array.isArray(config.services) ? config.services : [];
+    for (var i = 0; i < services.length; i++) {
+      if (services[i].name === String(service || '').trim()) return toInt(services[i].duration) || 15;
     }
     return 15;
   }
@@ -1223,18 +1224,32 @@
       ?weekStart.getUTCDate()+' – '+new Intl.DateTimeFormat('es-CO',{day:'numeric',month:'long',year:'numeric',timeZone:'America/Bogota'}).format(weekEnd)
       :new Intl.DateTimeFormat('es-CO',{day:'numeric',month:'short',timeZone:'America/Bogota'}).format(weekStart)+' – '+new Intl.DateTimeFormat('es-CO',{day:'numeric',month:'short',year:'numeric',timeZone:'America/Bogota'}).format(weekEnd);
     setText('turn-calendar-date',weekLabel);setText('turns-week-count',weekRows.length+(weekRows.length===1?' turno esta semana':' turnos esta semana'));
-    var schedule=(config.schedule&&Array.isArray(config.schedule.days))?config.schedule.days:[];
+    // El rango horario debe incluir también turnos ya reservados, aunque el horario
+    // del negocio haya cambiado o el día esté marcado como cerrado actualmente.
     var opens=[],closes=[];
-    days.forEach(function(key){var d=scheduleDay(dateFromKey(key).getUTCDay());if(d&&!d.closed){opens.push(timeToMinutes(d.open));closes.push(timeToMinutes(d.close));}});
+    days.forEach(function(key){
+      var d=scheduleDay(dateFromKey(key).getUTCDay());
+      if(d&&!d.closed){
+        var op=timeToMinutes(d.open||'07:00'),cl=timeToMinutes(d.close||'22:00');
+        if(Number.isFinite(op)&&Number.isFinite(cl)&&cl>op){opens.push(op);closes.push(cl);}
+      }
+    });
+    weekRows.forEach(function(r){
+      var start=businessParts(r.at).minutes;
+      if(!Number.isFinite(start)||start<0||start>=1440)return;
+      var end=Math.min(1440,start+Math.max(15,serviceDuration(r.service,r.duration)||30));
+      opens.push(start);closes.push(end);
+    });
     var hourStart=opens.length?Math.floor(Math.min.apply(Math,opens)/60):7;
     var hourEnd=closes.length?Math.ceil(Math.max.apply(Math,closes)/60):22;
-    hourStart=Math.max(0,Math.min(23,hourStart));hourEnd=Math.max(hourStart+1,Math.min(24,hourEnd));
+    hourStart=Math.max(0,Math.min(23,hourStart));
+    hourEnd=Math.max(hourStart+1,Math.min(24,hourEnd));
     var pxPerMinute=64/30,totalHeight=(hourEnd-hourStart)*60*pxPerMinute;
     cal.style.setProperty('--days','7');cal.style.setProperty('--slot-h','64px');cal.style.setProperty('--body-h',totalHeight+'px');
     var head=document.createElement('div');head.className='cal-head';
     var corner=document.createElement('div');corner.className='cal-corner';corner.textContent='◷';head.appendChild(corner);
     days.forEach(function(key){var date=dateFromKey(key),items=weekRows.filter(function(r){return dateKey(r.at)===key;});
-      var a=document.createElement('button');a.type='button';a.className='cal-day-head'+(key===dateKey(new Date())?' is-today':'')+(date.getUTCDay()===0||date.getUTCDay()===6?' is-weekend':'');
+      var a=document.createElement('button');a.type='button';a.className='cal-day-head'+(key===dateKey(new Date())?' is-today':'')+(key===selectedTurnDate?' is-selected':'')+(date.getUTCDay()===0||date.getUTCDay()===6?' is-weekend':'');
       a.dataset.date=key;
       var dow=document.createElement('span');dow.className='cal-dow';dow.textContent=new Intl.DateTimeFormat('es-CO',{weekday:'short',timeZone:'America/Bogota'}).format(date).replace('.','');
       var num=document.createElement('span');num.className='cal-num';num.textContent=String(date.getUTCDate());
@@ -1246,8 +1261,8 @@
     var times=document.createElement('div');times.className='cal-times';
     for(var hr=hourStart;hr<hrEnd;hr++){var t=document.createElement('div');t.className='cal-time';t.style.height=(64*2)+'px';var ts=document.createElement('span');ts.textContent=(hr%12||12)+(hr>=12?' p. m.':' a. m.');t.appendChild(ts);times.appendChild(t);}body.appendChild(times);
     days.forEach(function(key){
-      var date=dateFromKey(key),dayItems=weekRows.filter(function(r){return dateKey(r.at)===key;}).map(function(r){var dt=new Date(r.at),parts=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'America/Bogota'}).format(dt).split(':');var mins=Number(parts[0])*60+Number(parts[1]);return Object.assign({},r,{_start:mins,_end:mins+Math.max(15,serviceDuration(r.service,r.duration)||30)});}).filter(function(r){return r._start>=hourStart*60&&r._start<hourEnd*60;}).sort(function(a,b){return a._start-b._start;});
-      var col=document.createElement('div');col.className='cal-col'+(key===dateKey(new Date())?' is-today':'')+(date.getUTCDay()===0||date.getUTCDay()===6?' is-weekend':'');col.dataset.date=key;
+      var date=dateFromKey(key),dayItems=weekRows.filter(function(r){return dateKey(r.at)===key;}).map(function(r){var mins=businessParts(r.at).minutes;return Object.assign({},r,{_start:mins,_end:mins+Math.max(15,serviceDuration(r.service,r.duration)||30)});}).filter(function(r){return r._start>=hourStart*60&&r._start<hourEnd*60;}).sort(function(a,b){return a._start-b._start;});
+      var col=document.createElement('div');col.className='cal-col'+(key===dateKey(new Date())?' is-today':'')+(key===selectedTurnDate?' is-selected':'')+(date.getUTCDay()===0||date.getUTCDay()===6?' is-weekend':'');col.dataset.date=key;
       var slots=document.createElement('div');slots.className='cal-slots';slots.dataset.date=key;slots.dataset.start=String(hourStart*60);slots.dataset.px=String(pxPerMinute);
       for(var minute=hourStart*60;minute<hrEnd*60;minute+=30){var slot=document.createElement('div');slot.className='cal-slot'+((minute%60)!==0?' is-half':'');slot.style.height=(64)+'px';var slotTime=document.createElement('span');slotTime.textContent=String(Math.floor(minute/60)%12||12)+':'+String(minute%60).padStart(2,'0')+(minute>=720?' p. m.':' a. m.');slot.appendChild(slotTime);slots.appendChild(slot);}
       col.appendChild(slots);
@@ -2036,8 +2051,12 @@
       renderDistribution();
       loadTurnHistory();
     } catch (err) {
-      console.error('No se pudo renderizar el módulo ' + name, err);
-      showGlobalError('No se pudo actualizar una parte del módulo. Actualiza la página e intenta de nuevo.');
+      console.error('Error al renderizar el módulo ' + name, err);
+      if (name === 'turnos') {
+        setText('turns-error', 'No se pudo mostrar el calendario: ' + (err && err.message ? err.message : 'error inesperado.'));
+      } else {
+        showGlobalError('No se pudo cargar el módulo ' + name + '. Revisa la consola para ver el detalle.');
+      }
     }
   }
 
@@ -2052,7 +2071,11 @@
       renderTopServices();
       renderDistribution();
     } else if (currentModule === 'turnos') {
-      renderTurnos();
+      try { renderTurnos(); }
+      catch (err) {
+        console.error('Error al actualizar el calendario de turnos', err);
+        setText('turns-error', 'No se pudo actualizar el calendario: ' + (err && err.message ? err.message : 'error inesperado.'));
+      }
     } else if (currentModule === 'reportes') {
       renderReports();
     }
@@ -2730,7 +2753,13 @@
         var eventCard=e.target.closest?e.target.closest('[data-turn-event]'):null;
         if(eventCard){if(eventCard._turnRow)showTurnDetails(eventCard._turnRow);return;}
         var dayHead=e.target.closest?e.target.closest('.cal-day-head[data-date]'):null;
-        if(dayHead){selectedTurnDate=dayHead.dataset.date;renderTurnos();return;}
+        if(dayHead){
+          selectedTurnDate=dayHead.dataset.date;
+          renderTurnos();
+          var activeDay=$('turn-calendar').querySelector('.cal-day-head.is-selected');
+          if(activeDay)activeDay.scrollIntoView({block:'nearest',inline:'nearest',behavior:'smooth'});
+          return;
+        }
         var area=e.target.closest?e.target.closest('.cal-slots[data-date]'):null;
         if(area){var rect=area.getBoundingClientRect(),y=Math.max(0,Math.min(rect.height,e.clientY-rect.top));
           var minute=Number(area.dataset.start)+Math.round((y/Number(area.dataset.px))/5)*5;openTurnCreateAt(area.dataset.date,minute);}
