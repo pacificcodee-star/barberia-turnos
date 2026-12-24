@@ -3306,14 +3306,27 @@ html:has(.dash-body)::-webkit-scrollbar-button { display: none; width: 0; height
 #turn-detail-dialog .turn-detail-quick-btn.is-wa strong{color:#168b49!important}
 
 
-/* Navegación entre pasos del flujo de toma de turno */
+/* Navegación entre pasos: flecha ligera, sin marco y con respuesta animada al toque. */
 .step-navigation{display:flex;align-items:center;justify-content:flex-end;gap:10px}
-.step-back{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 18px;border:1px solid var(--color-border-strong);background:var(--color-surface);color:var(--color-fg);font-weight:700}
-.step-back:hover{background:var(--color-surface-2);border-color:var(--color-accent);color:var(--color-fg)}
-.step-back span[aria-hidden="true"]{font-size:1.25rem;line-height:1}
+.step-back{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  min-height:44px;padding:0 4px;border:0;border-radius:8px;
+  background:transparent;color:var(--color-fg-muted);font:inherit;font-weight:700;
+  cursor:pointer;transition:color .18s ease,transform .18s ease;
+  -webkit-tap-highlight-color:transparent;
+}
+.step-back:hover,.step-back:focus-visible{color:var(--color-accent)}
+.step-back:focus-visible{outline:2px solid var(--color-accent);outline-offset:4px}
+.step-back:active{transform:scale(.93);color:var(--color-accent)}
+.step-back-arrow{display:inline-block;font-size:1.3rem;line-height:1;transition:transform .2s ease}
+.step-back:hover .step-back-arrow{transform:translateX(-4px)}
+.step-back:active .step-back-arrow{transform:translateX(-7px) scale(1.08)}
 .step-back-top{display:flex;justify-content:flex-start;margin:0 0 14px}
+@media(prefers-reduced-motion:reduce){
+  .step-back,.step-back-arrow{transition:none}
+}
 @media(max-width:560px){
-  .step-navigation{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);width:100%}
-  .step-navigation .btn{width:100%;min-width:0}
+  .step-navigation{display:grid;grid-template-columns:auto minmax(0,1.5fr);align-items:center;width:100%}
+  .step-navigation .step-next{width:100%;min-width:0}
   .step-back-top .step-back{width:auto}
 }
