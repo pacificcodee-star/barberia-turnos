@@ -143,6 +143,10 @@
             <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><path d="M3 6.5h14M3 10h14M3 13.5h9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="15" cy="13.5" r="2.5" stroke="currentColor" stroke-width="1.5"/></svg>
             <span>Servicios</span>
           </button>
+          <button type="button" class="dash-nav-item" data-module="clientes" data-role="business">
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="3" stroke="currentColor" stroke-width="1.5"/><path d="M2.5 17c0-3 2-5 4.5-5s4.5 2 4.5 5M14 6a2.5 2.5 0 0 1 0 5M14 13c2.1.2 3.5 1.5 3.5 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            <span>Clientes</span>
+          </button>
         </div>
         <div class="dash-nav-section">
           <p class="dash-nav-title">Negocio</p>
@@ -153,6 +157,18 @@
           <button type="button" class="dash-nav-item" data-module="reportes">
             <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><path d="M4 16V9M8 16V4M12 16v-6M16 16V7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
             <span>Reportes</span>
+          </button>
+          <button type="button" class="dash-nav-item" data-module="finanzas" data-role="business">
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><rect x="2.5" y="4" width="15" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M2.5 8h15M6 12h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            <span>Finanzas</span>
+          </button>
+          <button type="button" class="dash-nav-item" data-module="fidelizacion" data-role="business">
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><path d="m10 2.5 2.3 4.7 5.2.8-3.8 3.7.9 5.2-4.6-2.5-4.6 2.5.9-5.2-3.8-3.7 5.2-.8L10 2.5Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
+            <span>Fidelización</span>
+          </button>
+          <button type="button" class="dash-nav-item" data-module="auditoria" data-role="business">
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><path d="M5 3h7l3 3v11H5zM12 3v4h3M7.5 10h5M7.5 13h5" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/></svg>
+            <span>Auditoría</span>
           </button>
         </div>
       </nav>
@@ -992,6 +1008,65 @@
             </div>
             <p class="dash-note">Activa los avisos desde la campana del panel. En iPhone, instala la PWA en la pantalla de inicio para recibirlos.</p>
           </div>
+        </article>
+      </section>
+
+      <section class="dash-module" id="module-clientes" data-module-panel="clientes" data-role="business" hidden>
+        <header class="module-head" data-module-head></header>
+        <article class="dash-card">
+          <div class="dash-card-head dash-card-head-wrap"><div><h2 class="dash-card-title">Directorio de clientes</h2><p class="dash-card-desc">Historial de visitas, servicios y valor acumulado de cada cliente.</p></div>
+            <input class="input module-search" id="clients-search" type="search" placeholder="Buscar por nombre o WhatsApp" aria-label="Buscar clientes">
+          </div>
+          <div class="dash-report-summary"><div><span>Clientes registrados</span><strong id="clients-count">0</strong></div><div><span>Visitas completadas</span><strong id="clients-visits">0</strong></div><div><span>Ingresos de clientes</span><strong id="clients-total">$0</strong></div></div>
+          <div class="dash-table-wrap"><table class="dash-table"><thead><tr><th>Cliente</th><th>WhatsApp</th><th>Visitas</th><th>Total gastado</th><th>Última actividad</th></tr></thead><tbody id="clients-rows"><tr><td colspan="5" class="dash-empty-row">Cargando clientes...</td></tr></tbody></table></div>
+          <p class="field-error" id="clients-error" role="alert"></p>
+        </article>
+      </section>
+
+      <section class="dash-module" id="module-finanzas" data-module-panel="finanzas" data-role="business" hidden>
+        <header class="module-head" data-module-head></header>
+        <article class="dash-card">
+          <div class="dash-card-head dash-card-head-wrap"><div><h2 class="dash-card-title">Resumen financiero</h2><p class="dash-card-desc">Control de ventas, gastos y balance del periodo.</p></div>
+            <div class="dash-filters"><label class="field-label" for="finance-from">Desde</label><input class="input" id="finance-from" type="date"><label class="field-label" for="finance-to">Hasta</label><input class="input" id="finance-to" type="date"><button class="btn btn-ghost btn-small" id="finance-filter" type="button">Aplicar</button></div>
+          </div>
+          <div class="dash-report-summary finance-summary"><div><span>Ventas</span><strong id="finance-revenue">$0</strong></div><div><span>Gastos</span><strong id="finance-expenses">$0</strong></div><div><span>Balance</span><strong id="finance-balance">$0</strong></div></div>
+        </article>
+        <article class="dash-card">
+          <div class="dash-card-head"><div><h2 class="dash-card-title">Registrar gasto</h2><p class="dash-card-desc">Los gastos se descuentan del balance, no de las ventas registradas.</p></div></div>
+          <form class="dash-form finance-expense-form" id="finance-expense-form">
+            <div class="field"><label class="field-label" for="expense-description">Concepto</label><input class="input" id="expense-description" maxlength="100" placeholder="Ej. Productos de limpieza" required></div>
+            <div class="field"><label class="field-label" for="expense-category">Categoría</label><select class="input" id="expense-category"><option>General</option><option>Arriendo</option><option>Servicios públicos</option><option>Insumos</option><option>Personal</option><option>Marketing</option><option>Otros</option></select></div>
+            <div class="field"><label class="field-label" for="expense-amount">Valor (COP)</label><input class="input" id="expense-amount" type="number" min="1" step="1" placeholder="0" required></div>
+            <button class="btn btn-primary" id="expense-submit" type="submit">Guardar gasto</button>
+          </form>
+          <p class="field-error" id="finance-error" role="alert"></p>
+          <div class="dash-table-wrap"><table class="dash-table"><thead><tr><th>Fecha</th><th>Concepto</th><th>Categoría</th><th>Valor</th><th>Acción</th></tr></thead><tbody id="finance-expense-rows"><tr><td colspan="5" class="dash-empty-row">Cargando gastos...</td></tr></tbody></table></div>
+        </article>
+      </section>
+
+      <section class="dash-module" id="module-fidelizacion" data-module-panel="fidelizacion" data-role="business" hidden>
+        <header class="module-head" data-module-head></header>
+        <article class="dash-card">
+          <div class="dash-card-head"><div><h2 class="dash-card-title">Programa de fidelización</h2><p class="dash-card-desc">Cada visita finalizada suma 1 punto. Los puntos se pueden ajustar o redimir desde el panel.</p></div></div>
+          <div class="dash-report-summary"><div><span>Clientes frecuentes</span><strong id="loyalty-frequent">0</strong></div><div><span>Clientes VIP</span><strong id="loyalty-vip">0</strong></div><div><span>Puntos acumulados</span><strong id="loyalty-points">0</strong></div></div>
+          <form class="dash-form loyalty-form" id="loyalty-form">
+            <div class="field"><label class="field-label" for="loyalty-phone">WhatsApp del cliente</label><input class="input" id="loyalty-phone" inputmode="numeric" placeholder="3001234567" maxlength="15" required></div>
+            <div class="field"><label class="field-label" for="loyalty-type">Movimiento</label><select class="input" id="loyalty-type"><option value="bonus">Sumar puntos</option><option value="redeem">Redimir puntos</option></select></div>
+            <div class="field"><label class="field-label" for="loyalty-points-input">Puntos</label><input class="input" id="loyalty-points-input" type="number" min="1" step="1" required></div>
+            <div class="field"><label class="field-label" for="loyalty-note">Motivo</label><input class="input" id="loyalty-note" maxlength="120" placeholder="Motivo del movimiento" required></div>
+            <button class="btn btn-primary" type="submit" id="loyalty-submit">Registrar movimiento</button>
+          </form>
+          <p class="field-error" id="loyalty-error" role="alert"></p>
+          <div class="dash-table-wrap"><table class="dash-table"><thead><tr><th>Cliente</th><th>WhatsApp</th><th>Visitas</th><th>Nivel</th><th>Puntos disponibles</th><th>Total gastado</th></tr></thead><tbody id="loyalty-rows"><tr><td colspan="6" class="dash-empty-row">Cargando clientes...</td></tr></tbody></table></div>
+        </article>
+      </section>
+
+      <section class="dash-module" id="module-auditoria" data-module-panel="auditoria" data-role="business" hidden>
+        <header class="module-head" data-module-head></header>
+        <article class="dash-card">
+          <div class="dash-card-head dash-card-head-wrap"><div><h2 class="dash-card-title">Registro de actividad</h2><p class="dash-card-desc">Movimientos del historial de turnos y acciones administrativas registradas por el sistema.</p></div><button class="btn btn-ghost btn-small" id="audit-refresh" type="button">Actualizar registro</button></div>
+          <div class="dash-table-wrap"><table class="dash-table"><thead><tr><th>Fecha y hora</th><th>Acción</th><th>Detalle</th><th>Usuario / origen</th></tr></thead><tbody id="audit-rows"><tr><td colspan="4" class="dash-empty-row">Cargando actividad...</td></tr></tbody></table></div>
+          <p class="field-error" id="audit-error" role="alert"></p>
         </article>
       </section>
 
