@@ -1689,6 +1689,13 @@ body.has-modal { overflow: hidden; }
 .dash-body .dash-nav { flex: 1; min-height: 0; gap: 12px; padding: 14px 12px; overflow-y: auto; }
 .dash-body .dash-nav-section { display: flex; flex-direction: column; gap: 2px; }
 .dash-body .dash-nav-title { margin: 0; padding: 0 10px 6px; color: var(--color-fg-muted); font-size: .64rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; }
+.dash-body .dash-nav-title { display: flex; align-items: center; gap: 8px; }
+.dash-body .dash-nav-section:nth-child(1) .dash-nav-title::before,
+.dash-body .dash-nav-section:nth-child(2) .dash-nav-title::before,
+.dash-body .dash-nav-section:nth-child(3) .dash-nav-title::before { content: ''; display: inline-block; width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; background: var(--nav-category-color, #3b82f6); box-shadow: 0 0 0 3px color-mix(in srgb, var(--nav-category-color, #3b82f6) 16%, transparent); }
+.dash-body .dash-nav-section:nth-child(1) { --nav-category-color: #3b82f6; }
+.dash-body .dash-nav-section:nth-child(2) { --nav-category-color: #10b981; }
+.dash-body .dash-nav-section:nth-child(3) { --nav-category-color: #f59e0b; }
 .dash-body .dash-nav-item { position: relative; min-height: 38px; padding: 0 10px; gap: 12px; border-radius: var(--radius-md); color: var(--color-fg-muted); font-size: .86rem; font-weight: 600; }
 .dash-body .dash-nav-item svg { width: 20px; height: 20px; }
 .dash-body .dash-nav-item.is-active { background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); color: #fff; font-weight: 700; box-shadow: 0 10px 22px -12px rgba(37, 99, 235, .65); }
