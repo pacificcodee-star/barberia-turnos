@@ -1212,6 +1212,7 @@
     var totalMinutes = (END_HOUR - START_HOUR) * 60;
     var sorted = rows.map(function (row) {
       var date = new Date(row.at || '');
+      if (Number.isNaN(date.getTime())) return null;
       var parts = new Intl.DateTimeFormat('en-GB', {
         hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'America/Bogota'
       }).formatToParts(date);
@@ -1224,7 +1225,7 @@
         _duration: Math.max(15, duration || 30)
       });
     }).filter(function (row) {
-      return !Number.isNaN(row._date.getTime()) && row._minutes >= START_HOUR * 60 && row._minutes < END_HOUR * 60;
+      return row && row._minutes >= START_HOUR * 60 && row._minutes < END_HOUR * 60;
     }).sort(function (a, b) {
       return a._minutes - b._minutes || String(a.barberName).localeCompare(String(b.barberName));
     });
