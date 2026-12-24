@@ -534,8 +534,33 @@
             <div class="turn-month-nav"><button type="button" class="turn-week-nav" id="turns-month-prev" aria-label="Mes anterior">‹</button><h2 id="turns-month-label">diciembre 2026</h2><button type="button" class="turn-week-nav" id="turns-month-next" aria-label="Mes siguiente">›</button><label class="turn-month-picker" for="turns-month"><span>Cambiar mes</span><input class="input" id="turns-month" type="month" aria-label="Seleccionar mes y año"></label></div>
             <button type="button" class="btn btn-ghost btn-small" id="turns-today">Hoy</button><button type="button" class="btn btn-gold btn-small" id="turns-add-date">Agendar turno</button><span class="turn-week-total" id="turns-month-count">0 turnos en el mes</span>
           </div>
-          <div class="turn-calendar-heading"><div><h2 id="turn-calendar-title">Turnos del día</h2><p>Los turnos se muestran en orden de hora para la fecha seleccionada.</p></div><span class="turn-calendar-date" id="turn-calendar-date"></span></div>
-          <div class="turn-calendar-shell"><div class="turn-calendar-toolbar"><span class="turn-calendar-view-label"><span class="turn-calendar-view-dot"></span> Agenda vertical</span><span class="turn-calendar-timezone">Hora de Colombia · GMT-5</span></div><div class="turn-calendar" id="turn-calendar" aria-live="polite"></div></div>
+          <div class="card cal turn-week-calendar">
+            <div class="cal-toolbar">
+              <div class="cal-nav">
+                <button type="button" class="cal-today" id="turns-today">Hoy</button>
+                <div class="cal-arrows" role="group" aria-label="Cambiar de semana">
+                  <button type="button" id="turns-week-prev" aria-label="Semana anterior">‹</button>
+                  <button type="button" id="turns-week-next" aria-label="Semana siguiente">›</button>
+                </div>
+                <div class="cal-title"><strong id="turn-calendar-date">Semana</strong><span id="turns-week-count">0 turnos esta semana</span></div>
+              </div>
+              <div class="cal-tools">
+                <ul class="cal-legend" aria-label="Estados de turnos">
+                  <li><span class="cal-dot" data-tone="amber"></span>Pendiente</li>
+                  <li><span class="cal-dot" data-tone="blue"></span>Confirmada</li>
+                  <li><span class="cal-dot" data-tone="emerald"></span>Atendida</li>
+                  <li><span class="cal-dot" data-tone="red"></span>Cancelada / No asistió</li>
+                </ul>
+                <div class="cal-month" role="group" aria-label="Cambiar de mes">
+                  <button type="button" id="turns-month-prev" aria-label="Mes anterior">«</button>
+                  <span id="turns-month-label">diciembre 2026</span>
+                  <button type="button" id="turns-month-next" aria-label="Mes siguiente">»</button>
+                </div>
+              </div>
+            </div>
+            <div class="cal-scroll" id="turn-calendar-scroll"><div class="cal-grid" id="turn-calendar" aria-live="polite"></div></div>
+            <div class="cal-foot"><span>✋ Toca un turno para ver sus detalles.</span><span>＋ Toca un espacio libre para agendar a esa hora.</span><span>▦ Toca un día para saltar a esa fecha.</span></div>
+          </div>
         </section>
 
         <article class="dash-card dash-card-split turns-create-legacy" hidden>
