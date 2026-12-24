@@ -869,29 +869,16 @@
 
   function buildDayChips() {
     if (!dayChips) return;
-    if (!selectedDate) selectedDate = dateKey(new Date());
+    selectedDate = dateKey(new Date());
     dayChips.innerHTML = '';
-    var today = dateKey(new Date());
-    for (var i = 0; i < 30; i++) {
-      var key = addDaysKey(today, i);
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'day-chip' + (key === selectedDate ? ' is-active' : '');
-      btn.dataset.date = key;
-      btn.setAttribute('aria-pressed', key === selectedDate ? 'true' : 'false');
-      btn.textContent = dayLabelFor(key);
-      btn.addEventListener('click', function () {
-        selectedDate = this.dataset.date;
-        var chips = dayChips.querySelectorAll('.day-chip');
-        for (var j = 0; j < chips.length; j++) {
-          var active = chips[j] === this;
-          chips[j].classList.toggle('is-active', active);
-          chips[j].setAttribute('aria-pressed', active ? 'true' : 'false');
-        }
-        loadSlots();
-      });
-      dayChips.appendChild(btn);
-    }
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'day-chip is-active';
+    btn.dataset.date = selectedDate;
+    btn.setAttribute('aria-pressed', 'true');
+    btn.textContent = 'Hoy · ' + dayLabelFor(selectedDate);
+    btn.disabled = true;
+    dayChips.appendChild(btn);
   }
 
   function selectSlot(btn) {
@@ -924,7 +911,7 @@
         if (requestId !== slotRequest) return;
         var slots = (data && data.slots) || [];
         if (!slots.length) {
-          if (slotHint) slotHint.textContent = 'No hay horarios disponibles para ' + dayLabelFor(selectedDate) + '. Prueba otro día, barbero o servicio.';
+          if (slotHint) slotHint.textContent = 'No quedan horarios disponibles para hoy con este barbero y servicio.';
           updateStepState();
           return;
         }
