@@ -443,6 +443,12 @@
                 <input class="input" id="barber-whatsapp-instance" maxlength="40" placeholder="barberia_2" spellcheck="false">
               </div>
             </div>
+            <fieldset class="dash-fieldset barber-schedule-fieldset">
+              <legend class="field-label">Horario de este barbero</legend>
+              <p class="dash-note">Este horario es independiente del de los demás barberos. Si no lo modificas, se usará el horario general del negocio.</p>
+              <div class="dash-schedule-head" aria-hidden="true"><span>Día</span><span>Abre</span><span>Cierra</span><span>Estado</span></div>
+              <div class="dash-schedule" id="barber-schedule-days"></div>
+            </fieldset>
             <label class="dash-check"><input type="checkbox" id="barber-active" checked> <span>Disponible para recibir turnos</span></label>
 
             <fieldset class="dash-fieldset">
