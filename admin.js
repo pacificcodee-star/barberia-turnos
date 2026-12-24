@@ -1197,6 +1197,93 @@
     return rows;
   }
 
+  function renderBarberTurnBoard(barbers, filteredRows) {
+    var board = $('turns-barber-board');
+    if (!board) return;
+    board.innerHTML = '';
+    if (!barbers.length) {
+      board.innerHTML = '<p class="turns-board-empty">No hay barberos activos para mostrar.</p>';
+      return;
+    }
+    barbers.forEach(function (barber) {
+      var rows = filteredRows.filter(function (row) { return row.barberId === barber.id; });
+      var active = rows.filter(function (row) { return row.kind === 'waiting' || row.kind === 'current'; });
+      var lane = document.createElement('article');
+      lane.className = 'turn-lane';
+      var head = document.createElement('div');
+      head.className = 'turn-lane-head';
+      var identity = document.createElement('div');
+      identity.className = 'turn-lane-identity';
+      var avatar = document.createElement('span');
+      avatar.className = 'turn-lane-avatar';
+      if (barber.photo) {
+        var photo = document.createElement('img');
+        photo.src = barber.photo;
+        photo.alt = '';
+        photo.loading = 'lazy';
+        avatar.appendChild(photo);
+      } else {
+        avatar.textContent = String(barber.name || '?').charAt(0).toUpperCase();
+      }
+      var nameWrap = document.createElement('div');
+      var name = document.createElement('h3');
+      name.textContent = barber.name || 'Barbero';
+      var sub = document.createElement('p');
+      sub.textContent = active.length + (active.length === 1 ? ' turno activo' : ' turnos activos');
+      nameWrap.appendChild(name);
+      nameWrap.appendChild(sub);
+      identity.appendChild(avatar);
+      identity.appendChild(nameWrap);
+      var count = document.createElement('span');
+      count.className = 'turn-lane-count';
+      count.textContent = String(active.length);
+      head.appendChild(identity);
+      head.appendChild(count);
+      lane.appendChild(head);
+      var list = document.createElement('div');
+      list.className = 'turn-lane-list';
+      if (!active.length) {
+        var empty = document.createElement('p');
+        empty.className = 'turn-lane-empty';
+        empty.textContent = 'Sin turnos activos para este barbero.';
+        list.appendChild(empty);
+      } else {
+        active.sort(function (a, b) {
+          return String(a.at || '').localeCompare(String(b.at || '')) || toInt(a.number) - toInt(b.number);
+        }).forEach(function (row) {
+          var item = document.createElement('div');
+          item.className = 'turn-lane-item' + (row.kind === 'current' ? ' is-current' : '');
+          var top = document.createElement('div');
+          top.className = 'turn-lane-item-top';
+          var number = document.createElement('strong');
+          number.className = 'turn-lane-number';
+          number.textContent = '#' + toInt(row.number);
+          var time = document.createElement('span');
+          time.className = 'turn-lane-time';
+          time.textContent = turnTimeLabel(row.at);
+          top.appendChild(number);
+          top.appendChild(time);
+          var client = document.createElement('p');
+          client.className = 'turn-lane-client';
+          client.textContent = row.name || 'Cliente';
+          var detail = document.createElement('p');
+          detail.className = 'turn-lane-service';
+          detail.textContent = row.service || 'Servicio por definir';
+          var status = document.createElement('span');
+          status.className = 'turn-lane-status ' + (row.kind === 'current' ? 'is-current' : (row.confirmed ? 'is-confirmed' : ''));
+          status.textContent = row.statusLabel || 'En espera';
+          item.appendChild(top);
+          item.appendChild(client);
+          item.appendChild(detail);
+          item.appendChild(status);
+          list.appendChild(item);
+        });
+      }
+      lane.appendChild(list);
+      board.appendChild(lane);
+    });
+  }
+
   function renderTurnos() {
     var all = turnRows();
     setText('turns-count-waiting', String(all.filter(function (r) { return r.status === 'waiting'; }).length));
@@ -1234,6 +1321,9 @@
       return true;
     });
     setText('turns-total', String(list.length));
+    renderBarberTurnBoard(barbers.filter(function (barber) {
+      return turnsBarber === 'all' || barber.id === turnsBarber;
+    }), list);
 
     var body = $('turns-rows');
     body.innerHTML = '';
