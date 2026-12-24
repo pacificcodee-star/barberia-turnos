@@ -143,12 +143,12 @@ function scheduleForDate(config, dateKey) {
   return { open, close, nowMinutes, dateKey: String(dateKey || todayKey) };
 }
 
-function barberBusyRanges(barber, dateKey) {
+function barberBusyRanges(barber, dateKey, config) {
   const ranges = [];
   if (!barber) return ranges;
   const todayKey = businessParts().dateKey;
   if (String(dateKey) === todayKey && barber.currentNumber > 0) {
-    const duration = serviceDuration(barber.currentService, barber.currentDuration);
+    const duration = serviceDuration(barber.currentService, barber.currentDuration, config);
     const started = Date.parse(barber.currentStartedAt || '');
     const start = Number.isFinite(started) ? businessParts(new Date(started)).minutes : businessParts().minutes;
     ranges.push({ start, end: start + duration });
@@ -158,7 +158,7 @@ function barberBusyRanges(barber, dateKey) {
     if (!Number.isFinite(at)) return;
     const parts = businessParts(new Date(at));
     if (parts.dateKey !== String(dateKey)) return;
-    ranges.push({ start: parts.minutes, end: parts.minutes + serviceDuration(item.service, item.duration) });
+    ranges.push({ start: parts.minutes, end: parts.minutes + serviceDuration(item.service, item.duration, config) });
   });
   return ranges;
 }
@@ -169,7 +169,7 @@ function availableSlots(barber, duration, config, dateKey) {
   const schedule = scheduleForDate(config, key);
   const minutes = Math.max(5, toInt(duration) || 15);
   if (!schedule) return [];
-  const busy = barberBusyRanges(barber, key);
+  const busy = barberBusyRanges(barber, key, config);
   // La separación entre horarios disponibles depende de la duración del servicio.
   // Si un horario se cruza con una reserva, el siguiente comienza un minuto
   // después de que termine el último intervalo ocupado que lo bloquea.
@@ -336,7 +336,7 @@ function normalizeBarber(b) {
   base.currentLastName = typeof b.currentLastName === 'string' ? b.currentLastName.slice(0, 60) : '';
   base.currentPhone = typeof b.currentPhone === 'string' ? b.currentPhone.slice(0, 20) : '';
   base.currentService = typeof b.currentService === 'string' ? b.currentService.slice(0, 60) : '';
-  base.currentDuration = serviceDuration(base.currentService, b.currentDuration);
+  base.currentDuration = toInt(b.currentDuration);
   base.currentStartedAt = typeof b.currentStartedAt === 'string' ? b.currentStartedAt : '';
   base.currentCode = typeof b.currentCode === 'string' ? cleanCode(b.currentCode) : '';
   base.currentStatus = typeof b.currentStatus === 'string' ? b.currentStatus.slice(0, 20) : '';
@@ -349,7 +349,7 @@ function normalizeBarber(b) {
         lastName: typeof (item && item.lastName) === 'string' ? item.lastName.slice(0, 60) : '',
         phone: typeof (item && item.phone) === 'string' ? item.phone.slice(0, 20) : '',
         service: typeof (item && item.service) === 'string' ? item.service.slice(0, 60) : '',
-        duration: serviceDuration(item && item.service, item && item.duration),
+        duration: toInt(item && item.duration),
         code: typeof (item && item.code) === 'string' ? cleanCode(item.code) : '',
         confirmed: !!(item && item.confirmed === true),
         confirmRequestedAt: typeof (item && item.confirmRequestedAt) === 'string' ? item.confirmRequestedAt : '',
@@ -754,7 +754,7 @@ async function handleQueuePost(context) {
         const schedule=scheduleForDate(config,slotDate),parts=businessParts(new Date(requestedAt));
         const startMinutes=parts.minutes,endMinutes=startMinutes+duration;
         // La validación del panel aplica el mismo minuto de separación que los horarios públicos.
-        const clash=barberBusyRanges(barber,slotDate).some((range)=>startMinutes<=range.end&&endMinutes>range.start);
+        const clash=barberBusyRanges(barber,slotDate,config).some((range)=>startMinutes<=range.end&&endMinutes>range.start);
         if(!schedule||startMinutes<schedule.open||endMinutes>schedule.close||(slotDate===businessParts().dateKey&&requestedAt<Date.now()-60000)||clash)
           return json({error:'Esa hora no está disponible para el barbero o queda fuera del horario del negocio.'},409);
         slot={minutes:startMinutes,label:timeLabel12(startMinutes),endLabel:timeLabel12(endMinutes),iso:new Date(requestedAt).toISOString()};
