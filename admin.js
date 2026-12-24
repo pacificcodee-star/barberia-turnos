@@ -1204,7 +1204,7 @@
     hero.appendChild(avatar);hero.appendChild(identity);box.appendChild(hero);
     var quick=document.createElement('nav');quick.className='turn-detail-quick';quick.setAttribute('aria-label','Acciones de contacto');
     if(row.phone){
-      var call=document.createElement('a');call.className='turn-detail-quick-btn';call.href='tel:'+String(row.phone).replace(/[^+\\d]/g,'');call.innerHTML='<span aria-hidden="true">☎</span><strong>Llamar</strong>';quick.appendChild(call);
+      var call=document.createElement('a');call.className='turn-detail-quick-btn';call.href='tel:'+String(row.phone).replace(/[^+0-9]/g,'');call.innerHTML='<span aria-hidden="true">☎</span><strong>Llamar</strong>';quick.appendChild(call);
       var wa=document.createElement('a');wa.className='turn-detail-quick-btn is-wa';wa.href=whatsappHref(row.phone);wa.target='_blank';wa.rel='noopener';wa.innerHTML='<span aria-hidden="true">◉</span><strong>WhatsApp</strong>';quick.appendChild(wa);
     }
     box.appendChild(quick);
