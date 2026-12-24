@@ -943,7 +943,12 @@
     if (!slotGrid) return;
     var requestId = ++slotRequest;
     if (!selectedDate) selectedDate = dateKey(new Date());
-    selectedSlot = null;
+    // Mantener la hora elegida al refrescar datos en segundo plano.
+    var preservedSlot = selectedSlot &&
+      selectedSlot.barberId === selectedBarberId &&
+      selectedSlot.service === serviceInput.value &&
+      selectedSlot.date === selectedDate
+      ? selectedSlot : null;
     if (slotTitle) {
       var chosenDuration = serviceInput.value ? serviceDuration(serviceInput.value) : 0;
       slotTitle.textContent = chosenDuration ? 'Hora de tu turno · ' + chosenDuration + ' min' : 'Hora de tu turno';
@@ -966,6 +971,7 @@
           return;
         }
         if (slotHint) slotHint.textContent = 'Elige la hora para ' + dayLabelFor(selectedDate) + '.';
+        var restoredSelection = false;
         slots.forEach(function (slot) {
           var btn = document.createElement('button');
           btn.type = 'button';
@@ -977,7 +983,15 @@
           btn.textContent = slot.label;
           btn.addEventListener('click', function () { selectSlot(btn); });
           slotGrid.appendChild(btn);
+          if (preservedSlot && slot.iso === preservedSlot.iso) {
+            selectSlot(btn);
+            restoredSelection = true;
+          }
         });
+        if (preservedSlot && !restoredSelection) {
+          selectedSlot = null;
+          if (slotError) slotError.textContent = 'La hora que habías elegido ya no está disponible. Selecciona otra para continuar.';
+        }
         updateStepState();
       })
       .catch(function () {
@@ -1015,8 +1029,10 @@
   }
 
   function setService(value) {
-    serviceInput.value = value || '';
-    selectedSlot = null;
+    var nextService = value || '';
+    var serviceChanged = serviceInput.value !== nextService;
+    serviceInput.value = nextService;
+    if (serviceChanged) selectedSlot = null;
     for (var i = 0; i < serviceOptionBtns.length; i++) {
       var btn = serviceOptionBtns[i];
       var selected = btn.dataset.service === serviceInput.value;
@@ -1026,7 +1042,8 @@
     serviceError.textContent = '';
     renderSummary();
     syncFormState();
-    loadSlots();
+    // Una actualización de configuración no debe reiniciar la selección.
+    if (serviceChanged) loadSlots();
   }
 
   function clearServiceSelection() {
