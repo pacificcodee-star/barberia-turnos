@@ -1234,7 +1234,7 @@
     hero.appendChild(avatar);hero.appendChild(identity);box.appendChild(hero);
     var quick=document.createElement('nav');quick.className='turn-detail-quick';quick.setAttribute('aria-label','Acciones de contacto');
     if(row.phone){
-      var call=document.createElement('a');call.className='turn-detail-quick-btn';call.href='tel:'+String(row.phone).replace(/[^+0-9]/g,'');call.innerHTML='<img class="turn-detail-action-icon" src="https://cdn.simpleicons.org/whatsapp/25D366" alt="" aria-hidden="true"><strong>Llamar</strong>';call.setAttribute('aria-label','Llamar al cliente');quick.appendChild(call);
+      var call=document.createElement('a');call.className='turn-detail-quick-btn';call.href='tel:'+String(row.phone).replace(/[^+0-9]/g,'');call.innerHTML='<img class="turn-detail-action-icon" src="https://cdn-icons-png.flaticon.com/512/319/319046.png" alt="" aria-hidden="true"><strong>Llamar</strong>';call.setAttribute('aria-label','Llamar al cliente');quick.appendChild(call);
       var wa=document.createElement('a');wa.className='turn-detail-quick-btn is-wa';wa.href=whatsappHref(row.phone);wa.target='_blank';wa.rel='noopener';wa.innerHTML='<img class="turn-detail-action-icon" src="https://cdn.simpleicons.org/whatsapp/25D366" alt="" aria-hidden="true"><strong>WhatsApp</strong>';wa.setAttribute('aria-label','Escribir por WhatsApp');quick.appendChild(wa);
     }
     box.appendChild(quick);

@@ -3266,3 +3266,28 @@ html:has(.dash-body)::-webkit-scrollbar-button { display: none; width: 0; height
 #turn-detail-dialog .turn-detail-phone-image{width:20px;height:20px;object-fit:contain;filter:brightness(0) saturate(100%) invert(24%) sepia(18%) saturate(1281%) hue-rotate(163deg) brightness(93%) contrast(91%)}
 #turn-detail-dialog .turn-detail-icon-credit{grid-column:1/-1;display:block;text-align:right;margin-top:-2px;color:var(--color-fg-muted);font-size:9px;line-height:1.2}
 #turn-detail-dialog .turn-detail-icon-credit a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+
+
+/* Contacto: color en el icono y el texto, no en el fondo de la tarjeta. */
+#turn-detail-dialog .turn-detail-quick-btn,
+#turn-detail-dialog .turn-detail-quick-btn.is-wa{
+  background:transparent!important;
+  border:1px solid var(--color-border)!important;
+  box-shadow:none!important;
+}
+#turn-detail-dialog .turn-detail-quick-btn:not(.is-wa),
+#turn-detail-dialog .turn-detail-quick-btn:not(.is-wa) strong{
+  color:#244b69!important;
+}
+#turn-detail-dialog .turn-detail-quick-btn:not(.is-wa) .turn-detail-action-icon{
+  filter:brightness(0) saturate(100%) invert(24%) sepia(18%) saturate(1281%) hue-rotate(163deg) brightness(93%) contrast(91%)!important;
+}
+#turn-detail-dialog .turn-detail-quick-btn.is-wa,
+#turn-detail-dialog .turn-detail-quick-btn.is-wa strong{
+  color:#168b49!important;
+}
+#turn-detail-dialog .turn-detail-quick-btn.is-wa .turn-detail-action-icon{filter:none!important}
+#turn-detail-dialog .turn-detail-phone{background:transparent!important;border-color:var(--color-border)!important}
+#turn-detail-dialog .turn-detail-phone-icon{background:transparent!important}
+#turn-detail-dialog .turn-detail-phone-info span,
+#turn-detail-dialog .turn-detail-phone-info strong{color:#244b69!important}
