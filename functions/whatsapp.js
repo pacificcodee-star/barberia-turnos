@@ -124,17 +124,21 @@ function messageFooter(data) {
 }
 
 function turnJoinedMessage(data) {
-  return '*CONFIRMACIÓN DE TURNO*\n\n' +
-    '💈 ¡Hola, ' + (data.name || 'cliente') + '!\n\n' +
-    '✅ Tu turno *#' + data.number + '* en *' + businessNameOf(data) + '* quedó registrado.\n' +
-    '✂️ Servicio: *' + (data.service || 'Por definir') + '*\n' +
-    '🔑 Código del turno: *' + (data.code || '') + '*\n' +
-    (data.slot ? '📅 Tu cita: *' + data.slot + (data.slotEnd ? ' – ' + data.slotEnd : '') + '*\n' : '') +
-    (data.notes ? '📝 Nota: ' + data.notes + '\n' : '') +
-    (data.slot ? '\n⚠️ *IMPORTANTE*\nTe solicitamos llegar puntualmente a la hora reservada. En caso de no presentarte, se aplicará una penalización equivalente al 20% del valor del servicio.\n\n' : '') +
+  return '*¡TU TURNO HA SIDO REGISTRADO!*\\n\\n' +
+    '¡Hola, ' + (data.name || 'cliente') + '! 👋\\n\\n' +
+    'Hemos registrado correctamente tu turno en *' + businessNameOf(data) + '*.\\n\\n' +
+    '*DETALLES DE TU TURNO*\\n' +
+    '🔢 Número de turno: *#' + data.number + '*\\n' +
+    '✂️ Servicio: *' + (data.service || 'Por definir') + '*\\n' +
+    '🔑 Código de confirmación: *' + (data.code || '') + '*\\n' +
+    (data.slot ? '📅 Fecha y hora: *' + data.slot + (data.slotEnd ? ' – ' + data.slotEnd : '') + '*\\n' : '') +
+    (data.notes ? '📝 Nota: ' + data.notes + '\\n' : '') +
+    '\\n*RECUERDA*\\n' +
+    '⏰ Te recomendamos llegar puntualmente a la hora seleccionada.\\n\\n' +
+    '📲 *Confirmación de asistencia:* 30 minutos antes de tu turno recibirás un mensaje de WhatsApp para confirmar tu asistencia. Es importante que respondas a ese mensaje.\\n\\n' +
+    '⚠️ En caso de no presentarte, se aplicará una penalización equivalente al 20% del valor del servicio.\\n\\n' +
     messageFooter(data);
 }
-
 function turnBarberNewTurnMessage(data) {
   return '*NUEVO TURNO REGISTRADO*\n\n' +
     'Cliente: *' + (data.name || 'Cliente') + '*\n' +
