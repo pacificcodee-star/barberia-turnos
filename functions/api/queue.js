@@ -639,8 +639,7 @@ async function handleQueuePost(context) {
     const barber = state.barbers[barberId] || null;
     const todayKey = businessParts().dateKey;
     const date = /^\d{4}-\d{2}-\d{2}$/.test(String(body.date || '')) ? String(body.date) : todayKey;
-    const maxKey = businessParts(new Date(businessIso(todayKey, 29 * 1440))).dateKey;
-    if (date < todayKey || date > maxKey) return json({ error: 'Elige una fecha entre hoy y los próximos 30 días.' }, 400);
+    if (date !== todayKey) return json({ error: 'Solo puedes sacar turnos para hoy.' }, 400);
     return json({ date, slots: availableSlots(barber, duration, config, date), duration }, 200);
   }
 
@@ -715,7 +714,8 @@ async function handleQueuePost(context) {
 
     const barber = ensureBarber(state, barberId);
     const slotDate = Number.isFinite(requestedAt) ? businessParts(new Date(requestedAt)).dateKey : '';
-    if (slotDate && slotDate < businessParts().dateKey) return json({ error: 'Esa fecha ya pasó. Elige otra.' }, 400);
+    if (!staff && slotDate !== businessParts().dateKey) return json({ error: 'Solo puedes sacar turnos para hoy.' }, 400);
+    if (staff && slotDate && slotDate < businessParts().dateKey) return json({ error: 'Esa fecha ya pasó. Elige otra.' }, 400);
     const slot = Number.isFinite(requestedAt)
       ? availableSlots(barber, duration, config, slotDate).find((item) => Math.abs(Date.parse(item.iso) - requestedAt) < 60000)
       : null;
