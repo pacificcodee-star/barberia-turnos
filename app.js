@@ -989,6 +989,11 @@
     apiPostRaw({ action: 'slots', barberId: selectedBarberId, service: serviceInput.value, duration: serviceDuration(serviceInput.value), date: selectedDate })
       .then(function (data) {
         if (requestId !== slotRequest) return;
+        // La API devuelve la fecha operativa; después de medianoche puede
+        // seguir siendo el día anterior hasta la hora de cierre del negocio.
+        if (data && /^\d{4}-\d{2}-\d{2}$/.test(data.date) && data.date !== selectedDate) {
+          selectedDate = data.date;
+        }
         var slots = (data && data.slots) || [];
         if (!slots.length) {
           if (slotHint) slotHint.textContent = 'No quedan horarios disponibles para hoy con este barbero y servicio.';
