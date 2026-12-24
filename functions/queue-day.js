@@ -40,7 +40,7 @@ function businessDayKey(value, config) {
 }
 
 function fullName(item) {
-  return String(((item && item.name) || '') + ' ' + ((item && item.lastName) || '')).replace(/\\s+/g, ' ').trim();
+  return String(((item && item.name) || '') + ' ' + ((item && item.lastName) || '')).replace(/\s+/g, ' ').trim();
 }
 
 function collectLeftovers(state, dayKey, config) {
