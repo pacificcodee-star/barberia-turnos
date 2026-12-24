@@ -174,7 +174,7 @@ function turnApproachMessage(data) {
     '_¡Gracias por confiar en nosotros!_';
 }
 function turnConfirmRequestMessage(data) {
-  return '💈 *CONFIRMACIÓN DE ASISTENCIA*\n\n' +
+  return '*CONFIRMACIÓN DE ASISTENCIA*\n\n' +
     '¡Hola, ' + (data.name || 'cliente') + '!\n\n' +
     'Tu turno en *' + businessNameOf(data) + '* está registrado. Queremos confirmar que asistirás a la hora que reservaste.\n\n' +
     (data.date ? '📅 *Fecha:* ' + data.date + '\n' : '') +
