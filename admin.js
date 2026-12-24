@@ -1281,10 +1281,14 @@
     setText('turns-count-cancelled',String(selected.filter(function(r){return r.status==='cancelled';}).length));
     setText('turns-count-noshow',String(selected.filter(function(r){return r.status==='noshow';}).length));
     var barbers=turnBarbers(),select=$('turns-barber');
-    if(!isBusiness()&&String(currentUser().barberId||'')){turnsBarber=String(currentUser().barberId||'');fillSelect(select,barbers.map(function(b){return{value:b.id,label:b.name};}),turnsBarber);select.disabled=true;}
-    else{fillSelect(select,[{value:'all',label:'Todos'}].concat(barbers.map(function(b){return{value:b.id,label:b.name};})),turnsBarber);turnsBarber=select.value||'all';select.disabled=false;}
-    var cb=$('turn-create-barber');fillSelect(cb,barbers.map(function(b){return{value:b.id,label:b.name};}),cb.value);$('turn-create-barber-field').hidden=!isBusiness();
-    var ss=$('turn-create-service');fillSelect(ss,(config.services||[]).map(function(s){return{value:s.name,label:s.name};}),ss.value);$('turn-create-save').disabled=!barbers.length||!(config.services||[]).length;
+    if(select){
+      if(!isBusiness()&&String(currentUser().barberId||'')){turnsBarber=String(currentUser().barberId||'');fillSelect(select,barbers.map(function(b){return{value:b.id,label:b.name};}),turnsBarber);select.disabled=true;}
+      else{fillSelect(select,[{value:'all',label:'Todos'}].concat(barbers.map(function(b){return{value:b.id,label:b.name};})),turnsBarber);turnsBarber=select.value||'all';select.disabled=false;}
+    }
+    var cb=$('turn-create-barber');if(cb)fillSelect(cb,barbers.map(function(b){return{value:b.id,label:b.name};}),cb.value);
+    var barberField=$('turn-create-barber-field');if(barberField)barberField.hidden=!isBusiness();
+    var ss=$('turn-create-service');if(ss)fillSelect(ss,(config.services||[]).map(function(s){return{value:s.name,label:s.name};}),ss.value);
+    var saveButton=$('turn-create-save');if(saveButton)saveButton.disabled=!barbers.length||!(config.services||[]).length;
     var query=turnsSearch.trim().toLowerCase();
     var list=selected.filter(function(r){if(turnsBarber!=='all'&&r.barberId!==turnsBarber)return false;if(turnsStatus!=='all'&&r.status!==turnsStatus)return false;if(query&&(r.name+' '+r.phone).toLowerCase().indexOf(query)<0)return false;return true;});
     setText('turns-total',String(list.length));renderTurnMonth(all);renderTurnCalendar(list);
@@ -2199,7 +2203,9 @@
   }
 
   function applyStaffNotices(data) {
-    var notices = (data.notifications || []).map(function (notice) {
+    data = data && typeof data === 'object' ? data : {};
+    var sourceNotices = Array.isArray(data.notifications) ? data.notifications : [];
+    var notices = sourceNotices.map(function (notice) {
       var copy = Object.assign({}, notice);
       var owner = getBarber(notice.barberId);
       copy.barberName = owner ? owner.name : '';
