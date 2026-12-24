@@ -2904,3 +2904,15 @@ html:has(.dash-body)::-webkit-scrollbar-button { display: none; width: 0; height
  --c-rose:var(--color-danger);--c-brand:var(--color-accent);--c-brand-soft:var(--color-accent-soft);
  --tone:var(--color-accent);--tone-soft:var(--color-accent-soft);
 }
+
+
+/* Ajuste de la columna horaria y selección visible de la fecha activa */
+.turn-week-calendar .cal-times{display:flex;flex-direction:column;align-self:stretch;min-width:0;position:relative;z-index:1}
+.turn-week-calendar .cal-time{display:block;flex:0 0 128px;height:128px;min-height:128px;box-sizing:border-box;padding-right:12px;text-align:right}
+.turn-week-calendar .cal-time span{display:block;position:relative;top:-8px;white-space:nowrap;color:var(--ui-text-2);font-size:.72rem;font-weight:800;line-height:1.2}
+.turn-week-calendar .cal-day-head.is-selected{background:linear-gradient(160deg,color-mix(in srgb,var(--tone) 15%,var(--ui-surface)),color-mix(in srgb,var(--tone) 5%,var(--ui-surface)))}
+.turn-week-calendar .cal-day-head.is-selected .cal-dow{color:var(--tone)}
+.turn-week-calendar .cal-day-head.is-selected .cal-num{background:var(--tone);color:#fff;box-shadow:0 6px 14px color-mix(in srgb,var(--tone) 35%,transparent)}
+.turn-week-calendar .cal-day-head.is-selected .cal-count{background:var(--tone-soft);color:var(--tone)}
+.turn-week-calendar .cal-col.is-selected:not(.is-today){background:color-mix(in srgb,var(--tone) 7%,transparent);box-shadow:inset 1px 0 color-mix(in srgb,var(--tone) 22%,transparent),inset -1px 0 color-mix(in srgb,var(--tone) 22%,transparent)}
+:root[data-theme="dark"] .turn-week-calendar .cal-day-head.is-selected .cal-num{color:#111}

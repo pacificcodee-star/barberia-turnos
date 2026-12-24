@@ -26,7 +26,6 @@
   var turnsBarber = 'all';
   var reportPage = 1;
   var turnsStatus = 'all';
-  var turnsSearch = '';
   var selectedTurnDate = '';
   var turnCreateAt = '';
   var lastStaffNotices = [];
@@ -1259,7 +1258,7 @@
     cal.appendChild(head);
     var body=document.createElement('div');body.className='cal-body';
     var times=document.createElement('div');times.className='cal-times';
-    for(var hr=hourStart;hr<hrEnd;hr++){var t=document.createElement('div');t.className='cal-time';t.style.height=(64*2)+'px';var ts=document.createElement('span');ts.textContent=(hr%12||12)+(hr>=12?' p. m.':' a. m.');t.appendChild(ts);times.appendChild(t);}body.appendChild(times);
+    for(var hr=hourStart;hr<hrEnd;hr++){var t=document.createElement('div');t.className='cal-time';t.style.height=(64*2)+'px';var ts=document.createElement('span');ts.textContent=(hr%12||12)+':00'+(hr>=12?' p. m.':' a. m.');t.appendChild(ts);times.appendChild(t);}body.appendChild(times);
     days.forEach(function(key){
       var date=dateFromKey(key),dayItems=weekRows.filter(function(r){return dateKey(r.at)===key;}).map(function(r){var mins=businessParts(r.at).minutes;return Object.assign({},r,{_start:mins,_end:mins+Math.max(15,serviceDuration(r.service,r.duration)||30)});}).filter(function(r){return r._start>=hourStart*60&&r._start<hourEnd*60;}).sort(function(a,b){return a._start-b._start;});
       var col=document.createElement('div');col.className='cal-col'+(key===dateKey(new Date())?' is-today':'')+(key===selectedTurnDate?' is-selected':'')+(date.getUTCDay()===0||date.getUTCDay()===6?' is-weekend':'');col.dataset.date=key;
@@ -1304,8 +1303,7 @@
     var barberField=$('turn-create-barber-field');if(barberField)barberField.hidden=!isBusiness();
     var ss=$('turn-create-service');if(ss)fillSelect(ss,(config.services||[]).map(function(s){return{value:s.name,label:s.name};}),ss.value);
     var saveButton=$('turn-create-save');if(saveButton)saveButton.disabled=!barbers.length||!(config.services||[]).length;
-    var query=turnsSearch.trim().toLowerCase();
-    var list=selected.filter(function(r){if(turnsBarber!=='all'&&r.barberId!==turnsBarber)return false;if(turnsStatus!=='all'&&r.status!==turnsStatus)return false;if(query&&(r.name+' '+r.phone).toLowerCase().indexOf(query)<0)return false;return true;});
+    var list=selected.filter(function(r){if(turnsBarber!=='all'&&r.barberId!==turnsBarber)return false;if(turnsStatus!=='all'&&r.status!==turnsStatus)return false;return true;});
     setText('turns-total',String(list.length));renderTurnMonth(all);renderTurnCalendar(list);
   }
 
@@ -2678,7 +2676,6 @@
 
     $('turns-barber').addEventListener('change', function () { turnsBarber = this.value || 'all'; renderTurnos(); });
     $('turns-status').addEventListener('change', function () { turnsStatus = this.value || 'all'; renderTurnos(); });
-    $('turns-search').addEventListener('input', function () { turnsSearch = this.value || ''; renderTurnos(); });
     $('turns-call-next').addEventListener('click', function () {
       var barberId = turnsBarber !== 'all' ? turnsBarber : '';
       if (!barberId) {

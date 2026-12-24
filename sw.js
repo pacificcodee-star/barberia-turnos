@@ -1,5 +1,5 @@
 /* Service worker: red primero (siempre actualizado), copia para offline y notificaciones push */
-const CACHE_NAME = 'barberia-turnos-v141-turnos-mes-ui-weekly-exact-ui-turnos-day-render-v2';;
+const CACHE_NAME = 'barberia-turnos-v142-calendar-hour-labels-selected-date-no-search';;
 const APP_SHELL = [
   '/',
   '/index.html',
