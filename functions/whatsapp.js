@@ -229,12 +229,10 @@ function turnApproachNextMessage(data) {
 }
 
 function turnThanksMessage(data) {
-  return '💈 *GRACIAS POR TU VISITA*\n\n' +
-    '¡Muchas gracias por visitarnos! 💈\n\n' +
-    'En *' + businessNameOf(data).toUpperCase() + '* agradecemos tu confianza y preferencia. Fue un placer atenderte.\n\n' +
+  return '¡Muchas gracias por visitarnos! 💈\\n\\n' +
+    'En *' + businessNameOf(data).toUpperCase() + '* agradecemos tu confianza y preferencia. Fue un placer atenderte.\\n\\n' +
     'Esperamos que hayas disfrutado de tu experiencia. ¡Te esperamos pronto para seguir dándote el mejor estilo! 🔥✂️';
 }
-
 function evolutionConfig(env) {
   return {
     url: String(env.WHATSAPP_API_URL || '').replace(/\/+$/, ''),
