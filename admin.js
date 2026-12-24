@@ -795,7 +795,6 @@
     setText('op-status', closed ? 'Cerrado' : (bs.currentNumber > 0 ? (called ? 'Llamado' : 'Atendiendo') : 'Disponible'));
     status.className = 'dash-status' + (closed ? ' is-off' : (bs.currentNumber > 0 ? ' is-busy' : ''));
 
-    $('op-next').disabled = bs.waiting.length === 0 || busy || bs.currentNumber > 0;
     $('op-attend').hidden = !called;
     $('op-attend').disabled = busy;
     $('op-done').disabled = bs.currentNumber === 0 || called || busy;
@@ -2676,23 +2675,6 @@
 
     $('turns-barber').addEventListener('change', function () { turnsBarber = this.value || 'all'; renderTurnos(); });
     $('turns-status').addEventListener('change', function () { turnsStatus = this.value || 'all'; renderTurnos(); });
-    $('turns-call-next').addEventListener('click', function () {
-      var barberId = turnsBarber !== 'all' ? turnsBarber : '';
-      if (!barberId) {
-        var candidate = turnBarbers().filter(function (b) {
-          var bs = getBarberState(b.id);
-          return bs.waiting.length > 0 && bs.currentNumber === 0;
-        })[0];
-        barberId = candidate ? candidate.id : '';
-      }
-      if (!barberId) { $('turns-error').textContent = 'No hay turnos en espera.'; return; }
-      if (getBarberState(barberId).currentNumber > 0) {
-        setText('turns-error', 'Termina el turno actual antes de llamar al siguiente.');
-        return;
-      }
-      var firstWaiting = getBarberState(barberId).waiting[0];
-      handleTurnAction('next', barberId, firstWaiting ? firstWaiting.code : '', this);
-    });
     $('turn-create-form').addEventListener('submit', async function (e) {
       e.preventDefault();
       setText('turns-error', '');
@@ -2810,7 +2792,6 @@
       setText('op-error', '');
       renderOperations();
     });
-    $('op-next').addEventListener('click', function () { handleQueueAction('next', this); });
     $('op-attend').addEventListener('click', function () { handleQueueAction('attend', this); });
     $('op-done').addEventListener('click', function () { handleQueueAction('done', this); });
     $('op-reset').addEventListener('click', function () { handleQueueAction('reset', this); });

@@ -1,5 +1,5 @@
 /* Service worker: red primero (siempre actualizado), copia para offline y notificaciones push */
-const CACHE_NAME = 'barberia-turnos-v143-fix-hour-end-calendar';;
+const CACHE_NAME = 'barberia-turnos-v144-remove-call-next';;
 const APP_SHELL = [
   '/',
   '/index.html',
