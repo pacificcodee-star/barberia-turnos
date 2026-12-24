@@ -316,7 +316,16 @@
   }
 
   function isOpenNow() {
-    return minutesUntilClose() > 0;
+    var now = businessParts(new Date());
+    var entry = scheduleEntry(now.day);
+    if (!entry || entry.closed) return false;
+    var open = timeToMinutes(entry.open);
+    var close = timeToMinutes(entry.close);
+    if (open === close) return false;
+    // La disponibilidad solo se muestra dentro del horario real de atención.
+    // También contempla jornadas que terminan después de medianoche.
+    if (close > open) return now.minutes >= open && now.minutes < close;
+    return now.minutes >= open || now.minutes < close;
   }
 
   function serviceTooLong(duration) {
