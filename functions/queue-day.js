@@ -1,25 +1,52 @@
-/** Día operativo de la barbería: cambia a las 5:00 a. m. (hora de Colombia). */
+/** Día operativo: cambia al llegar la hora de cierre configurada (hora de Colombia).
+ * Si no hay un horario válido para ese día, conserva el cambio de jornada de las 5:00 a. m.
+ */
 import { businessParts } from './business-time.js';
 
 const DAY_START_MINUTES = 5 * 60;
 
-function businessDayKey(value) {
-  const now = businessParts(value || new Date());
-  if (now.minutes >= DAY_START_MINUTES) return now.dateKey;
-  const date = new Date(now.dateKey + 'T12:00:00Z');
-  date.setUTCDate(date.getUTCDate() - 1);
+function timeToMinutes(value) {
+  const match = String(value || '').match(/^([01]\d|2[0-3]):([0-5]\d)$/);
+  return match ? Number(match[1]) * 60 + Number(match[2]) : -1;
+}
+
+function addCalendarDay(dateKey) {
+  const date = new Date(String(dateKey || '') + 'T12:00:00Z');
+  if (Number.isNaN(date.getTime())) return '';
+  date.setUTCDate(date.getUTCDate() + 1);
   return date.toISOString().slice(0, 10);
 }
 
-function fullName(item) {
-  return String(((item && item.name) || '') + ' ' + ((item && item.lastName) || '')).replace(/\s+/g, ' ').trim();
+function businessDayKey(value, config) {
+  const now = businessParts(value || new Date());
+  if (!now.dateKey) return '';
+  const days = config && config.schedule && Array.isArray(config.schedule.days) ? config.schedule.days : [];
+  const entry = days.find((item) => Number(item.day) === now.day);
+  const open = entry && !entry.closed ? timeToMinutes(entry.open) : -1;
+  const close = entry && !entry.closed ? timeToMinutes(entry.close) : -1;
+
+  // Los horarios nocturnos o incompletos mantienen el comportamiento anterior.
+  if (open < 0 || close <= open) {
+    if (now.minutes >= DAY_START_MINUTES) return now.dateKey;
+    const previous = new Date(now.dateKey + 'T12:00:00Z');
+    previous.setUTCDate(previous.getUTCDate() - 1);
+    return previous.toISOString().slice(0, 10);
+  }
+
+  // Al alcanzar el cierre, la jornada operativa siguiente queda preparada.
+  if (now.minutes >= close) return addCalendarDay(now.dateKey);
+  return now.dateKey;
 }
 
-function collectLeftovers(state, dayKey) {
+function fullName(item) {
+  return String(((item && item.name) || '') + ' ' + ((item && item.lastName) || '')).replace(/\\s+/g, ' ').trim();
+}
+
+function collectLeftovers(state, dayKey, config) {
   const leftovers = [];
   const isFuture = (item) => {
     const at = Date.parse((item && item.scheduledAt) || '');
-    return Number.isFinite(at) && !!dayKey && businessDayKey(new Date(at)) > dayKey;
+    return Number.isFinite(at) && !!dayKey && businessDayKey(new Date(at), config) >= dayKey;
   };
   Object.entries(state.barbers || {}).forEach(([barberId, barber]) => {
     if (!barber) return;
@@ -41,16 +68,16 @@ function collectLeftovers(state, dayKey) {
   return leftovers;
 }
 
-function clearLeftovers(state, key) {
+function clearLeftovers(state, key, config) {
   state.businessDay = key;
   let globalMax = 0;
   Object.keys(state.barbers || {}).forEach((id) => {
     const barber = state.barbers[id];
     if (!barber) return;
-    // Las citas de días siguientes se conservan y mantienen su numeración.
+    // Se conservan las reservas cuya jornada operativa comienza en la nueva fecha.
     barber.waiting = (barber.waiting || []).filter((item) => {
       const at = Date.parse((item && item.scheduledAt) || '');
-      return Number.isFinite(at) && businessDayKey(new Date(at)) > key;
+      return Number.isFinite(at) && businessDayKey(new Date(at), config) >= key;
     });
     barber.lastNumber = barber.waiting.reduce((max, item) => Math.max(max, Number(item.number) || 0), 0);
     globalMax = Math.max(globalMax, barber.lastNumber);
@@ -64,6 +91,7 @@ function clearLeftovers(state, key) {
     barber.currentStartedAt = '';
     barber.currentCode = '';
     barber.currentStatus = '';
+    barber.approachAt = '';
   });
   state.lastNumber = globalMax;
   return state;
