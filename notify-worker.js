@@ -5,7 +5,7 @@
 import { addStaffNotice, addStaffNotices } from './functions/staff-notices.js';
 import { businessDayKey, collectLeftovers, clearLeftovers } from './functions/queue-day.js';
 import { recordTurn, recordTurns } from './functions/turn-history.js';
-import { notifyWhatsApp, sendWhatsApp, turnThanksMessage, turnConfirmRequestMessage } from './functions/whatsapp.js';
+import { notifyWhatsApp, sendWhatsApp, turnThanksMessage, turnConfirmRequestMessage, turnNoShowMessage } from './functions/whatsapp.js';
 import { businessParts } from './functions/business-time.js';
 import { readClientSubs, writeClientSubs, readStaffSubs, writeStaffSubs, readStaffEvents, writeStaffEvents } from './functions/push-store.js';
 
@@ -445,6 +445,8 @@ async function runConfirmTimeout(env) {
   let state;
   try { state = JSON.parse(raw); } catch { return; }
   const now = Date.now();
+  let config = {};
+  try { config = JSON.parse((await env.TURNOS_KV.get(CONFIG_KEY)) || '{}'); } catch { config = {}; }
   const removed = [];
   for (const [barberId, barber] of Object.entries(state.barbers || {})) {
     if (!barber || !Array.isArray(barber.waiting)) continue;
@@ -466,6 +468,13 @@ async function runConfirmTimeout(env) {
   await recordTurns(env, removed.map(({ item }) => ({
     id: item.code || '', status: 'no_asistio', by: 'sistema'
   })).filter((entry) => entry.id));
+  for (const { barberId, item } of removed) {
+    const barberMeta = (config.barbers || []).find((entry) => entry.id === barberId) || {};
+    const client = String((item.name || '') + ' ' + (item.lastName || '')).trim() || 'cliente';
+    await notifyWhatsApp(env, item.phone, turnNoShowMessage({
+      name: client, number: item.number, businessName: config.businessName
+    }), { type: 'noshow', code: item.code, instance: barberMeta.whatsappInstance || '' });
+  }
 }
 
 /** Reintenta los WhatsApp que fallaron, con espera creciente. */
@@ -478,7 +487,7 @@ async function runWhatsAppOutbox(env) {
     if (!raw) continue;
     let pending;
     try { pending = JSON.parse(raw); } catch { await env.TURNOS_KV.delete(key.name); continue; }
-    if (!pending.to || !pending.message || !['join', 'thanks', 'confirm_request', 'approach'].includes(String(pending.meta && pending.meta.type || ''))) { await env.TURNOS_KV.delete(key.name); continue; }
+    if (!pending.to || !pending.message || !['join', 'thanks', 'confirm_request', 'approach', 'noshow'].includes(String(pending.meta && pending.meta.type || ''))) { await env.TURNOS_KV.delete(key.name); continue; }
     if (pending.nextAt && Number(pending.nextAt) > now) continue;
     const at = Date.parse(pending.at || '');
     if (Number.isFinite(at) && now - at > 86400000) { await env.TURNOS_KV.delete(key.name); continue; }
@@ -541,6 +550,12 @@ async function runBusinessDayRollover(env) {
       client: item.client, phone: item.phone, service: item.service,
       status: 'no_asistio', by: 'sistema'
     })));
+    for (const item of leftovers) {
+      const barberMeta = (config.barbers || []).find((entry) => entry.id === item.barberId) || {};
+      await notifyWhatsApp(env, item.phone, turnNoShowMessage({
+        name: item.client || 'cliente', number: item.number, businessName: config.businessName
+      }), { type: 'noshow', code: item.code, instance: barberMeta.whatsappInstance || '' });
+    }
   }
 }
 
