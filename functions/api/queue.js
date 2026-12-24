@@ -178,12 +178,12 @@ function minutesOnBusinessDate(timestamp, dateKey, config) {
 function barberBusyRanges(barber, dateKey, config) {
   const ranges = [];
   if (!barber) return ranges;
-  if (barber.currentNumber > 0 && barber.currentStartedAt) {
-    const started = Date.parse(barber.currentStartedAt);
-    if (Number.isFinite(started)) {
-      const start = minutesOnBusinessDate(started, dateKey, config);
-      if (start !== null) ranges.push({ start, end: start + serviceDuration(barber.currentService, barber.currentDuration, config) });
-    }
+  if (barber.currentNumber > 0) {
+    const started = Date.parse(barber.currentStartedAt || '');
+    const start = Number.isFinite(started)
+      ? minutesOnBusinessDate(started, dateKey, config)
+      : (String(dateKey) === businessParts().dateKey ? businessParts().minutes : null);
+    if (start !== null) ranges.push({ start, end: start + serviceDuration(barber.currentService, barber.currentDuration, config) });
   }
   (barber.waiting || []).forEach((item) => {
     const at = Date.parse(item.scheduledAt || '');
