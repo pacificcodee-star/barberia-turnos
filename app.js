@@ -581,9 +581,9 @@
     try { state = await apiGet(own); return state; } catch (e) { state = loadLocal(); return state; }
   }
   async function joinQueue(barberId, name, lastName, phone, service, code, scheduledAt) {
-    // Una reserva solo se considera creada cuando el servidor confirma el guardado en KV.
-    // No se crea una fila local de respaldo porque no aparecería en el dashboard ni en los otros dispositivos.
-    state = await apiPost({
+    // El servidor confirma el guardado en KV y devuelve el turno exacto creado.
+    // Nunca se inventa un turno local si el servidor no confirma la operación.
+    var response = await apiPostRaw({
       action: 'join',
       barberId: barberId,
       name: name,
@@ -594,11 +594,13 @@
       code: code,
       scheduledAt: scheduledAt || ''
     });
+    state = normalizeState(response && response.state ? response.state : response);
     saveLocal(state);
+    var savedTurn = response && response.turn ? response.turn : null;
     var savedBarber = state.barbers && state.barbers[barberId];
-    var savedTurn = savedBarber && Array.isArray(savedBarber.waiting)
-      ? savedBarber.waiting.find(function (item) { return cleanCode(item.code) === cleanCode(code); })
-      : null;
+    if (!savedTurn && savedBarber && Array.isArray(savedBarber.waiting)) {
+      savedTurn = savedBarber.waiting.find(function (item) { return cleanCode(item.code) === cleanCode(code); }) || null;
+    }
     if (!savedTurn && savedBarber && cleanCode(savedBarber.currentCode) === cleanCode(code) && savedBarber.currentNumber > 0) {
       savedTurn = {
         number: savedBarber.currentNumber,
@@ -611,7 +613,9 @@
         joinedAt: new Date().toISOString()
       };
     }
-    if (!savedTurn) throw new Error('El servidor no confirmó el guardado del turno. Intenta nuevamente.');
+    if (!savedTurn || !savedTurn.number || cleanCode(savedTurn.code) !== cleanCode(code)) {
+      throw new Error('El servidor no confirmó los datos del turno. Actualiza los horarios e inténtalo nuevamente.');
+    }
     return { state: state, turn: savedTurn };
   }
 
@@ -1046,7 +1050,7 @@
     nameInput.disabled = !ready;
     lastNameInput.disabled = !ready;
     phoneInput.disabled = !ready;
-    submitBtn.disabled = false;
+    submitBtn.disabled = isSubmitting;
   }
 
   function clearClientFields() {
