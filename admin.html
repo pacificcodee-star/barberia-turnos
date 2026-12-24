@@ -509,10 +509,9 @@
               <select class="input" id="turns-status">
                 <option value="all">Todos</option>
                 <option value="waiting">Pendientes</option>
-                <option value="called">Llamados</option>
-                <option value="current">Atendiendo</option>
-                <option value="done">Finalizados</option>
-                <option value="cancelled">Cancelados</option>
+                <option value="confirmed">Confirmadas</option>
+                <option value="done">Atendidas</option>
+                <option value="cancelled">Canceladas</option>
               </select>
               <label class="field-label" for="turns-search">Buscar</label>
               <input class="input" id="turns-search" type="search" placeholder="Cliente o teléfono">
@@ -522,28 +521,31 @@
         </article>
 
         <div class="status-strip">
-          <div class="status-chip"><span>Pendientes</span><span class="badge-soft gold" id="turns-count-waiting">0</span></div>
-          <div class="status-chip"><span>Llamados</span><span class="badge-soft amber" id="turns-count-called">0</span></div>
-          <div class="status-chip"><span>Atendiendo</span><span class="badge-soft blue" id="turns-count-current">0</span></div>
-          <div class="status-chip"><span>Finalizados</span><span class="badge-soft green" id="turns-count-done">0</span></div>
-          <div class="status-chip"><span>Cancelados</span><span class="badge-soft red" id="turns-count-cancelled">0</span></div>
+          <div class="status-chip"><span>Pendiente</span><span class="badge-soft gold" id="turns-count-waiting">0</span></div>
+          <div class="status-chip"><span>Confirmada</span><span class="badge-soft blue" id="turns-count-confirmed">0</span></div>
+          <div class="status-chip"><span>Atendida</span><span class="badge-soft green" id="turns-count-done">0</span></div>
+          <div class="status-chip"><span>Cancelada</span><span class="badge-soft red" id="turns-count-cancelled">0</span></div>
         </div>
 
         <section class="turn-calendar-section" aria-labelledby="turn-calendar-title">
-          <div class="turn-calendar-heading">
-            <div>
-              <h2 id="turn-calendar-title">Agenda de hoy</h2>
-              <p>Reservas organizadas por hora.</p>
-            </div>
-            <span class="turn-calendar-date" id="turn-calendar-date"></span>
+          <div class="turn-week-toolbar"><div class="turn-week-actions">
+            <button type="button" class="btn btn-ghost btn-small" id="turns-today">Hoy</button>
+            <button type="button" class="turn-week-nav" id="turns-week-prev" aria-label="Semana anterior">‹</button>
+            <strong id="turns-week-label">—</strong>
+            <button type="button" class="turn-week-nav" id="turns-week-next" aria-label="Semana siguiente">›</button>
+          </div><span class="turn-week-total" id="turns-week-count">0 citas esta semana</span></div>
+          <div class="turn-week-strip" id="turns-week-strip" aria-label="Días de la semana"></div>
+          <div class="turn-status-legend" aria-label="Estados de las citas">
+            <span><i class="is-pending"></i>Pendiente</span><span><i class="is-confirmed"></i>Confirmada</span>
+            <span><i class="is-attended"></i>Atendida</span><span><i class="is-cancelled"></i>Cancelada</span>
           </div>
-          <div class="turn-calendar-shell">
-            <div class="turn-calendar-toolbar">
-              <span class="turn-calendar-view-label"><span class="turn-calendar-view-dot"></span> Vista diaria</span>
-              <span class="turn-calendar-timezone">Hora de Colombia</span>
-            </div>
-            <div class="turn-calendar" id="turn-calendar" aria-live="polite"></div>
-          </div>
+          <div class="turn-calendar-heading"><div><h2 id="turn-calendar-title">Agenda del día</h2>
+            <p>Toca una cita para ver sus detalles. Toca un espacio libre para agendar a esa hora. Toca un día para saltar a esa fecha.</p>
+          </div><span class="turn-calendar-date" id="turn-calendar-date"></span></div>
+          <div class="turn-calendar-shell"><div class="turn-calendar-toolbar">
+            <span class="turn-calendar-view-label"><span class="turn-calendar-view-dot"></span> Agenda diaria</span>
+            <span class="turn-calendar-timezone">Hora de Colombia · GMT-5</span>
+          </div><div class="turn-calendar" id="turn-calendar" aria-live="polite"></div></div>
         </section>
 
         <article class="dash-card dash-card-split turns-create-legacy" hidden>
@@ -555,6 +557,8 @@
           </div>
           <div class="dash-card-body">
             <form id="turn-create-form" class="dash-form" novalidate>
+              <input type="hidden" id="turn-create-scheduled-at" value="">
+              <p class="dash-note" id="turn-create-slot-label">Selecciona un espacio libre en el calendario para definir la fecha y hora.</p>
               <div class="dash-form-grid">
                 <div class="field" id="turn-create-barber-field">
                   <label class="field-label" for="turn-create-barber">Barbero</label>
@@ -581,7 +585,11 @@
             </form>
           </div>
         </article>
-
+        <dialog class="turn-detail-dialog" id="turn-detail-dialog" aria-labelledby="turn-detail-title">
+          <div class="turn-detail-head"><div><p class="section-kicker">Detalle de la cita</p><h2 id="turn-detail-title">Turno</h2></div>
+            <button type="button" class="dash-icon-btn" id="turn-detail-close" aria-label="Cerrar">×</button></div>
+          <div id="turn-detail-content" class="turn-detail-content"></div>
+        </dialog>
       </section>
 
       <section class="dash-module" id="module-indisponibilidad" data-module-panel="indisponibilidad" data-role="barber" hidden>
