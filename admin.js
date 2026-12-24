@@ -1197,90 +1197,83 @@
     return rows;
   }
 
-  function renderBarberTurnBoard(barbers, filteredRows) {
-    var board = $('turns-barber-board');
-    if (!board) return;
-    board.innerHTML = '';
-    if (!barbers.length) {
-      board.innerHTML = '<p class="turns-board-empty">No hay barberos activos para mostrar.</p>';
+  function renderTurnCalendar(rows) {
+    var calendar = $('turn-calendar');
+    if (!calendar) return;
+    calendar.innerHTML = '';
+    var dateLabel = $('turn-calendar-date');
+    if (dateLabel) dateLabel.textContent = new Intl.DateTimeFormat('es-CO', {
+      weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Bogota'
+    }).format(new Date());
+    var sorted = rows.slice().sort(function (a, b) {
+      var at = new Date(a.at || '').getTime() || 0;
+      var bt = new Date(b.at || '').getTime() || 0;
+      return at - bt || toInt(a.number) - toInt(b.number);
+    });
+    if (!sorted.length) {
+      var empty = document.createElement('div');
+      empty.className = 'turn-calendar-empty';
+      empty.textContent = 'No hay turnos para mostrar con estos filtros.';
+      calendar.appendChild(empty);
       return;
     }
-    barbers.forEach(function (barber) {
-      var rows = filteredRows.filter(function (row) { return row.barberId === barber.id; });
-      var active = rows.filter(function (row) { return row.kind === 'waiting' || row.kind === 'current'; });
-      var lane = document.createElement('article');
-      lane.className = 'turn-lane';
-      var head = document.createElement('div');
-      head.className = 'turn-lane-head';
-      var identity = document.createElement('div');
-      identity.className = 'turn-lane-identity';
-      var avatar = document.createElement('span');
-      avatar.className = 'turn-lane-avatar';
-      if (barber.photo) {
-        var photo = document.createElement('img');
-        photo.src = barber.photo;
-        photo.alt = '';
-        photo.loading = 'lazy';
-        avatar.appendChild(photo);
-      } else {
-        avatar.textContent = String(barber.name || '?').charAt(0).toUpperCase();
+    sorted.forEach(function (row) {
+      var event = document.createElement('article');
+      event.className = 'turn-calendar-event is-' + row.status;
+      var time = document.createElement('time');
+      time.className = 'turn-calendar-time';
+      time.textContent = turnTimeLabel(row.at);
+      var body = document.createElement('div');
+      body.className = 'turn-calendar-event-body';
+      var top = document.createElement('div');
+      top.className = 'turn-calendar-event-top';
+      var client = document.createElement('strong');
+      client.className = 'turn-calendar-client';
+      client.textContent = row.name || 'Cliente';
+      var number = document.createElement('span');
+      number.className = 'turn-calendar-number';
+      number.textContent = '#' + toInt(row.number);
+      top.appendChild(client);
+      top.appendChild(number);
+      var detail = document.createElement('p');
+      detail.className = 'turn-calendar-service';
+      detail.textContent = row.service || 'Servicio por definir';
+      var status = document.createElement('span');
+      status.className = 'turn-calendar-status';
+      status.textContent = row.statusLabel || 'En espera';
+      body.appendChild(top);
+      body.appendChild(detail);
+      body.appendChild(status);
+      if (row.phone) {
+        var phone = document.createElement('a');
+        phone.className = 'turn-calendar-phone';
+        phone.href = whatsappHref(row.phone);
+        phone.target = '_blank';
+        phone.rel = 'noopener';
+        phone.textContent = row.phone;
+        body.appendChild(phone);
       }
-      var nameWrap = document.createElement('div');
-      var name = document.createElement('h3');
-      name.textContent = barber.name || 'Barbero';
-      var sub = document.createElement('p');
-      sub.textContent = active.length + (active.length === 1 ? ' turno activo' : ' turnos activos');
-      nameWrap.appendChild(name);
-      nameWrap.appendChild(sub);
-      identity.appendChild(avatar);
-      identity.appendChild(nameWrap);
-      var count = document.createElement('span');
-      count.className = 'turn-lane-count';
-      count.textContent = String(active.length);
-      head.appendChild(identity);
-      head.appendChild(count);
-      lane.appendChild(head);
-      var list = document.createElement('div');
-      list.className = 'turn-lane-list';
-      if (!active.length) {
-        var empty = document.createElement('p');
-        empty.className = 'turn-lane-empty';
-        empty.textContent = 'Sin turnos activos para este barbero.';
-        list.appendChild(empty);
-      } else {
-        active.sort(function (a, b) {
-          return String(a.at || '').localeCompare(String(b.at || '')) || toInt(a.number) - toInt(b.number);
-        }).forEach(function (row) {
-          var item = document.createElement('div');
-          item.className = 'turn-lane-item' + (row.kind === 'current' ? ' is-current' : '');
-          var top = document.createElement('div');
-          top.className = 'turn-lane-item-top';
-          var number = document.createElement('strong');
-          number.className = 'turn-lane-number';
-          number.textContent = '#' + toInt(row.number);
-          var time = document.createElement('span');
-          time.className = 'turn-lane-time';
-          time.textContent = turnTimeLabel(row.at);
-          top.appendChild(number);
-          top.appendChild(time);
-          var client = document.createElement('p');
-          client.className = 'turn-lane-client';
-          client.textContent = row.name || 'Cliente';
-          var detail = document.createElement('p');
-          detail.className = 'turn-lane-service';
-          detail.textContent = row.service || 'Servicio por definir';
-          var status = document.createElement('span');
-          status.className = 'turn-lane-status ' + (row.kind === 'current' ? 'is-current' : (row.confirmed ? 'is-confirmed' : ''));
-          status.textContent = row.statusLabel || 'En espera';
-          item.appendChild(top);
-          item.appendChild(client);
-          item.appendChild(detail);
-          item.appendChild(status);
-          list.appendChild(item);
-        });
+      var actions = document.createElement('div');
+      actions.className = 'turn-calendar-actions';
+      if (row.kind === 'waiting') {
+        if (row.first && !row.hasCurrent) actions.appendChild(turnActionButton('call', row, 'Llamar', 'btn-ghost'));
+        actions.appendChild(turnActionButton('close-attended', row, 'Asistió', 'btn-ghost'));
+        actions.appendChild(turnActionButton('close-noshow', row, 'No asistió', 'btn-danger-ghost'));
+        actions.appendChild(turnActionButton('cancel', row, 'Cancelar', 'btn-danger-ghost'));
+      } else if (row.kind === 'current') {
+        if (row.status === 'called') {
+          actions.appendChild(turnActionButton('attend', row, 'Atender', 'btn-ghost'));
+          actions.appendChild(turnActionButton('noshow', row, 'No asistió', 'btn-danger-ghost'));
+        } else {
+          actions.appendChild(turnActionButton('finish', row, 'Terminar', 'btn-ghost'));
+        }
+        actions.appendChild(turnActionButton('cancel', row, 'Cancelar', 'btn-danger-ghost'));
       }
-      lane.appendChild(list);
-      board.appendChild(lane);
+      actions.appendChild(turnDeleteButton(row));
+      event.appendChild(time);
+      event.appendChild(body);
+      event.appendChild(actions);
+      calendar.appendChild(event);
     });
   }
 
@@ -1321,101 +1314,7 @@
       return true;
     });
     setText('turns-total', String(list.length));
-    renderBarberTurnBoard(barbers.filter(function (barber) {
-      return turnsBarber === 'all' || barber.id === turnsBarber;
-    }), list);
-
-    var body = $('turns-rows');
-    body.innerHTML = '';
-    if (!list.length) {
-      body.innerHTML = '<tr><td colspan="7" class="dash-empty-row">No hay turnos que coincidan con el filtro.</td></tr>';
-      return;
-    }
-    list.forEach(function (row) {
-      var tr = document.createElement('tr');
-      tr.dataset.turnKey = row.kind + '-' + row.number + '-' + (row.code || '');
-      var turn = document.createElement('td');
-      turn.innerHTML = '<span class="agenda-time">#' + toInt(row.number) + '</span>';
-      tr.appendChild(turn);
-      tr.appendChild(textCell(turnTimeLabel(row.at)));
-      var client = document.createElement('td');
-      var strong = document.createElement('strong');
-      strong.textContent = row.name;
-      client.appendChild(strong);
-      if (row.phone) {
-        var clientWa = document.createElement('a');
-        clientWa.className = 'wa-link';
-        clientWa.href = whatsappHref(row.phone);
-        clientWa.target = '_blank';
-        clientWa.rel = 'noopener';
-        clientWa.textContent = row.phone;
-        client.appendChild(clientWa);
-      } else {
-        var small = document.createElement('small');
-        small.textContent = row.kind === 'sale' ? money(row.price) : 'Sin teléfono';
-        client.appendChild(small);
-      }
-      tr.appendChild(client);
-      var serviceCell = document.createElement('td');
-      serviceCell.textContent = row.service;
-      if (row.notes) {
-        var notesSmall = document.createElement('small');
-        notesSmall.textContent = row.notes;
-        serviceCell.appendChild(document.createElement('br'));
-        serviceCell.appendChild(notesSmall);
-      }
-      tr.appendChild(serviceCell);
-      var barberCell = document.createElement('td');
-      barberCell.textContent = row.barberName;
-      if (row.barberWhatsapp) {
-        var barberWa = document.createElement('a');
-        barberWa.className = 'wa-link';
-        barberWa.href = whatsappHref(row.barberWhatsapp);
-        barberWa.target = '_blank';
-        barberWa.rel = 'noopener';
-        barberWa.textContent = 'WhatsApp';
-        barberCell.appendChild(document.createElement('br'));
-        barberCell.appendChild(barberWa);
-      }
-      tr.appendChild(barberCell);
-      var status = document.createElement('td');
-      var badge = document.createElement('span');
-      badge.className = 'badge-soft ' + (row.confirmed ? 'blue' : (row.status === 'waiting' ? 'gold' : (row.status === 'current' ? 'blue' : 'green')));
-      badge.textContent = row.statusLabel;
-      status.appendChild(badge);
-      tr.appendChild(status);
-
-      var actions = document.createElement('td');
-      actions.className = 'dash-row-actions';
-      if (row.kind === 'waiting') {
-        if (row.first && !row.hasCurrent) actions.appendChild(turnActionButton('call', row, 'Llamar', 'btn-ghost'));
-        actions.appendChild(turnActionButton('close-attended', row, 'Asistió', 'btn-ghost'));
-        actions.appendChild(turnActionButton('close-noshow', row, 'No asistió', 'btn-danger-ghost'));
-        actions.appendChild(turnActionButton('cancel', row, 'Cancelar', 'btn-danger-ghost'));
-      } else if (row.kind === 'current') {
-        if (row.status === 'called') {
-          actions.appendChild(turnActionButton('attend', row, 'Atender', 'btn-ghost'));
-          actions.appendChild(turnActionButton('noshow', row, 'No asistió', 'btn-danger-ghost'));
-        } else {
-          actions.appendChild(turnActionButton('finish', row, 'Terminar', 'btn-ghost'));
-        }
-        actions.appendChild(turnActionButton('cancel', row, 'Cancelar', 'btn-danger-ghost'));
-      }
-      actions.appendChild(turnDeleteButton(row));
-      tr.appendChild(actions);
-      body.appendChild(tr);
-    });
-
-    var active = list.filter(function (row) { return row.kind === 'waiting' || row.kind === 'current'; });
-    var newest = (active.length ? active : list).slice().sort(function (a, b) { return toInt(b.number) - toInt(a.number); })[0];
-    if (newest) {
-      var focusKey = newest.kind + '-' + newest.number + '-' + (newest.code || '');
-      if (focusKey !== lastTurnFocus) {
-        lastTurnFocus = focusKey;
-        var focusRow = body.querySelector('tr[data-turn-key="' + focusKey + '"]');
-        if (focusRow) focusRow.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-      }
-    }
+    renderTurnCalendar(list);
   }
 
   function turnActionButton(action, row, label, variant) {
@@ -2825,7 +2724,7 @@
         setText('turns-error', err.message || 'No se pudo agregar el turno.');
       } finally { setBusy(btn, false); }
     });
-    $('turns-rows').addEventListener('click', function (e) {
+    $('turn-calendar').addEventListener('click', function (e) {
       var btn = e.target.closest ? e.target.closest('button[data-turn-action]') : null;
       if (!btn) return;
       var action = btn.dataset.turnAction;
