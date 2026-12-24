@@ -1444,6 +1444,12 @@ async function handleQueuePost(context) {
         barberState.servedCount = Math.max(0, toInt(barberState.servedCount) - 1);
       }
       await recordTurn(env, { id: code, code, barberId, status: 'no_asistio', by: 'equipo' });
+      const barberMeta = (config.barbers || []).find((entry) => entry.id === barberId) || {};
+      if (record.phone) {
+        await sendWhatsApp(context, env, record.phone, turnNoShowMessage({
+          name: record.client || 'cliente', number: record.number, businessName: config.businessName
+        }), { type: 'noshow', code, instance: barberMeta.whatsappInstance || '' });
+      }
     }
     await writeState(env, state);
     if (attendanceThanks && attendanceThanks.phone) {
@@ -1497,6 +1503,12 @@ async function handleQueuePost(context) {
       await addStaffNotice(env, { type: 'noshow', actor: 'equipo', barberId, number: item.number, code: item.code, client: closeClient, phone: item.phone || '', service: item.service || '' });
     }
     await writeState(env, state);
+    if (!attended && item.phone) {
+      const barberMeta = (closeConfig.barbers || []).find((entry) => entry.id === barberId) || {};
+      await sendWhatsApp(context, env, item.phone, turnNoShowMessage({
+        name: closeClient || 'cliente', number: item.number, businessName: closeConfig.businessName
+      }), { type: 'noshow', code, instance: barberMeta.whatsappInstance || '' });
+    }
     if (closeThanks && closeThanks.phone) {
       await sendWhatsApp(context, env, closeThanks.phone, turnThanksMessage({ businessName: closeThanks.businessName, name: closeThanks.name }), { type: 'thanks', code, instance: closeThanks.instance });
     }
