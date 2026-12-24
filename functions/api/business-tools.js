@@ -34,8 +34,13 @@ async function logAudit(env, session, action, detail) {
 }
 function dateKey(value) {
   const d = new Date(value);
-  return Number.isFinite(d.getTime()) ? d.toISOString().slice(0, 10) : '';
+  if (!Number.isFinite(d.getTime())) return '';
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(d);
+  const part = (type) => (parts.find((x) => x.type === type) || {}).value || '';
+  return part('year') + '-' + part('month') + '-' + part('day');
 }
+function todayKey() { return dateKey(new Date()); }
+function monthStartKey() { return todayKey().slice(0, 8) + '01'; }
 function inRange(value, from, to) {
   const key = dateKey(value);
   return !!key && (!from || key >= from) && (!to || key <= to);
@@ -84,8 +89,8 @@ export async function onRequestGet(context) {
   }
   if (view === 'finance') {
     const params = new URL(context.request.url).searchParams;
-    const from = params.get('from') || new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().slice(0, 10);
-    const to = params.get('to') || new Date().toISOString().slice(0, 10);
+    const from = params.get('from') || monthStartKey();
+    const to = params.get('to') || todayKey();
     const state = await readState(context.env);
     const sales = (Array.isArray(state.sales) ? state.sales : []).filter((x) => inRange(x.at, from, to));
     const expenses = (await readList(context.env, EXPENSES_KEY)).filter((x) => inRange(x.at, from, to));
