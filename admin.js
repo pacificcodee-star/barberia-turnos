@@ -1185,7 +1185,32 @@
     var count=rows.filter(function(r){return r.at&&dateKey(r.at).slice(0,7)===key;}).length;
     setText('turns-month-count',count+(count===1?' turno en el mes':' turnos en el mes'));
   }
-  function showTurnDetails(row){
+  async function showTurnDetails(row){
+    // Los registros de ventas no incluyen el teléfono; se recupera del historial persistido usando el código del turno.
+    if(row&&!row.phone){
+      var historyList=Array.isArray(turnHistory)?turnHistory:[];
+      var codeKey=String(row.code||'').trim().toUpperCase();
+      var historyMatch=codeKey?historyList.filter(function(item){return String(item.code||item.id||'').trim().toUpperCase()===codeKey;})[0]:null;
+      if(!historyMatch||!historyMatch.phone){
+        try{
+          var historyData=await request('/api/turn-history',{headers:authHeaders()});
+          if(Array.isArray(historyData.turns)){
+            turnHistory=historyData.turns;
+            historyList=turnHistory;
+            historyMatch=codeKey?historyList.filter(function(item){return String(item.code||item.id||'').trim().toUpperCase()===codeKey;})[0]:null;
+            if(!historyMatch||!historyMatch.phone){
+              historyMatch=historyList.filter(function(item){
+                var sameOwner=!row.barberId||item.barberId===row.barberId;
+                var sameNumber=toInt(item.number)===toInt(row.number);
+                var sameClient=!row.name||String(item.client||'').trim().toLowerCase()===String(row.name).trim().toLowerCase();
+                return sameOwner&&sameNumber&&sameClient&&item.phone;
+              })[0]||historyMatch;
+            }
+          }
+        }catch(err){ /* El detalle sigue abriendo aunque el historial no responda. */ }
+      }
+      if(historyMatch&&historyMatch.phone)row.phone=historyMatch.phone;
+    }
     var d=$('turn-detail-dialog');if(!d)return;
     var box=$('turn-detail-content');box.innerHTML='';
     var date=new Date(row.at||'');
