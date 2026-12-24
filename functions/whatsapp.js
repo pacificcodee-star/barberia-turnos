@@ -180,16 +180,16 @@ function turnApproachMessage(data) {
 }
 
 function turnConfirmRequestMessage(data) {
-  return '💈 *CONFIRMA TU ASISTENCIA*\n\n' +
-    '💈 Hola, ' + (data.name || 'cliente') + '.\n\n' +
-    '✅ Tu barbero está disponible.\n' +
-    '📍 Confirma tu asistencia para atenderte en *' + businessNameOf(data) + '*:\n' +
-    (data.address || 'la barbería') + '\n\n' +
-    '💈 Barbero: *' + (data.barber || '') + '*\n' +
-    '✂️ Servicio: *' + (data.service || '') + '*\n' +
-    '🔢 Turno: *#' + data.number + '*\n' +
-    '🔑 Código: *' + (data.code || '') + '*\n\n' +
-    '👉 Confirma aquí:\n' + data.url + '\n\n' +
+  return '💈 *CONFIRMACIÓN DE ASISTENCIA*\n\n' +
+    '¡Hola, ' + (data.name || 'cliente') + '!\n\n' +
+    'Tu turno en *' + businessNameOf(data) + '* está registrado. Queremos confirmar que asistirás a la hora que reservaste.\n\n' +
+    (data.date ? '📅 *Fecha:* ' + data.date + '\n' : '') +
+    (data.slot ? '🕒 *Hora:* ' + data.slot + '\n' : '') +
+    '💈 *Barbero:* ' + (data.barber || '') + '\n' +
+    '✂️ *Servicio:* ' + (data.service || '') + '\n\n' +
+    'Para confirmar tu asistencia, ingresa aquí:\n\n' +
+    '👉 ' + (data.url || '') + '\n\n' +
+    'Por favor, confirma para que podamos preparar tu atención.\n\n' +
     messageFooter(data);
 }
 
