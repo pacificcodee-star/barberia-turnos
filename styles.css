@@ -2866,3 +2866,6 @@ html:has(.dash-body)::-webkit-scrollbar-button { display: none; width: 0; height
 .cal-slot.is-past{background:repeating-linear-gradient(135deg,transparent 0 6px,color-mix(in srgb,var(--ui-text) 2.5%,transparent) 6px 7px)}
 .cal-foot{flex-wrap:wrap;justify-content:center;column-gap:24px}
 @media(max-width:700px){.cal-toolbar{padding:12px}.cal-tools{align-items:flex-start}.cal-legend{gap:6px 10px}.cal-scroll{max-height:70vh}}
+
+.turn-detail-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:16px;padding-top:14px;border-top:1px solid var(--color-border)}.turn-detail-actions .btn{min-height:32px}
+.cal-event{cursor:pointer}.cal-event:focus-visible{outline:2px solid var(--tone);outline-offset:2px}

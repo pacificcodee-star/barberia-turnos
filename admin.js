@@ -1193,6 +1193,12 @@
      ['Duración',serviceDuration(row.service,row.duration)+' min'],['WhatsApp',row.phone||'No registrado'],['Código',row.code||'—']]
     .forEach(function(x){var p=document.createElement('p'),s=document.createElement('strong');s.textContent=x[0]+': ';p.appendChild(s);p.appendChild(document.createTextNode(String(x[1])));box.appendChild(p);});
     if(row.phone){var a=document.createElement('a');a.className='btn btn-ghost btn-small';a.href=whatsappHref(row.phone);a.target='_blank';a.rel='noopener';a.textContent='Abrir WhatsApp';box.appendChild(a);}
+    if(row.kind==='waiting'||row.kind==='current'||row.kind==='sale'){
+      var actionWrap=document.createElement('div');actionWrap.className='turn-detail-actions';
+      var specs=row.kind==='waiting'?[...(row.first&&!row.hasCurrent?[['call','Llamar','btn-ghost']]:[]),['close-attended','Asistió','btn-ghost'],['close-noshow','No asistió','btn-danger-ghost'],['cancel','Cancelar','btn-danger-ghost']]:row.kind==='current'?[['attend','Atender','btn-ghost'],['finish','Terminar','btn-ghost'],['cancel','Cancelar','btn-danger-ghost']]:[];
+      specs.forEach(function(spec){var b=turnActionButton(spec[0],row,spec[1],spec[2]);b.addEventListener('click',function(){handleTurnAction(spec[0],row.barberId,row.code,b);if(d.open)d.close();});actionWrap.appendChild(b);});
+      var del=turnDeleteButton(row);del.addEventListener('click',function(){handleTurnAction('delete',row.barberId,row.code,del);if(d.open)d.close();});actionWrap.appendChild(del);box.appendChild(actionWrap);
+    }
     if(typeof d.showModal==='function')d.showModal();else d.setAttribute('open','');
   }
   function openTurnCreateAt(dayKey,minutes){
@@ -1251,17 +1257,13 @@
       dayItems.forEach(function(r){if(r._start>=clusterEnd){cluster++;laneEnds=[];}var lane=0;while(laneEnds[lane]&&laneEnds[lane]>r._start)lane++;laneEnds[lane]=r._end;clusterEnd=Math.max(clusterEnd,r._end);clusterCounts[cluster]=Math.max(clusterCounts[cluster]||1,lane+1);placements.push({row:r,lane:lane,cluster:cluster});});
       placements.forEach(function(p){var r=p.row,minutes=r._start-hourStart*60,top=minutes*pxPerMinute,height=Math.max(30,(r._end-r._start)*pxPerMinute-4),lanes=clusterCounts[p.cluster]||1;
         var tone=r.status==='waiting'?'amber':(r.status==='done'?'emerald':((r.status==='cancelled'||r.status==='noshow')?'red':'blue'));
-        var card=document.createElement('button');card.type='button';card.className='cal-event'+(height<56?' is-compact':(height<84?' is-short':(height<120?' is-medium':'')));card.dataset.tone=tone;card.dataset.turnEvent='1';card.style.top=(top+2)+'px';card.style.height=height+'px';card.style.left='calc('+p.lane+' * 100% / '+lanes+')';card.style.width='calc(100% / '+lanes+' - '+(lanes>1?3:0)+'px)';card._turnRow=r;
+        var card=document.createElement('article');card.className='cal-event'+(height<56?' is-compact':(height<84?' is-short':(height<120?' is-medium':'')));card.dataset.tone=tone;card.dataset.turnEvent='1';card.tabIndex=0;card.setAttribute('role','button');card.style.top=(top+2)+'px';card.style.height=height+'px';card.style.left='calc('+p.lane+' * 100% / '+lanes+')';card.style.width='calc(100% / '+lanes+' - '+(lanes>1?3:0)+'px)';card._turnRow=r;
         var range=document.createElement('span');range.className='cal-event-time';range.textContent=turnTimeLabel(r.at)+' – '+turnTimeLabel(new Date(Date.parse(r.at)+serviceDuration(r.service,r.duration)*60000).toISOString());
         var client=document.createElement('span');client.className='cal-event-title';client.textContent=r.name||'Cliente';
         var sub=document.createElement('span');sub.className='cal-event-sub';sub.textContent=(r.service||'Servicio por definir')+(isBusiness()&&r.barberName?' · '+r.barberName:'');
         var status=document.createElement('span');status.className='cal-event-status';status.textContent=r.status==='waiting'?'Pendiente':r.status==='confirmed'?'Confirmada':r.status==='done'?'Atendida':r.status==='noshow'?'No asistió':'Cancelada';
         card.append(range,client,sub,status);
         if(isBusiness()&&r.barberName){var initial=document.createElement('span');initial.className='cal-event-barber';initial.textContent=r.barberName.trim().charAt(0).toUpperCase();card.appendChild(initial);}
-        var actions=document.createElement('span');actions.className='turn-calendar-actions';
-        if(r.kind==='waiting'){if(r.first&&!r.hasCurrent)actions.appendChild(turnActionButton('call',r,'Llamar','btn-ghost'));actions.appendChild(turnActionButton('close-attended',r,'Asistió','btn-ghost'));actions.appendChild(turnActionButton('close-noshow',r,'No asistió','btn-danger-ghost'));actions.appendChild(turnActionButton('cancel',r,'Cancelar','btn-danger-ghost'));}
-        else if(r.kind==='current'){actions.appendChild(turnActionButton('attend',r,'Atender','btn-ghost'));actions.appendChild(turnActionButton('finish',r,'Terminar','btn-ghost'));actions.appendChild(turnActionButton('cancel',r,'Cancelar','btn-danger-ghost'));}
-        actions.appendChild(turnDeleteButton(r));card.appendChild(actions);
         events.appendChild(card);
       });
       col.appendChild(events);body.appendChild(col);
