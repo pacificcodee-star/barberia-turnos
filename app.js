@@ -316,9 +316,9 @@
     return minutesUntilClose() > 0;
   }
 
-  function serviceTooLong() {
-    // La disponibilidad se valida contra el horario elegido, no contra la hora actual.
-    return false;
+  function serviceTooLong(duration) {
+    var remaining = minutesUntilClose();
+    return remaining !== Infinity && Number(duration || 15) > remaining;
   }
 
   // Bloqueos de hoy del barbero, unidos y ordenados por hora de inicio.
@@ -992,11 +992,16 @@
     for (var k = 0; k < serviceOptionBtns.length; k++) {
       if (serviceOptionBtns[k].dataset.service === serviceInput.value) { selectedBtn = serviceOptionBtns[k]; break; }
     }
+    if (selectedBtn && serviceTooLong(selectedBtn.dataset.duration)) {
+      clearServiceSelection();
+      serviceError.textContent = 'Ese servicio no alcanza antes del cierre. Elige uno más corto.';
+      selectedBtn = null;
+    }
 
     var hasService = !!serviceInput.value;
     var ready = hasBarber && hasService;
     for (var i = 0; i < serviceOptionBtns.length; i++) {
-      serviceOptionBtns[i].disabled = !hasBarber;
+      serviceOptionBtns[i].disabled = !hasBarber || serviceTooLong(serviceOptionBtns[i].dataset.duration);
     }
     nameInput.disabled = !ready;
     lastNameInput.disabled = !ready;
@@ -1184,6 +1189,11 @@
     }
     if (!service) {
       serviceError.textContent = 'Selecciona un servicio (paso 2).';
+      serviceInput.setAttribute('aria-invalid', 'true');
+      if (ok) serviceInput.focus();
+      ok = false;
+    } else if (serviceTooLong(serviceDuration(service))) {
+      serviceError.textContent = 'Ese servicio no alcanza antes del cierre. Elige uno más corto.';
       serviceInput.setAttribute('aria-invalid', 'true');
       if (ok) serviceInput.focus();
       ok = false;
