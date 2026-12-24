@@ -330,7 +330,9 @@
     // que realmente podría mostrarse, no solo desde el minuto actual.
     var open = timeToMinutes(entry.open);
     var close = timeToMinutes(entry.close);
-    var firstSlot = Math.max(open, Math.ceil((now.minutes + 5) / 15) * 15);
+    // Se permiten inicios cada 5 minutos. Así, por ejemplo, un servicio
+    // de 30 min puede comenzar a las 11:10 y terminar exactamente a las 11:40.
+    var firstSlot = Math.max(open, Math.ceil((now.minutes + 5) / 5) * 5);
     if (close <= open && now.minutes >= open) close += 1440;
     if (firstSlot < now.minutes) firstSlot += 1440;
     return firstSlot + Number(duration || 15) > close;
