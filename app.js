@@ -534,7 +534,6 @@
     CONFIG.services.forEach(function (item) {
       var finalPrice = effectivePrice(item.price);
       var tooLong = serviceTooLong(item.duration || 15);
-      var blockedSoon = !tooLong && serviceBlockedByBarber(item.duration || 15);
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'service-option';
@@ -543,11 +542,11 @@
       btn.dataset.duration = String(item.duration || 15);
       btn.setAttribute('role', 'radio');
       btn.setAttribute('aria-checked', 'false');
-      btn.disabled = !selectedBarberId || tooLong || blockedSoon;
+      btn.disabled = !selectedBarberId || tooLong;
       btn.innerHTML =
         '<span class="service-option-main">' +
           '<span class="service-option-name">' + escapeHtml(item.name) + '</span>' +
-          '<span class="service-option-desc">' + escapeHtml(item.description || '') + (tooLong ? ' · No alcanza hoy' : (blockedSoon ? ' · No alcanza antes del bloqueo' : '')) + '</span>' +
+          '<span class="service-option-desc">' + escapeHtml(item.description || '') + (tooLong ? ' · No alcanza antes del cierre' : '') + '</span>' +
         '</span>' +
         '<span class="service-option-meta">' +
           '<span class="service-option-time">' + (item.duration || 15) + ' min</span>' +
@@ -986,6 +985,7 @@
 
   function setService(value) {
     serviceInput.value = value || '';
+    selectedSlot = null;
     for (var i = 0; i < serviceOptionBtns.length; i++) {
       var btn = serviceOptionBtns[i];
       var selected = btn.dataset.service === serviceInput.value;
