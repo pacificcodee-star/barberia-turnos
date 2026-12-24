@@ -337,16 +337,14 @@
     var close = timeToMinutes(entry.close);
     if (open === close) return true;
 
-    // Estar cerrado en este momento no bloquea las reservas de hoy:
-    // fuera del horario actual, se evalúan los espacios desde la apertura.
-    var insideHours = close > open
-      ? now.minutes >= open && now.minutes < close
-      : now.minutes >= open || now.minutes < close;
-    var slotNow = insideHours ? now.minutes : 0;
+    // Antes de abrir se pueden reservar los espacios de hoy desde la apertura.
+    // Al llegar la hora de cierre, no se aceptan más reservas hasta el siguiente día.
+    if (close <= open) close += 1440;
+    if (now.minutes >= close) return true;
+    var slotNow = now.minutes < open ? 0 : now.minutes;
 
     // Debe existir un inicio en bloques de 5 minutos donde quepa el servicio,
     // igual que en la API que entrega los horarios disponibles.
-    if (close <= open) close += 1440;
     var firstSlot = Math.max(open, Math.ceil((slotNow + 5) / 5) * 5);
     return firstSlot + Number(duration || 15) > close;
   }
