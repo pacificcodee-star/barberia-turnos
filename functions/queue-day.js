@@ -72,7 +72,7 @@ function collectLeftovers(state, dayKey, config) {
   };
   Object.entries(state.barbers || {}).forEach(([barberId, barber]) => {
     if (!barber) return;
-    if (barber.currentNumber > 0) {
+    if (barber.currentNumber > 0 && barber.currentConfirmed !== true) {
       leftovers.push({
         barberId, kind: 'current', number: barber.currentNumber, code: barber.currentCode || '',
         client: fullName({ name: barber.currentName, lastName: barber.currentLastName }),
@@ -80,6 +80,7 @@ function collectLeftovers(state, dayKey, config) {
       });
     }
     (barber.waiting || []).forEach((item) => {
+      if (item && item.confirmed === true) return;
       if (isFuture(item)) return;
       leftovers.push({
         barberId, kind: 'waiting', number: item.number, code: item.code || '',
@@ -98,6 +99,7 @@ function clearLeftovers(state, key, config) {
     if (!barber) return;
     // Se conservan las reservas cuya jornada operativa comienza en la nueva fecha.
     barber.waiting = (barber.waiting || []).filter((item) => {
+      if (item && item.confirmed === true) return true;
       const at = Date.parse((item && item.scheduledAt) || '');
       return Number.isFinite(at) && businessDayKey(new Date(at), config) >= key;
     });
@@ -109,6 +111,10 @@ function clearLeftovers(state, key, config) {
     barber.lastNumber = barber.waiting.length;
     globalMax = Math.max(globalMax, barber.lastNumber);
     barber.servedCount = 0;
+    if (barber.currentNumber > 0 && barber.currentConfirmed === true) {
+      globalMax = Math.max(globalMax, Number(barber.lastNumber) || 0);
+      return;
+    }
     barber.currentNumber = 0;
     barber.currentName = '';
     barber.currentLastName = '';
