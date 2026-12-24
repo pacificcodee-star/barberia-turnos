@@ -1283,7 +1283,7 @@
     var phoneValue=document.createElement('strong');phoneValue.textContent=row.phone?String(row.phone).replace(/^\\s*\\+57\\s*/, '').trim():'No registrado';
     phoneInfo.appendChild(phoneLabel);phoneInfo.appendChild(phoneValue);phone.appendChild(phoneIcon);phone.appendChild(phoneInfo);contact.appendChild(phone);box.appendChild(contact);
     var actionWrap=document.createElement('div');actionWrap.className='turn-detail-actions';
-    var specs=row.kind==='waiting'?[['close-attended','Asistió','btn-ghost'],['close-noshow','No asistió','btn-danger-ghost'],['cancel','Cancelar','btn-danger-ghost']]:row.kind==='current'?[['attend','Atender','btn-ghost'],['finish','Terminar','btn-ghost'],['cancel','Cancelar','btn-danger-ghost']]:[];
+    var specs=row.kind==='waiting'?(row.confirmed?[['close-attended','Asistió','btn-ghost'],['close-noshow','No asistió','btn-danger-ghost'],['cancel','Cancelar','btn-danger-ghost']]:[['staff-confirm','Confirmar asistencia','btn-primary'],['close-attended','Asistió','btn-ghost'],['close-noshow','No asistió','btn-danger-ghost'],['cancel','Cancelar','btn-danger-ghost']]):row.kind==='current'?[['attend','Atender','btn-ghost'],['finish','Terminar','btn-ghost'],['cancel','Cancelar','btn-danger-ghost']]:[];
     specs.forEach(function(spec){var b=turnActionButton(spec[0],row,spec[1],spec[2]);b.addEventListener('click',async function(){if(spec[0]==='cancel'&&!window.confirm('¿Cancelar este turno?'))return;if(spec[0]==='close-noshow'&&!window.confirm('¿Marcar que el cliente no asistió?'))return;if(spec[0]==='close-attended'&&!window.confirm('¿Marcar que el cliente asistió y finalizar su turno?'))return;var ok=await handleTurnAction(spec[0],row.barberId,row.code,b);if(ok&&d.open)d.close();});actionWrap.appendChild(b);});
     var del=turnDeleteButton(row);del.classList.add('btn','btn-danger-ghost','btn-small');del.setAttribute('aria-label','Eliminar turno');del.title='Eliminar turno';
     del.addEventListener('click',async function(){if(!window.confirm('¿Eliminar definitivamente este turno del calendario?'))return;var ok=await handleTurnAction('delete',row.barberId,row.code,del);if(ok&&d.open)d.close();});
@@ -1442,8 +1442,9 @@
       await loadTurnHistory();
       loadStaffNotices();
       var doneMessage = action === 'done' ? 'Turno terminado y venta registrada.'
-        : action === 'close' ? (btn.dataset.attended === '1' ? 'Cliente marcado como asistió y turno finalizado.' : 'Cliente marcado como no asistió.')
-          : action === 'next' ? 'Turno llamado.'
+        : action === 'staff-confirm' ? 'Asistencia del cliente confirmada.'
+          : action === 'close' ? (btn.dataset.attended === '1' ? 'Cliente marcado como asistió y turno finalizado.' : 'Cliente marcado como no asistió.')
+            : action === 'next' ? 'Turno llamado.'
             : action === 'attend' ? 'Turno en atención.'
               : action === 'noshow' ? 'Turno marcado como no asistió.'
                 : action === 'delete' ? 'Turno eliminado sin ingreso.'
