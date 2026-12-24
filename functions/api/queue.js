@@ -9,7 +9,7 @@ import { verifySession } from '../auth-token.js';
 import { readConfig } from '../config-store.js';
 import { addStaffNotice, addStaffNotices, removeStaffNotices, listStaffNotices } from '../staff-notices.js';
 import { businessDayKey, collectLeftovers, clearLeftovers } from '../queue-day.js';
-import { recordTurn, removeTurnHistory } from '../turn-history.js';
+import { recordTurn, readHistory, removeTurnHistory } from '../turn-history.js';
 import { businessParts } from '../business-time.js';
 import { readUnavailability } from '../unavailability-store.js';
 import { notifyWhatsApp, sendWhatsAppMedia, turnQrUrl, turnJoinedMessage, turnBarberNewTurnMessage, turnCancelledMessage, turnRenewedMessage, turnApproachMessage, turnApproachNextMessage, turnCalledMessage, turnNoShowMessage, turnThanksMessage } from '../whatsapp.js';
@@ -1382,22 +1382,23 @@ async function handleQueuePost(context) {
     const code = cleanCode(body.code);
     if (!code || !barberId) return json({ error: 'Falta el código del turno o el barbero.' }, 400);
     const attended = body.attended === true || body.attended === 'true' || body.attended === 1 || body.attended === '1';
-    const history = await import('../turn-history.js');
-    const records = await history.readHistory(env);
+    const records = await readHistory(env);
     const record = records.find((item) => cleanCode(item.code || item.id) === code && item.barberId === barberId);
     if (!record) return json({ error: 'No encontramos el turno en el historial.' }, 404);
     const config = await readConfig(env);
     const existingIndex = (state.sales || []).findIndex((sale) => cleanCode(sale.code) === code && sale.barberId === barberId);
     if (attended) {
+      const service = (config.services || []).find((entry) => entry.name === record.service);
+      const finalPrice = existingIndex >= 0
+        ? toInt(state.sales[existingIndex].price)
+        : (toInt(record.price) || (service ? Math.round(toInt(service.price) * (1 + specialPercent(config, new Date()) / 100)) : 0));
       if (existingIndex < 0) {
-        const service = (config.services || []).find((entry) => entry.name === record.service);
-        const price = toInt(record.price) || (service ? Math.round(toInt(service.price) * (1 + specialPercent(config, new Date()) / 100)) : 0);
         const barberMeta = (config.barbers || []).find((entry) => entry.id === barberId) || {};
         if (!Array.isArray(state.sales)) state.sales = [];
         state.sales.unshift({
           id: 's_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
           barberId, barberName: record.barberName || barberMeta.name || barberId,
-          service: record.service || '', price, duration: serviceDuration(record.service, record.duration),
+          service: record.service || '', price: finalPrice, duration: serviceDuration(record.service, record.duration),
           number: record.number, code, client: record.client || 'Cliente',
           at: new Date().toISOString()
         });
@@ -1405,7 +1406,7 @@ async function handleQueuePost(context) {
         const barberState = ensureBarber(state, barberId);
         barberState.servedCount = toInt(barberState.servedCount) + 1;
       }
-      await recordTurn(env, { id: code, code, barberId, status: 'finalizado', price: existingIndex >= 0 ? state.sales[existingIndex].price : (toInt(record.price) || undefined), by: 'equipo' });
+      await recordTurn(env, { id: code, code, barberId, status: 'finalizado', price: finalPrice, by: 'equipo' });
     } else {
       if (existingIndex >= 0) {
         state.sales.splice(existingIndex, 1);
