@@ -1238,7 +1238,6 @@
       var wa=document.createElement('a');wa.className='turn-detail-quick-btn is-wa';wa.href=whatsappHref(row.phone);wa.target='_blank';wa.rel='noopener';wa.innerHTML='<img class="turn-detail-action-icon" src="https://cdn.simpleicons.org/whatsapp/25D366" alt="" aria-hidden="true"><strong>WhatsApp</strong>';wa.setAttribute('aria-label','Escribir por WhatsApp');quick.appendChild(wa);
     }
     box.appendChild(quick);
-    var iconCredit=document.createElement('small');iconCredit.className='turn-detail-icon-credit';iconCredit.innerHTML='Icono de teléfono diseñado por <a href="https://www.flaticon.com/free-icon/phone-call_319046" target="_blank" rel="noopener">Smashicons</a> · Flaticon';quick.appendChild(iconCredit);
     var section=document.createElement('section');section.className='turn-detail-section';
     var heading=document.createElement('h3');heading.textContent='Información del turno';section.appendChild(heading);
     var details=[
