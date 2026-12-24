@@ -1405,7 +1405,7 @@
       var btn = e.target.closest ? e.target.closest('.service-option') : null;
       if (!btn || btn.disabled) return;
       setService(btn.dataset.service || '');
-      scrollToStep('paso-datos');
+      scrollToStep('paso-servicio');
     });
   }
 
