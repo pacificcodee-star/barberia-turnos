@@ -561,7 +561,8 @@
     serviceOptionsWrap.innerHTML = '';
     CONFIG.services.forEach(function (item) {
       var finalPrice = effectivePrice(item.price);
-      var tooLong = serviceTooLong(item.duration || 15);
+      // La API de horarios es la autoridad para decidir si el servicio cabe
+      // antes del cierre; no bloquearlo con una estimación distinta en el navegador.
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'service-option';
@@ -570,11 +571,11 @@
       btn.dataset.duration = String(item.duration || 15);
       btn.setAttribute('role', 'radio');
       btn.setAttribute('aria-checked', 'false');
-      btn.disabled = !selectedBarberId || tooLong;
+      btn.disabled = !selectedBarberId;
       btn.innerHTML =
         '<span class="service-option-main">' +
           '<span class="service-option-name">' + escapeHtml(item.name) + '</span>' +
-          '<span class="service-option-desc">' + escapeHtml(item.description || '') + (tooLong ? ' · No alcanza antes del cierre' : '') + '</span>' +
+          '<span class="service-option-desc">' + escapeHtml(item.description || '') + '</span>' +
         '</span>' +
         '<span class="service-option-meta">' +
           '<span class="service-option-time">' + (item.duration || 15) + ' min</span>' +
@@ -1090,16 +1091,10 @@
     for (var k = 0; k < serviceOptionBtns.length; k++) {
       if (serviceOptionBtns[k].dataset.service === serviceInput.value) { selectedBtn = serviceOptionBtns[k]; break; }
     }
-    if (selectedBtn && serviceTooLong(selectedBtn.dataset.duration)) {
-      clearServiceSelection();
-      serviceError.textContent = 'Ese servicio no alcanza antes del cierre. Elige uno más corto.';
-      selectedBtn = null;
-    }
-
     var hasService = !!serviceInput.value;
     var ready = hasBarber && hasService;
     for (var i = 0; i < serviceOptionBtns.length; i++) {
-      serviceOptionBtns[i].disabled = !hasBarber || serviceTooLong(serviceOptionBtns[i].dataset.duration);
+      serviceOptionBtns[i].disabled = !hasBarber;
     }
     nameInput.disabled = !ready;
     lastNameInput.disabled = !ready;
