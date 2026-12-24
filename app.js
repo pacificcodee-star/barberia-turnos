@@ -44,7 +44,6 @@
   var nameInput = document.getElementById('nombre');
   var lastNameInput = document.getElementById('apellido');
   var phoneInput = document.getElementById('whatsapp');
-  var notesInput = document.getElementById('notas');
   var nameError = document.getElementById('nombre-error');
   var lastNameError = document.getElementById('apellido-error');
   var phoneError = document.getElementById('whatsapp-error');
@@ -1006,7 +1005,6 @@
     nameInput.disabled = !ready;
     lastNameInput.disabled = !ready;
     phoneInput.disabled = !ready;
-    if (notesInput) notesInput.disabled = !ready;
     submitBtn.disabled = !ready || !selectedSlot;
   }
 
@@ -1182,7 +1180,6 @@
     var lastName = lastNameInput.value.trim();
     var phone = cleanPhone(phoneInput.value);
     var service = serviceInput.value;
-    var notes = notesInput ? notesInput.value.trim() : '';
     var ok = true;
 
     if (!barberId) {
@@ -1242,7 +1239,7 @@
 
     try {
       var provisional = makeClientCode(barberId, getBarberState(barberId).lastNumber + 1);
-      await joinQueue(barberId, name, lastName, phone, service, provisional, selectedSlot ? selectedSlot.iso : '', notes);
+      await joinQueue(barberId, name, lastName, phone, service, provisional, selectedSlot ? selectedSlot.iso : '');
       var bs = getBarberState(barberId);
       var myNumber = bs.lastNumber;
       var myCode = provisional;
