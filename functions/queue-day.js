@@ -80,7 +80,12 @@ function clearLeftovers(state, key, config) {
       const at = Date.parse((item && item.scheduledAt) || '');
       return Number.isFinite(at) && businessDayKey(new Date(at), config) >= key;
     });
-    barber.lastNumber = barber.waiting.reduce((max, item) => Math.max(max, Number(item.number) || 0), 0);
+    // La nueva jornada siempre reinicia la numeración. Las reservas futuras
+    // se conservan y se renumeran en el mismo orden para evitar duplicados.
+    barber.waiting.forEach((item, index) => {
+      item.number = index + 1;
+    });
+    barber.lastNumber = barber.waiting.length;
     globalMax = Math.max(globalMax, barber.lastNumber);
     barber.servedCount = 0;
     barber.currentNumber = 0;
