@@ -1005,7 +1005,7 @@
     nameInput.disabled = !ready;
     lastNameInput.disabled = !ready;
     phoneInput.disabled = !ready;
-    submitBtn.disabled = !ready || !selectedSlot;
+    submitBtn.disabled = false;
   }
 
   function clearClientFields() {
