@@ -660,46 +660,6 @@ async function handleQueuePost(context) {
 
     const configured = config.services.find((item) => item.name === service) || {};
     const duration = serviceDuration(service, body.duration || configured.duration);
-    const remaining = minutesUntilClose(config, new Date());
-    if (!staff && duration > remaining) {
-      return json({
-        error: remaining <= 0
-          ? 'El negocio ya cerró por hoy.'
-          : 'Faltan ' + remaining + ' minutos para cerrar y este servicio dura ' + duration + '. Elige un servicio más corto.'
-      }, 400);
-    }
-
-    if (!staff) {
-      const clock = businessParts(new Date());
-      const blocks = (await readUnavailability(env)).entries
-        .filter((entry) => {
-          if (entry.barberId !== barberId) return false;
-          return entry.date ? entry.date === clock.dateKey : Number(entry.day) === clock.day;
-        })
-        .map((entry) => ({ start: timeToMinutes(entry.start), end: timeToMinutes(entry.end) }))
-        .sort((a, b) => a.start - b.start)
-        .reduce((merged, block) => {
-          const last = merged[merged.length - 1];
-          if (last && block.start <= last.end) last.end = Math.max(last.end, block.end);
-          else merged.push(block);
-          return merged;
-        }, []);
-      const timeLabel = (minutes) => {
-        const h = Math.floor(minutes / 60) % 24;
-        const m = minutes % 60;
-        const h12 = h % 12 || 12;
-        return h12 + ':' + String(m).padStart(2, '0') + (h >= 12 ? ' p. m.' : ' a. m.');
-      };
-      for (const block of blocks) {
-        if (clock.minutes >= block.start && clock.minutes < block.end) {
-          return json({ error: 'El barbero no está disponible ahora. Vuelve a las ' + timeLabel(block.end) + '.' }, 400);
-        }
-        if (block.start > clock.minutes && duration > block.start - clock.minutes) {
-          return json({ error: 'Faltan ' + (block.start - clock.minutes) + ' minutos para un bloqueo del barbero y este servicio dura ' + duration + '. Elige uno más corto.' }, 400);
-        }
-      }
-    }
-
     const requestedCode = cleanCode(body.code);
     if (requestedCode) {
       const alreadyExists = Object.values(state.barbers || {}).some((owner) =>
@@ -720,6 +680,18 @@ async function handleQueuePost(context) {
       ? availableSlots(barber, duration, config, slotDate).find((item) => Math.abs(Date.parse(item.iso) - requestedAt) < 60000)
       : null;
     if (Number.isFinite(requestedAt) && !slot) return json({ error: 'Esa hora ya no está disponible. Elige otra.' }, 400);
+    if (!staff && slot) {
+      const blockDay = businessParts(new Date(requestedAt)).day;
+      const blocks = (await readUnavailability(env)).entries.filter((entry) => {
+        if (entry.barberId !== barberId) return false;
+        return entry.date ? entry.date === slotDate : Number(entry.day) === blockDay;
+      });
+      const startMinutes = slot.minutes;
+      const endMinutes = startMinutes + duration;
+      if (blocks.some((entry) => startMinutes < timeToMinutes(entry.end) && endMinutes > timeToMinutes(entry.start))) {
+        return json({ error: 'Ese horario no está disponible para este barbero. Elige otra hora.' }, 409);
+      }
+    }
     const reservedNumber = await reserveTurnNumber(context, env, barberId, state.businessDay, barber.lastNumber);
     const nextNumber = reservedNumber || nextBarberNumber(state, barber);
     if (reservedNumber) {
