@@ -3185,3 +3185,70 @@ html:has(.dash-body)::-webkit-scrollbar-button { display: none; width: 0; height
   overflow-y:visible!important;
   overscroll-behavior:auto!important;
 }
+
+
+/* Ficha de turno compacta y adaptable: conserva la X y evita que el modal ocupe demasiado espacio. */
+#turn-detail-dialog.turn-detail-dialog{
+  box-sizing:border-box!important;
+  width:min(520px,calc(100vw - 28px))!important;
+  max-width:520px!important;
+  max-height:calc(100dvh - 28px)!important;
+  margin:auto!important;
+  padding:0!important;
+  overflow:hidden!important;
+  border-radius:18px!important;
+}
+#turn-detail-dialog>.turn-detail-content{
+  box-sizing:border-box!important;
+  width:100%!important;
+  max-height:none!important;
+  overflow:visible!important;
+  gap:0!important;
+}
+#turn-detail-dialog .turn-detail-hero{
+  min-height:112px!important;
+  padding:19px 56px 17px 20px!important;
+  gap:13px!important;
+}
+#turn-detail-dialog .turn-detail-avatar{width:52px!important;height:52px!important;border-radius:15px!important;font-size:1.4rem!important}
+#turn-detail-dialog .turn-detail-client{font-size:1.08rem!important;line-height:1.2!important}
+#turn-detail-dialog .turn-detail-identity{gap:5px!important}
+#turn-detail-dialog .turn-detail-when{font-size:.75rem!important;line-height:1.25!important}
+#turn-detail-dialog .turn-detail-code{font-size:.7rem!important}
+#turn-detail-dialog .turn-detail-quick{padding:9px 16px!important;gap:8px!important}
+#turn-detail-dialog .turn-detail-quick-btn{min-height:36px!important;padding:7px 12px!important}
+#turn-detail-dialog .turn-detail-section,
+#turn-detail-dialog .turn-detail-contact{padding:12px 16px 0!important}
+#turn-detail-dialog .turn-detail-section h3,
+#turn-detail-dialog .turn-detail-contact h3{margin-bottom:8px!important;font-size:.78rem!important}
+#turn-detail-dialog .turn-detail-grid{gap:7px!important}
+#turn-detail-dialog .turn-detail-tile{padding:8px!important;grid-template-columns:29px minmax(0,1fr)!important;column-gap:8px!important}
+#turn-detail-dialog .turn-detail-tile-icon{width:29px!important;height:29px!important;font-size:.9rem!important}
+#turn-detail-dialog .turn-detail-value{font-size:.76rem!important}
+#turn-detail-dialog .turn-detail-phone{padding:8px 10px!important}
+#turn-detail-dialog .turn-detail-phone-icon{width:30px!important;height:30px!important}
+#turn-detail-dialog .turn-detail-contact{padding-bottom:12px!important}
+#turn-detail-dialog .turn-detail-actions{
+  align-items:center!important;
+  gap:7px!important;
+  margin:0!important;
+  padding:11px 16px 14px!important;
+}
+#turn-detail-dialog .turn-detail-actions .btn{min-height:34px!important;padding:7px 11px!important;font-size:.76rem!important}
+#turn-detail-dialog .turn-detail-actions .dash-icon-btn{
+  display:inline-grid!important;
+  place-items:center!important;
+  width:36px!important;
+  min-width:36px!important;
+  height:36px!important;
+  padding:8px!important;
+  margin-left:auto!important;
+}
+#turn-detail-dialog .turn-detail-actions .dash-icon-btn svg{width:18px!important;height:18px!important}
+@media(max-width:520px){
+  #turn-detail-dialog.turn-detail-dialog{width:calc(100vw - 20px)!important;max-width:none!important;max-height:calc(100dvh - 20px)!important;border-radius:16px!important}
+  #turn-detail-dialog .turn-detail-hero{min-height:100px!important;padding:16px 50px 14px 14px!important}
+  #turn-detail-dialog .turn-detail-section,
+  #turn-detail-dialog .turn-detail-contact{padding-left:12px!important;padding-right:12px!important}
+  #turn-detail-dialog .turn-detail-actions{padding:10px 12px 12px!important}
+}
