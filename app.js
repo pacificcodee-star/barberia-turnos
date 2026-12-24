@@ -333,22 +333,34 @@
   function serviceTooLong(duration) {
     var now = businessParts(new Date());
     var entry = scheduleEntry(now.day);
-    if (!entry || entry.closed) return true;
+    var nowMinutes = now.minutes;
 
+    // Si estamos después de medianoche y la jornada anterior sigue abierta,
+    // usar el horario del día operativo anterior, igual que la API.
+    var previousDay = (now.day + 6) % 7;
+    var previousEntry = scheduleEntry(previousDay);
+    if (previousEntry && !previousEntry.closed) {
+      var previousOpen = timeToMinutes(previousEntry.open);
+      var previousClose = timeToMinutes(previousEntry.close);
+      if (previousClose < previousOpen && now.minutes < previousClose) {
+        entry = previousEntry;
+        nowMinutes += 1440;
+      }
+    }
+
+    if (!entry || entry.closed) return true;
     var open = timeToMinutes(entry.open);
     var close = timeToMinutes(entry.close);
     if (open === close) return true;
+    if (close < open) close += 1440;
 
-    // Antes de abrir se pueden reservar los espacios de hoy desde la apertura.
-    // Al llegar la hora de cierre, no se aceptan más reservas hasta el siguiente día.
-    if (close <= open) close += 1440;
-    if (now.minutes >= close) return true;
-    var slotNow = now.minutes < open ? 0 : now.minutes;
-
-    // Debe existir un inicio en bloques de 5 minutos donde quepa el servicio,
-    // igual que en la API que entrega los horarios disponibles.
-    var firstSlot = Math.max(open, Math.ceil((slotNow + 5) / 5) * 5);
-    return firstSlot + Number(duration || 15) > close;
+    // Debe existir un horario al menos 15 minutos desde ahora y el servicio
+    // completo debe terminar antes o exactamente a la hora de cierre.
+    var minutes = Math.max(5, Number(duration) || 15);
+    var earliest = Math.max(open, Math.ceil(nowMinutes + 15));
+    var steps = Math.max(0, Math.ceil((earliest - open) / minutes));
+    var firstSlot = open + steps * minutes;
+    return firstSlot + minutes > close;
   }
 
   // Bloqueos de hoy del barbero, unidos y ordenados por hora de inicio.
