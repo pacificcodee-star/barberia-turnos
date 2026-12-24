@@ -316,9 +316,9 @@
     return minutesUntilClose() > 0;
   }
 
-  function serviceTooLong(duration) {
-    var remaining = minutesUntilClose();
-    return remaining !== Infinity && Number(duration || 15) > remaining;
+  function serviceTooLong() {
+    // La disponibilidad se valida contra el horario elegido, no contra la hora actual.
+    return false;
   }
 
   // Bloqueos de hoy del barbero, unidos y ordenados por hora de inicio.
@@ -875,9 +875,8 @@
     btn.className = 'day-chip is-active';
     btn.dataset.date = selectedDate;
     btn.setAttribute('aria-pressed', 'true');
-    btn.textContent = 'Hoy · ' + dayLabelFor(selectedDate);
-    btn.disabled = true;
-    dayChips.appendChild(btn);
+    dayChips.hidden = true;
+    dayChips.setAttribute('aria-hidden', 'true');
   }
 
   function selectSlot(btn) {
@@ -992,15 +991,11 @@
     for (var k = 0; k < serviceOptionBtns.length; k++) {
       if (serviceOptionBtns[k].dataset.service === serviceInput.value) { selectedBtn = serviceOptionBtns[k]; break; }
     }
-    if (selectedBtn && serviceTooLong(selectedBtn.dataset.duration)) {
-      clearServiceSelection();
-      serviceError.textContent = 'Ese servicio ya no alcanza antes del cierre.';
-      selectedBtn = null;
-    }
+
     var hasService = !!serviceInput.value;
     var ready = hasBarber && hasService;
     for (var i = 0; i < serviceOptionBtns.length; i++) {
-      serviceOptionBtns[i].disabled = !hasBarber || serviceTooLong(serviceOptionBtns[i].dataset.duration);
+      serviceOptionBtns[i].disabled = !hasBarber;
     }
     nameInput.disabled = !ready;
     lastNameInput.disabled = !ready;
@@ -1100,7 +1095,6 @@
   }
 
   function selectBarber(id, scroll) {
-    if (!isOpenNow() || barberUnavailableNow(id)) return;
     selectedBarberId = id;
     barberSelect.value = id;
     clearFieldErrors();
@@ -1192,11 +1186,6 @@
       serviceInput.setAttribute('aria-invalid', 'true');
       if (ok) serviceInput.focus();
       ok = false;
-    } else if (serviceTooLong(serviceDuration(service))) {
-      serviceError.textContent = 'Ese servicio no alcanza antes del cierre. Elige uno más corto.';
-      serviceInput.setAttribute('aria-invalid', 'true');
-      if (ok) serviceInput.focus();
-      ok = false;
     }
     if (!name) {
       nameError.textContent = 'Escribe tu nombre.';
@@ -1227,7 +1216,7 @@
       ok = false;
     }
     if (service && !selectedSlot) {
-      if (slotError) slotError.textContent = 'Elige la hora de tu cita.';
+      if (slotError) slotError.textContent = 'Elige la hora de tu turno.';
       ok = false;
     }
     if (!ok) return;
