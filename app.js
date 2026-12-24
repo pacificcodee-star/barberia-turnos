@@ -563,9 +563,9 @@
     var own = code || (mine && mine.code) || '';
     try { state = await apiGet(own); return state; } catch (e) { state = loadLocal(); return state; }
   }
-  async function joinQueue(barberId, name, lastName, phone, service, code, scheduledAt, notes) {
+  async function joinQueue(barberId, name, lastName, phone, service, code, scheduledAt) {
     try {
-      state = await apiPost({ action: 'join', barberId: barberId, name: name, lastName: lastName, phone: phone, service: service, duration: serviceDuration(service), code: code, scheduledAt: scheduledAt || '', notes: notes || '' });
+      state = await apiPost({ action: 'join', barberId: barberId, name: name, lastName: lastName, phone: phone, service: service, duration: serviceDuration(service), code: code, scheduledAt: scheduledAt || '' });
       saveLocal(state);
       return state;
     } catch (e) {
@@ -573,7 +573,7 @@
       state = loadLocal();
       var b = state.barbers[barberId] || defaultBarberState();
       var next = nextBarberNumber(state, b);
-      b.waiting.push({ number: next, name: name, lastName: lastName, phone: phone, service: service, duration: serviceDuration(service), code: code, scheduledAt: scheduledAt || '', notes: notes || '', joinedAt: new Date().toISOString() });
+      b.waiting.push({ number: next, name: name, lastName: lastName, phone: phone, service: service, duration: serviceDuration(service), code: code, scheduledAt: scheduledAt || '', joinedAt: new Date().toISOString() });
       state.barbers[barberId] = b;
       saveLocal(state);
       return state;
