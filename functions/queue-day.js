@@ -22,8 +22,9 @@ function businessDayKey(value, config) {
   if (!now.dateKey) return '';
   const days = config && config.schedule && Array.isArray(config.schedule.days) ? config.schedule.days : [];
   const entry = days.find((item) => Number(item.day) === now.day);
-  const open = entry && !entry.closed ? timeToMinutes(entry.open) : -1;
-  const close = entry && !entry.closed ? timeToMinutes(entry.close) : -1;
+  if (entry && entry.closed) return now.dateKey;
+  const open = entry ? timeToMinutes(entry.open) : -1;
+  const close = entry ? timeToMinutes(entry.close) : -1;
 
   // Los horarios nocturnos o incompletos mantienen el comportamiento anterior.
   if (open < 0 || close <= open) {
