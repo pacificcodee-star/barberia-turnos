@@ -739,7 +739,7 @@
       });
     }
     barberSelect.value = current || '';
-    barberSelect.disabled = !isOpenNow();
+    barberSelect.disabled = false;
   }
 
   function renderBarberCards() {
@@ -750,11 +750,13 @@
       var waiting = bs.waiting.length;
       var windowInfo = barberWindow(b.id);
       var closedNow = !isOpenNow();
-      var available = !closedNow && !windowInfo.blocked;
+      // El cliente puede elegir al barbero y reservar una hora futura de hoy.
+      // Los horarios ocupados o bloqueados se filtran en la lista de horas.
+      var available = true;
       var availabilityText = windowInfo.blocked
-        ? 'No disponible · ' + barberAvailabilityText(b.id)
-        : (closedNow ? 'No disponible'
-          : (isBusy ? 'Ocupado' : 'Disponible'));
+        ? 'Disponible desde ' + barberAvailabilityText(b.id).replace('hasta las ', '')
+        : (closedNow ? 'Reservas por horario'
+          : (isBusy ? 'Ocupado ahora · reserva una hora' : 'Disponible'));
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'barber-card';
@@ -805,7 +807,7 @@
         '<span class="barber-meta-item"><span class="barber-meta-value">' + waiting + '</span><span class="barber-meta-label">en espera</span></span>';
 
       btn.appendChild(head); btn.appendChild(meta);
-      btn.addEventListener('click', function () { if (available) selectBarber(b.id, true); });
+      btn.addEventListener('click', function () { selectBarber(b.id, true); });
       barberGrid.appendChild(btn);
     });
   }
