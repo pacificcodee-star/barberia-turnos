@@ -1230,7 +1230,7 @@
       for (var j = 0; j < bs.waiting.length; j++) {
         var item = bs.waiting[j];
         if (cleanCode(item.code) === needle) {
-          return { type: 'waiting', barber: b, barberState: bs, number: item.number, name: item.name, lastName: item.lastName, phone: item.phone, service: item.service, duration: item.duration, code: item.code, ahead: j };
+          return { type: 'waiting', barber: b, barberState: bs, number: item.number, name: item.name, lastName: item.lastName, phone: item.phone, service: item.service, duration: item.duration, code: item.code, ahead: j, confirmed: item.confirmed === true, confirmRequestedAt: item.confirmRequestedAt || '', scheduledAt: item.scheduledAt || '' };
         }
       }
     }
@@ -1254,6 +1254,16 @@
       statusText = ahead === 0 ? 'Eres el siguiente.' : (ahead === 1 ? 'Hay 1 persona delante de ti.' : 'Hay ' + ahead + ' personas delante de ti.');
     }
     var displayName = fullName(result.name, result.lastName) || result.name || 'Cliente';
+    var scheduledAt = Date.parse(result.scheduledAt || '');
+    var requestAt = Date.parse(result.confirmRequestedAt || '');
+    var canConfirm = result.type === 'waiting' && !result.confirmed &&
+      Number.isFinite(scheduledAt) && Number.isFinite(requestAt) &&
+      Date.now() >= scheduledAt - 30 * 60000 && Date.now() < scheduledAt;
+    var confirmationMarkup = result.type === 'waiting' && result.confirmed
+      ? '<p class="ticket-status is-ready"><span>Asistencia confirmada.</span></p>'
+      : (canConfirm
+        ? '<button type="button" class="btn btn-primary btn-small" id="lookup-confirm-attendance" data-barber-id="' + escapeHtml(result.barber.id) + '" data-code="' + escapeHtml(result.code) + '">Confirmar mi asistencia</button>'
+        : '');
     lookupResultBody.innerHTML =
       '<div class="lookup-found">' +
         '<div class="lookup-found-main">' +
@@ -1268,6 +1278,7 @@
           '<p class="ticket-code-label">Código</p>' +
           '<p class="ticket-code">' + escapeHtml(result.code) + '</p>' +
           '<a class="btn btn-ghost btn-small" href="turno?code=' + encodeURIComponent(result.code) + '" target="_blank" rel="noopener">Abrir turno</a>' +
+          confirmationMarkup +
         '</div>' +
       '</div>';
   }
@@ -1546,6 +1557,30 @@
       await fetchState(code);
       renderLookupResult(code);
       lookupResult.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+  if (lookupResultBody) {
+    lookupResultBody.addEventListener('click', async function (e) {
+      var button = e.target && e.target.closest ? e.target.closest('#lookup-confirm-attendance') : null;
+      if (!button || button.disabled) return;
+      var code = cleanCode(button.dataset.code);
+      var barberId = button.dataset.barberId || '';
+      if (!code || !barberId) return;
+      button.disabled = true;
+      button.textContent = 'Confirmando...';
+      try {
+        await apiPostRaw({ action: 'confirm', barberId: barberId, code: code });
+        await fetchState(code);
+        renderLookupResult(code);
+      } catch (error) {
+        button.disabled = false;
+        button.textContent = 'Confirmar mi asistencia';
+        var message = document.createElement('p');
+        message.className = 'field-error';
+        message.setAttribute('role', 'alert');
+        message.textContent = error && error.message ? error.message : 'No se pudo confirmar la asistencia. Inténtalo nuevamente.';
+        button.insertAdjacentElement('afterend', message);
+      }
     });
   }
   if (lookupClose) {
