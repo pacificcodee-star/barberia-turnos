@@ -1387,6 +1387,7 @@ async function handleQueuePost(context) {
     if (!record) return json({ error: 'No encontramos el turno en el historial.' }, 404);
     const config = await readConfig(env);
     const existingIndex = (state.sales || []).findIndex((sale) => cleanCode(sale.code) === code && sale.barberId === barberId);
+    let attendanceThanks = null;
     if (attended) {
       const service = (config.services || []).find((entry) => entry.name === record.service);
       const finalPrice = existingIndex >= 0
@@ -1394,6 +1395,12 @@ async function handleQueuePost(context) {
         : (toInt(record.price) || (service ? Math.round(toInt(service.price) * (1 + specialPercent(config, new Date()) / 100)) : 0));
       if (existingIndex < 0) {
         const barberMeta = (config.barbers || []).find((entry) => entry.id === barberId) || {};
+        attendanceThanks = {
+          phone: record.phone || record.clientPhone || '',
+          name: record.client || 'cliente',
+          businessName: config.businessName,
+          instance: barberMeta.whatsappInstance || ''
+        };
         if (!Array.isArray(state.sales)) state.sales = [];
         state.sales.unshift({
           id: 's_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
@@ -1416,6 +1423,9 @@ async function handleQueuePost(context) {
       await recordTurn(env, { id: code, code, barberId, status: 'no_asistio', by: 'equipo' });
     }
     await writeState(env, state);
+    if (attendanceThanks && attendanceThanks.phone) {
+      await sendWhatsApp(context, env, attendanceThanks.phone, turnThanksMessage({ businessName: attendanceThanks.businessName, name: attendanceThanks.name }), { type: 'thanks', code, instance: attendanceThanks.instance });
+    }
     wakeNotifier(context, env);
     return json(state, 200);
   }
@@ -1433,10 +1443,12 @@ async function handleQueuePost(context) {
     const item = barber.waiting.splice(index, 1)[0];
     const closeConfig = await readConfig(env);
     const closeClient = String((item.name || '') + ' ' + (item.lastName || '')).trim();
+    let closeThanks = null;
     if (attended) {
       const priced = (closeConfig.services || []).find((entry) => entry.name === item.service);
       const finalPrice = priced ? Math.round(toInt(priced.price) * (1 + specialPercent(closeConfig, new Date()) / 100)) : 0;
       const barberMeta = (closeConfig.barbers || []).find((entry) => entry.id === barberId) || {};
+      closeThanks = { phone: item.phone || '', name: closeClient, businessName: closeConfig.businessName, instance: barberMeta.whatsappInstance || '' };
       if (!Array.isArray(state.sales)) state.sales = [];
       state.sales.unshift({
         id: 's_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
@@ -1458,6 +1470,9 @@ async function handleQueuePost(context) {
       await addStaffNotice(env, { type: 'noshow', actor: 'equipo', barberId, number: item.number, code: item.code, client: closeClient, phone: item.phone || '', service: item.service || '' });
     }
     await writeState(env, state);
+    if (closeThanks && closeThanks.phone) {
+      await sendWhatsApp(context, env, closeThanks.phone, turnThanksMessage({ businessName: closeThanks.businessName, name: closeThanks.name }), { type: 'thanks', code, instance: closeThanks.instance });
+    }
     wakeNotifier(context, env);
     return json(state, 200);
   }
