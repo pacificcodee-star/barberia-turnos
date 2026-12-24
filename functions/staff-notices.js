@@ -44,6 +44,7 @@ function buildNotice(notice) {
     number: positiveInt(notice.number),
     newNumber: positiveInt(notice.newNumber),
     client: clean(notice.client, 60),
+    phone: clean(notice.phone, 20),
     service: clean(notice.service, 60),
     price: positiveInt(notice.price),
     minutesLeft: positiveInt(notice.minutesLeft)

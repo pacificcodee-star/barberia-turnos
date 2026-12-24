@@ -1164,9 +1164,10 @@
     var seen={};
     lastStaffNotices.filter(function(n){return(n.type==='cancel'||n.type==='noshow')&&n.at;}).forEach(function(n){
       var key=n.code||(n.barberId+'-'+n.number+'-'+dateKey(n.at));if(seen[key])return;seen[key]=true;
+      var history=turnHistory.filter(function(t){return String(t.id||t.code||'').toUpperCase()===String(n.code||'').toUpperCase();})[0]||{};
       rows.push({kind:n.type==='noshow'?'noshow':'cancelled',status:n.type==='noshow'?'noshow':'cancelled',statusLabel:n.type==='noshow'?'No asistió':'Cancelada',
-        barberId:n.barberId,barberName:n.barberName||'',number:n.number,name:n.client||'Cliente',phone:'',
-        service:n.service||'Servicio por definir',duration:serviceDuration(n.service,n.duration),code:n.code||'',at:n.at||''});
+        barberId:n.barberId,barberName:n.barberName||'',number:n.number,name:n.client||'Cliente',phone:n.phone||history.phone||'',
+        service:n.service||history.service||'Servicio por definir',duration:serviceDuration(n.service||history.service,history.duration),code:n.code||'',at:n.at||''});
     });
     rows.sort(function(a,b){return String(a.at).localeCompare(String(b.at))||(toInt(a.number)-toInt(b.number));});
     return rows;
@@ -1193,7 +1194,9 @@
     var duration=serviceDuration(row.service,row.duration);
     var statusKey=String(row.status||'waiting').toLowerCase();
     var status=document.createElement('span');status.className='turn-detail-status turn-detail-status-'+statusKey;status.textContent=row.statusLabel||'Pendiente';
-    var hero=document.createElement('section');hero.className='turn-detail-hero turn-detail-tone-'+statusKey;
+    var toneKey=statusKey==='cancelled'?'cancelled-blue':statusKey;
+    var hero=document.createElement('section');hero.className='turn-detail-hero turn-detail-tone-'+toneKey;
+    var closeControl=d.querySelector('.turn-detail-close');if(closeControl)hero.appendChild(closeControl);
     var avatar=document.createElement('span');avatar.className='turn-detail-avatar';avatar.textContent=String(row.name||'C').trim().charAt(0).toUpperCase()||'C';
     var identity=document.createElement('div');identity.className='turn-detail-identity';
     identity.appendChild(status);
@@ -1235,12 +1238,12 @@
     var phoneLabel=document.createElement('span');phoneLabel.textContent='Teléfono';
     var phoneValue=document.createElement('strong');phoneValue.textContent=row.phone||'No registrado';
     phoneInfo.appendChild(phoneLabel);phoneInfo.appendChild(phoneValue);phone.appendChild(phoneIcon);phone.appendChild(phoneInfo);contact.appendChild(phone);box.appendChild(contact);
-    if(row.kind==='waiting'||row.kind==='current'||row.kind==='sale'){
-      var actionWrap=document.createElement('div');actionWrap.className='turn-detail-actions';
-      var specs=row.kind==='waiting'?[['close-attended','Asistió','btn-ghost'],['close-noshow','No asistió','btn-danger-ghost'],['cancel','Cancelar','btn-danger-ghost']]:row.kind==='current'?[['attend','Atender','btn-ghost'],['finish','Terminar','btn-ghost'],['cancel','Cancelar','btn-danger-ghost']]:[];
-      specs.forEach(function(spec){var b=turnActionButton(spec[0],row,spec[1],spec[2]);b.addEventListener('click',function(){handleTurnAction(spec[0],row.barberId,row.code,b);if(d.open)d.close();});actionWrap.appendChild(b);});
-      var del=turnDeleteButton(row);del.addEventListener('click',function(){handleTurnAction('delete',row.barberId,row.code,del);if(d.open)d.close();});actionWrap.appendChild(del);box.appendChild(actionWrap);
-    }
+    var actionWrap=document.createElement('div');actionWrap.className='turn-detail-actions';
+    var specs=row.kind==='waiting'?[['close-attended','Asistió','btn-ghost'],['close-noshow','No asistió','btn-danger-ghost'],['cancel','Cancelar','btn-danger-ghost']]:row.kind==='current'?[['attend','Atender','btn-ghost'],['finish','Terminar','btn-ghost'],['cancel','Cancelar','btn-danger-ghost']]:[];
+    specs.forEach(function(spec){var b=turnActionButton(spec[0],row,spec[1],spec[2]);b.addEventListener('click',async function(){if(spec[0]==='cancel'&&!window.confirm('¿Cancelar este turno?'))return;if(spec[0]==='close-noshow'&&!window.confirm('¿Marcar que el cliente no asistió?'))return;if(spec[0]==='close-attended'&&!window.confirm('¿Marcar que el cliente asistió y finalizar su turno?'))return;var ok=await handleTurnAction(spec[0],row.barberId,row.code,b);if(ok&&d.open)d.close();});actionWrap.appendChild(b);});
+    var del=turnDeleteButton(row);del.classList.add('btn','btn-danger-ghost','btn-small');del.textContent='Eliminar turno';
+    del.addEventListener('click',async function(){if(!window.confirm('¿Eliminar definitivamente este turno del calendario?'))return;var ok=await handleTurnAction('delete',row.barberId,row.code,del);if(ok&&d.open)d.close();});
+    actionWrap.appendChild(del);box.appendChild(actionWrap);
     if(typeof d.showModal==='function')d.showModal();else d.setAttribute('open','');
   }
   function openTurnCreateAt(dayKey,minutes){
@@ -1398,9 +1401,11 @@
                 : action === 'delete' ? 'Turno eliminado sin ingreso.'
                   : 'Turno cancelado.';
       toast(doneMessage);
+      return true;
     } catch (err) {
       setText('turns-error', err.message || 'No se pudo completar la acción.');
       if (err && err.status === 401) showLogin('Tu sesión terminó. Ingresa de nuevo.');
+      return false;
     } finally {
       busy = false;
       setBusy(btn, false);
@@ -2297,12 +2302,14 @@
         request(QUEUE_URL, { headers: authHeaders() }),
         request(STAFF_NOTIFY_URL, { headers: authHeaders() }).catch(function () { return null; }),
         isBusiness() ? request(USERS_URL, { headers: authHeaders() }).catch(function () { return { users: [] }; }) : Promise.resolve({ users: [] }),
-        request('/api/unavailability', { headers: authHeaders() }).catch(function () { return { entries: [] }; })
+        request('/api/unavailability', { headers: authHeaders() }).catch(function () { return { entries: [] }; }),
+        request('/api/turn-history', { headers: authHeaders() }).catch(function () { return { turns: [] }; })
       ]);
       state = normalizeState(fetched[0]);
       if (fetched[1]) applyStaffNotices(fetched[1]);
       users = fetched[2].users || [];
       unavailabilityEntries = fetched[3].entries || [];
+      turnHistory = Array.isArray(fetched[4].turns) ? fetched[4].turns : [];
       ensureSelection();
       renderAll();
       startPolling();

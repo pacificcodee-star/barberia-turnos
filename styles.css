@@ -2975,3 +2975,11 @@ html:has(.dash-body)::-webkit-scrollbar-button { display: none; width: 0; height
 .turn-detail-phone-info strong{font-size:.85rem;overflow-wrap:anywhere}
 .turn-detail-actions{display:flex;flex-wrap:wrap;gap:8px;padding:14px 20px 20px;border-top:1px solid var(--color-border);background:var(--color-surface-2)}
 @media(max-width:520px){.turn-detail-dialog{width:calc(100% - 18px);max-height:90vh;border-radius:18px}.turn-detail-hero{min-height:132px;padding:23px 48px 20px 17px;gap:12px}.turn-detail-avatar{width:54px;height:54px;border-radius:16px;font-size:1.45rem}.turn-detail-client{font-size:1.18rem}.turn-detail-quick{padding:11px 14px}.turn-detail-section,.turn-detail-contact{padding-left:14px;padding-right:14px}.turn-detail-grid{gap:7px}.turn-detail-tile{padding:9px;grid-template-columns:29px minmax(0,1fr);column-gap:8px}.turn-detail-tile-icon{width:29px;height:29px}.turn-detail-actions{padding:12px 14px 16px}}
+
+/* Ajustes de accesibilidad y estado cancelado en la ficha de turno */
+.turn-detail-close{position:absolute!important;top:12px!important;right:12px!important;z-index:20!important;display:grid!important;place-items:center!important;width:38px!important;height:38px!important;border:1px solid rgba(255,255,255,.55)!important;border-radius:50%!important;background:#174f85!important;color:#fff!important;font-size:1.65rem!important;font-weight:500!important;line-height:1!important;opacity:1!important;visibility:visible!important;cursor:pointer!important;box-shadow:0 3px 12px rgba(0,0,0,.2)!important}
+.turn-detail-close:hover{background:#103d69!important;transform:scale(1.04)}
+.turn-detail-tone-cancelled-blue{background:linear-gradient(140deg,#3984c9,#235b96)!important}
+.turn-detail-tone-cancelled-blue .turn-detail-status{background:rgba(255,255,255,.22);color:#fff}
+.turn-detail-identity{gap:8px!important}
+.turn-detail-status{display:inline-flex!important;align-items:center;justify-content:center;min-height:25px;line-height:1.2}

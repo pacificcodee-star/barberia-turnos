@@ -900,7 +900,7 @@ async function handleQueuePost(context) {
       await writeState(env, state);
       await recordTurn(env, { id: oldCode, status: 'cancelado', by: staff ? 'equipo' : 'cliente' });
       const client = String((found.item.name || '') + ' ' + (found.item.lastName || '')).trim();
-      await addStaffNotice(env, { type: 'cancel', actor: staff ? 'equipo' : 'cliente', barberId, number: found.item.number, code: oldCode, client, service: found.item.service || '' });
+      await addStaffNotice(env, { type: 'cancel', actor: staff ? 'equipo' : 'cliente', barberId, number: found.item.number, code: oldCode, client, phone: found.item.phone || '', service: found.item.service || '' });
       await recordStaffEvent(env, { type: 'cancel', barberId, number: found.item.number, code: oldCode, name: client, service: found.item.service || '', notifyStaff: true, notifyClient: !!staff });
       wakeNotifier(context, env);
       const cancelConfig = await readConfig(env);
@@ -1298,7 +1298,7 @@ async function handleQueuePost(context) {
       await addStaffNotice(env, { type: 'done', actor: 'equipo', barberId, number: item.number, code: item.code, client: closeClient, service: item.service || '', price: finalPrice });
     } else {
       if (item.code) await recordTurn(env, { id: item.code, status: 'no_asistio', by: 'equipo' });
-      await addStaffNotice(env, { type: 'noshow', actor: 'equipo', barberId, number: item.number, code: item.code, client: closeClient, service: item.service || '' });
+      await addStaffNotice(env, { type: 'noshow', actor: 'equipo', barberId, number: item.number, code: item.code, client: closeClient, phone: item.phone || '', service: item.service || '' });
     }
     await writeState(env, state);
     wakeNotifier(context, env);
