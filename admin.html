@@ -502,16 +502,22 @@
           <div class="dash-card-body">
             <div class="turns-filter-layout">
               <div class="turns-date-controls">
-                <div class="turns-date-field">
+                <div class="turns-filter-field turns-date-field">
                   <label class="field-label" for="turns-go-date">Ir a fecha</label>
                   <div class="turns-date-action"><input class="input" id="turns-go-date" type="date"><button type="button" class="btn btn-ghost btn-small" id="turns-go-date-btn">Ir</button></div>
                 </div>
               </div>
-              <div class="dash-filters turns-filter-fields">
-                <label class="field-label" for="turns-barber">Barbero</label><select class="input" id="turns-barber"><option value="all">Todos</option></select>
-                <label class="field-label" for="turns-status">Estado</label><select class="input" id="turns-status">
-                  <option value="all">Todos</option><option value="waiting">Pendiente</option><option value="confirmed">Confirmada</option><option value="done">Atendida</option><option value="cancelled">Cancelada</option><option value="noshow">No asistió</option>
-                </select>
+              <div class="turns-filter-fields">
+                <div class="turns-filter-field">
+                  <label class="field-label" for="turns-barber">Barbero</label>
+                  <select class="input" id="turns-barber"><option value="all">Todos</option></select>
+                </div>
+                <div class="turns-filter-field">
+                  <label class="field-label" for="turns-status">Estado</label>
+                  <select class="input" id="turns-status">
+                    <option value="all">Todos</option><option value="waiting">Pendiente</option><option value="confirmed">Confirmada</option><option value="done">Atendida</option><option value="cancelled">Cancelada</option><option value="noshow">No asistió</option>
+                  </select>
+                </div>
               </div>
             </div>
             <p class="field-error" id="turns-error" role="alert" aria-live="polite"></p>

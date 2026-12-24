@@ -2983,3 +2983,31 @@ html:has(.dash-body)::-webkit-scrollbar-button { display: none; width: 0; height
 .turn-detail-tone-cancelled-blue .turn-detail-status{background:rgba(255,255,255,.22);color:#fff}
 .turn-detail-identity{gap:8px!important}
 .turn-detail-status{display:inline-flex!important;align-items:center;justify-content:center;min-height:25px;line-height:1.2}
+
+
+/* Panel de filtros del módulo Turnos: campos alineados y espacios equilibrados */
+#module-turnos .turns-filter-layout{
+  display:grid;
+  grid-template-columns:minmax(240px,1.15fr) minmax(0,1fr) minmax(0,1fr);
+  align-items:end;
+  gap:18px;
+}
+#module-turnos .turns-date-controls,
+#module-turnos .turns-filter-fields{min-width:0}
+#module-turnos .turns-filter-field{display:flex;flex-direction:column;gap:8px;min-width:0}
+#module-turnos .turns-filter-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+#module-turnos .turns-filter-field .field-label{display:block;margin:0;line-height:1.35}
+#module-turnos .turns-filter-field .input{width:100%;min-width:0;min-height:42px}
+#module-turnos .turns-date-action{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:9px}
+#module-turnos .turns-date-action .input{width:100%;min-width:0;min-height:42px}
+#module-turnos .turns-date-action .btn{min-height:42px;padding-inline:18px;white-space:nowrap}
+#module-turnos #turns-error{margin:12px 0 0}
+@media(max-width:760px){
+  #module-turnos .turns-filter-layout{grid-template-columns:minmax(0,1fr);gap:16px}
+  #module-turnos .turns-filter-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+}
+@media(max-width:480px){
+  #module-turnos .dash-card-split .dash-card-body{padding:16px}
+  #module-turnos .turns-filter-fields{grid-template-columns:minmax(0,1fr);gap:14px}
+  #module-turnos .turns-date-action{grid-template-columns:minmax(0,1fr) auto;gap:8px}
+}
