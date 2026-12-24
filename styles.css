@@ -3011,3 +3011,34 @@ html:has(.dash-body)::-webkit-scrollbar-button { display: none; width: 0; height
   #module-turnos .turns-filter-fields{grid-template-columns:minmax(0,1fr);gap:14px}
   #module-turnos .turns-date-action{grid-template-columns:minmax(0,1fr) auto;gap:8px}
 }
+
+
+/* Resumen compacto de estados: etiqueta y contador en una sola línea */
+.turns-status-summary{gap:9px;margin:12px 0 16px}
+.turns-status-summary .status-chip{
+  flex-direction:row;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  min-height:54px;
+  padding:10px 13px;
+  border-radius:12px;
+}
+.turns-status-summary .status-chip>span:first-child{
+  min-width:0;
+  font-size:.78rem;
+  line-height:1.2;
+}
+.turns-status-summary .status-chip .badge-soft{
+  flex:none;
+  min-width:28px;
+  min-height:25px;
+  padding:4px 8px;
+  font-size:.8rem;
+}
+@media(max-width:640px){
+  .turns-status-summary{gap:8px}
+  .turns-status-summary .status-chip{min-height:46px;padding:9px 11px}
+  .turns-status-summary .status-chip>span:first-child{font-size:.75rem}
+  .turns-status-summary .status-chip .badge-soft{min-width:26px;min-height:23px;font-size:.76rem}
+}
