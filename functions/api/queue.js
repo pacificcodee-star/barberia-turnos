@@ -1379,6 +1379,7 @@ async function handleQueuePost(context) {
   // Cierre manual de un turno en espera: el barbero indica si el cliente asistió o no.
   if (action === 'close') {
     if (!barberId) return json({ error: 'Falta el barbero.' }, 400);
+    if (!(await requireAuth(body, env))) return json({ error: 'Inicia sesión para registrar la asistencia del cliente.' }, 401);
     const code = cleanCode(body.code);
     if (!code) return json({ error: 'Falta el código del turno.' }, 400);
     const attended = body.attended === true || body.attended === 'true' || body.attended === 1 || body.attended === '1';
