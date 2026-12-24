@@ -220,7 +220,7 @@ function specialPercent(config, date) {
 
 async function sendWhatsApp(context, env, to, message, meta) {
   const type = meta && meta.type;
-  if ((type !== 'join' && type !== 'thanks') || !to || !message) return;
+  if (!['join', 'thanks', 'approach'].includes(type) || !to || !message) return;
   const task = notifyWhatsApp(env, to, message, meta);
   if (context && typeof context.waitUntil === 'function') { context.waitUntil(task); return; }
   await task;
@@ -863,21 +863,18 @@ async function handleQueuePost(context) {
       return json({ error: 'No encontramos ese turno.' }, 404);
     }
     await writeState(env, state);
-    await addStaffNotice(env, { type: 'confirm', actor: 'cliente', barberId, number, code, client, service });
     wakeNotifier(context, env);
-    // Solo avisamos que puede acercarse cuando de verdad es su turno y ya confirmó.
-    // Si confirmó mientras esperaba, el aviso sale al pasar a la silla (worker o acciones de la fila).
-    if (inChair) {
-      const barberMeta = (config.barbers || []).find((item) => item.id === barberId) || {};
-      await sendWhatsApp(context, env, phone, turnApproachMessage({
-        businessName: config.businessName,
-        address: config.address,
-        barber: barberMeta.name || '',
-        service: service,
-        number: number,
-        code: code
-      }), { type: 'approach', code, instance: barberMeta.whatsappInstance || '' });
-    }
+    // La confirmación del cliente solo genera un WhatsApp para el propio cliente.
+    const barberMeta = (config.barbers || []).find((item) => item.id === barberId) || {};
+    await sendWhatsApp(context, env, phone, turnApproachMessage({
+      name: client,
+      businessName: config.businessName,
+      address: config.address,
+      barber: barberMeta.name || '',
+      service: service,
+      number: number,
+      code: code
+    }), { type: 'approach', code, instance: barberMeta.whatsappInstance || '' });
     return json(state, 200);
   }
 
