@@ -124,19 +124,19 @@ function messageFooter(data) {
 }
 
 function turnJoinedMessage(data) {
-  return '*¡TU TURNO HA SIDO REGISTRADO!*\\n\\n' +
-    '¡Hola, ' + (data.name || 'cliente') + '! 👋\\n\\n' +
-    'Hemos registrado correctamente tu turno en *' + businessNameOf(data) + '*.\\n\\n' +
-    '*DETALLES DE TU TURNO*\\n' +
-    '🔢 Número de turno: *#' + data.number + '*\\n' +
-    '✂️ Servicio: *' + (data.service || 'Por definir') + '*\\n' +
-    '🔑 Código de confirmación: *' + (data.code || '') + '*\\n' +
-    (data.slot ? '📅 Fecha y hora: *' + data.slot + (data.slotEnd ? ' – ' + data.slotEnd : '') + '*\\n' : '') +
-    (data.notes ? '📝 Nota: ' + data.notes + '\\n' : '') +
-    '\\n*RECUERDA*\\n' +
-    '⏰ Te recomendamos llegar puntualmente a la hora seleccionada.\\n\\n' +
-    '📲 *Confirmación de asistencia:* 30 minutos antes de tu turno recibirás un mensaje de WhatsApp para confirmar tu asistencia. Es importante que respondas a ese mensaje.\\n\\n' +
-    '⚠️ En caso de no presentarte, se aplicará una penalización equivalente al 20% del valor del servicio.\\n\\n' +
+  return '*¡TU TURNO HA SIDO REGISTRADO!*\n\n' +
+    '¡Hola, ' + (data.name || 'cliente') + '! 👋\n\n' +
+    'Hemos registrado correctamente tu turno en *' + businessNameOf(data) + '*.\n\n' +
+    '*DETALLES DE TU TURNO*\n' +
+    '🔢 Número de turno: *#' + data.number + '*\n' +
+    '✂️ Servicio: *' + (data.service || 'Por definir') + '*\n' +
+    '🔑 Código de confirmación: *' + (data.code || '') + '*\n' +
+    (data.slot ? '📅 Fecha y hora: *' + data.slot + (data.slotEnd ? ' – ' + data.slotEnd : '') + '*\n' : '') +
+    (data.notes ? '📝 Nota: ' + data.notes + '\n' : '') +
+    '\n*RECUERDA*\n' +
+    '⏰ Te recomendamos llegar puntualmente a la hora seleccionada.\n\n' +
+    '📲 *Confirmación de asistencia:* 30 minutos antes de tu turno recibirás un mensaje de WhatsApp para confirmar tu asistencia. Es importante que respondas a ese mensaje.\n\n' +
+    '⚠️ En caso de no presentarte, se aplicará una penalización equivalente al 20% del valor del servicio.\n\n' +
     messageFooter(data);
 }
 function turnBarberNewTurnMessage(data) {
@@ -170,11 +170,11 @@ function turnRenewedMessage(data) {
 }
 
 function turnApproachMessage(data) {
-  return '💈 *ASISTENCIA CONFIRMADA*\\n\\n' +
-    '¡Hola, ' + (data.name || 'cliente') + '!\\n\\n' +
-    'Tu asistencia ha sido confirmada correctamente.\\n\\n' +
-    'Te esperamos en *' + businessNameOf(data) + '* para brindarte una excelente experiencia.\\n\\n' +
-    (data.address ? '📍 ' + data.address + '\\n\\n' : '') +
+  return '💈 *ASISTENCIA CONFIRMADA*\n\n' +
+    '¡Hola, ' + (data.name || 'cliente') + '!\n\n' +
+    'Tu asistencia ha sido confirmada correctamente.\n\n' +
+    'Te esperamos en *' + businessNameOf(data) + '* para brindarte una excelente experiencia.\n\n' +
+    (data.address ? '📍 ' + data.address + '\n\n' : '') +
     '_¡Gracias por confiar en nosotros!_';
 }
 function turnConfirmRequestMessage(data) {
@@ -233,8 +233,8 @@ function turnApproachNextMessage(data) {
 }
 
 function turnThanksMessage(data) {
-  return '¡Muchas gracias por visitarnos! 💈\\n\\n' +
-    'En *' + businessNameOf(data).toUpperCase() + '* agradecemos tu confianza y preferencia. Fue un placer atenderte.\\n\\n' +
+  return '¡Muchas gracias por visitarnos! 💈\n\n' +
+    'En *' + businessNameOf(data).toUpperCase() + '* agradecemos tu confianza y preferencia. Fue un placer atenderte.\n\n' +
     'Esperamos que hayas disfrutado de tu experiencia. ¡Te esperamos pronto para seguir dándote el mejor estilo! 🔥✂️';
 }
 function evolutionConfig(env) {
