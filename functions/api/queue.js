@@ -640,7 +640,17 @@ async function handleQueuePost(context) {
     const todayKey = businessParts().dateKey;
     const date = /^\d{4}-\d{2}-\d{2}$/.test(String(body.date || '')) ? String(body.date) : todayKey;
     if (date !== todayKey) return json({ error: 'Solo puedes sacar turnos para hoy.' }, 400);
-    return json({ date, slots: availableSlots(barber, duration, config, date), duration }, 200);
+    const slots = availableSlots(barber, duration, config, date);
+    const day = businessParts(new Date(date + 'T12:00:00-05:00')).day;
+    const blocks = (await readUnavailability(env)).entries.filter((entry) => {
+      if (entry.barberId !== barberId) return false;
+      return entry.date ? entry.date === date : Number(entry.day) === day;
+    });
+    const available = slots.filter((slot) => {
+      const end = slot.minutes + duration;
+      return !blocks.some((entry) => slot.minutes < timeToMinutes(entry.end) && end > timeToMinutes(entry.start));
+    });
+    return json({ date, slots: available, duration }, 200);
   }
 
   if (action === 'join') {
