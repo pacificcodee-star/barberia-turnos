@@ -719,7 +719,7 @@ async function handleQueuePost(context) {
           scheduledAt: existingTurn.scheduledAt || '',
           status: existingStatus, by: staff ? 'equipo' : 'cliente'
         });
-        return json(state, 200);
+        return json(Object.assign({}, state, { turn: existingTurn }), 200);
       }
     }
 
@@ -786,7 +786,7 @@ async function handleQueuePost(context) {
       slot: slot ? slot.label : '', slotEnd: slot ? slot.endLabel : '', duration, notes: joinedItem.notes
     }), { type: 'join', code, instance: joinInstance });
     await sendMedia(context, env, phone, turnQrUrl(code), '📷 Muestra este QR al barbero cuando llegues.');
-    return json(state, 200);
+    return json(Object.assign({}, state, { turn: joinedItem }), 200);
   }
 
   // El cliente confirma que asistirá al turno.
