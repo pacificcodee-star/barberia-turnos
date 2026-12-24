@@ -3172,3 +3172,16 @@ html:has(.dash-body)::-webkit-scrollbar-button { display: none; width: 0; height
 #turn-detail-dialog .turn-detail-client,
 #turn-detail-dialog .turn-detail-when,
 #turn-detail-dialog .turn-detail-code{color:#111827!important}
+
+
+/* El detalle del turno se muestra completo, sin desplazamiento interno ni barras de scroll. */
+#turn-detail-dialog.turn-detail-dialog{
+  max-height:none!important;
+  overflow:visible!important;
+}
+#turn-detail-dialog>.turn-detail-content{
+  max-height:none!important;
+  overflow:visible!important;
+  overflow-y:visible!important;
+  overscroll-behavior:auto!important;
+}
