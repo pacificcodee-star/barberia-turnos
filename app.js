@@ -920,7 +920,14 @@
   }
 
   function selectSlot(btn) {
-    selectedSlot = { iso: btn.dataset.iso, label: btn.dataset.label, day: dayLabelFor(selectedDate) };
+    selectedSlot = {
+      iso: btn.dataset.iso,
+      label: btn.dataset.label,
+      day: dayLabelFor(selectedDate),
+      barberId: selectedBarberId,
+      service: serviceInput.value,
+      date: selectedDate
+    };
     var options = slotGrid.querySelectorAll('.slot-option');
     for (var i = 0; i < options.length; i++) {
       var active = options[i] === btn;
@@ -1216,9 +1223,17 @@
   }
 
   // --- events ---
-  form.addEventListener('submit', async function (e) {
-    e.preventDefault();
+  async function handleBookingSubmit(e) {
+    if (e && typeof e.preventDefault === 'function') e.preventDefault();
+    if (isSubmitting) return;
     clearFieldErrors();
+    var bookingSlot = selectedSlot ? {
+      iso: selectedSlot.iso,
+      label: selectedSlot.label,
+      barberId: selectedSlot.barberId,
+      service: selectedSlot.service,
+      date: selectedSlot.date
+    } : null;
     var barberId = barberSelect.value;
     var name = nameInput.value.trim();
     var lastName = lastNameInput.value.trim();
@@ -1270,12 +1285,12 @@
       if (ok) phoneInput.focus();
       ok = false;
     }
-    if (service && !selectedSlot) {
-      if (slotError) slotError.textContent = 'Elige la hora de tu turno.';
+    if (service && (!bookingSlot || bookingSlot.barberId !== barberId || bookingSlot.service !== service || bookingSlot.date !== selectedDate)) {
+      if (slotError) slotError.textContent = 'Elige nuevamente la hora de tu turno para este servicio.';
+      selectedSlot = null;
       ok = false;
     }
     if (!ok) return;
-    if (isSubmitting) return;
 
     isSubmitting = true;
     setBusy(submitBtn, true);
@@ -1283,7 +1298,7 @@
 
     try {
       var provisional = makeClientCode(barberId, getBarberState(barberId).lastNumber + 1);
-      var booking = await joinQueue(barberId, name, lastName, phone, service, provisional, selectedSlot ? selectedSlot.iso : '');
+      var booking = await joinQueue(barberId, name, lastName, phone, service, provisional, bookingSlot.iso);
       var savedTurn = booking.turn;
       var myNumber = savedTurn.number;
       var myCode = savedTurn.code || provisional;
@@ -1298,7 +1313,7 @@
         barberId: barberId,
         barberName: (getBarber(barberId) || {}).name || '',
         code: myCode,
-        scheduledAt: savedTurn.scheduledAt || (selectedSlot ? selectedSlot.iso : ''),
+        scheduledAt: savedTurn.scheduledAt || bookingSlot.iso,
         joinedAt: savedTurn.joinedAt || new Date().toISOString()
       });
       form.reset();
@@ -1316,7 +1331,20 @@
       isSubmitting = false;
       setBusy(submitBtn, false);
     }
-  });
+  }
+
+  // Nunca permitir una navegación nativa del formulario: el flujo es SPA.
+  if (form) {
+    form.addEventListener('submit', function (e) { e.preventDefault(); }, true);
+    form.addEventListener('submit', handleBookingSubmit);
+  }
+  if (submitBtn) {
+    submitBtn.type = 'button';
+    submitBtn.addEventListener('click', function (e) {
+      e.preventDefault();
+      handleBookingSubmit(e);
+    });
+  }
 
   if (serviceOptionsWrap) {
     serviceOptionsWrap.addEventListener('click', function (e) {
