@@ -329,25 +329,25 @@
   }
 
   function serviceTooLong(duration) {
-    var remaining = minutesUntilClose();
-    if (remaining === Infinity) return false;
     var now = businessParts(new Date());
     var entry = scheduleEntry(now.day);
-    // Si está cerrado por la hora actual, se permiten reservas para los espacios
-    // libres del horario de hoy; la API sigue filtrando reservas e indisponibilidades.
-    if (entry && !entry.closed && remaining <= 0) return false;
     if (!entry || entry.closed) return true;
 
-    // Los horarios se ofrecen cada 15 minutos y nunca antes de 5 minutos
-    // desde ahora. El servicio debe caber completo desde el primer horario
-    // que realmente podría mostrarse, no solo desde el minuto actual.
     var open = timeToMinutes(entry.open);
     var close = timeToMinutes(entry.close);
-    // Se permiten inicios cada 5 minutos. Así, por ejemplo, un servicio
-    // de 30 min puede comenzar a las 11:10 y terminar exactamente a las 11:40.
-    var firstSlot = Math.max(open, Math.ceil((now.minutes + 5) / 5) * 5);
-    if (close <= open && now.minutes >= open) close += 1440;
-    if (firstSlot < now.minutes) firstSlot += 1440;
+    if (open === close) return true;
+
+    // Estar cerrado en este momento no bloquea las reservas de hoy:
+    // fuera del horario actual, se evalúan los espacios desde la apertura.
+    var insideHours = close > open
+      ? now.minutes >= open && now.minutes < close
+      : now.minutes >= open || now.minutes < close;
+    var slotNow = insideHours ? now.minutes : 0;
+
+    // Debe existir un inicio en bloques de 5 minutos donde quepa el servicio,
+    // igual que en la API que entrega los horarios disponibles.
+    if (close <= open) close += 1440;
+    var firstSlot = Math.max(open, Math.ceil((slotNow + 5) / 5) * 5);
     return firstSlot + Number(duration || 15) > close;
   }
 
