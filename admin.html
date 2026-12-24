@@ -530,10 +530,7 @@
         </div>
 
         <section class="turn-calendar-section" aria-labelledby="turn-calendar-title">
-          <div class="turn-month-toolbar">
-            <div class="turn-month-nav"><button type="button" class="turn-week-nav" id="turns-month-prev" aria-label="Mes anterior">‹</button><h2 id="turns-month-label">diciembre 2026</h2><button type="button" class="turn-week-nav" id="turns-month-next" aria-label="Mes siguiente">›</button><label class="turn-month-picker" for="turns-month"><span>Cambiar mes</span><input class="input" id="turns-month" type="month" aria-label="Seleccionar mes y año"></label></div>
-            <button type="button" class="btn btn-ghost btn-small" id="turns-today">Hoy</button><button type="button" class="btn btn-gold btn-small" id="turns-add-date">Agendar turno</button><span class="turn-week-total" id="turns-month-count">0 turnos en el mes</span>
-          </div>
+
           <div class="card cal turn-week-calendar">
             <div class="cal-toolbar">
               <div class="cal-nav">
@@ -556,6 +553,9 @@
                   <span id="turns-month-label">diciembre 2026</span>
                   <button type="button" id="turns-month-next" aria-label="Mes siguiente">»</button>
                 </div>
+                <label class="turn-month-picker" for="turns-month"><span>Mes y año</span><input class="input" id="turns-month" type="month" aria-label="Seleccionar mes y año"></label>
+                <button type="button" class="btn btn-gold btn-small" id="turns-add-date">Agendar turno</button>
+                <span class="turn-week-total" id="turns-month-count">0 turnos en el mes</span>
               </div>
             </div>
             <div class="cal-scroll" id="turn-calendar-scroll"><div class="cal-grid" id="turn-calendar" aria-live="polite"></div></div>
