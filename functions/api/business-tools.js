@@ -12,12 +12,13 @@ function json(data, status = 200) {
 }
 function tokenFrom(request) {
   const h = String(request.headers.get('Authorization') || '');
-  if (/^Bearer\\s+/i.test(h)) return h.replace(/^Bearer\\s+/i, '').trim();
+  if (/^Bearer\s+/i.test(h)) return h.replace(/^Bearer\s+/i, '').trim();
   return new URL(request.url).searchParams.get('token') || '';
 }
-function clean(v, max = 120) { return String(v || '').replace(/\\s+/g, ' ').trim().slice(0, max); }
-function digits(v) { return String(v || '').replace(/\\D/g, '').slice(-10); }
+function clean(v, max = 120) { return String(v || '').replace(/\s+/g, ' ').trim().slice(0, max); }
+function digits(v) { return String(v || '').replace(/\D/g, '').slice(-10); }
 function amount(v) { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.round(n) : 0; }
+function isAttended(item) { return !!item && ['atendido', 'finalizado'].includes(String(item.status || '').toLowerCase()); }
 async function readList(env, key) {
   try { const raw = await env.TURNOS_KV.get(key); const data = raw ? JSON.parse(raw) : []; return Array.isArray(data) ? data : []; }
   catch { return []; }
@@ -54,8 +55,8 @@ function clientDirectory(history, scope) {
     const c = map.get(phone) || { phone: '+57' + phone, name: '', visits: 0, total: 0, lastVisit: '', services: {}, lastStatus: '' };
     const at = item.updatedAt || item.createdAt || '';
     if (!c.name || String(at) >= c.lastVisit) { c.name = item.client || c.name; c.lastVisit = at; c.lastStatus = item.status || ''; }
-    if (item.status === 'finalizado') { c.visits++; c.total += Number(item.price) || 0; }
-    if (item.service) c.services[item.service] = (c.services[item.service] || 0) + (item.status === 'finalizado' ? 1 : 0);
+    if (isAttended(item)) { c.visits++; c.total += Number(item.price) || 0; }
+    if (item.service) c.services[item.service] = (c.services[item.service] || 0) + (isAttended(item) ? 1 : 0);
     map.set(phone, c);
   });
   return Array.from(map.values()).sort((a, b) => String(b.lastVisit).localeCompare(String(a.lastVisit)));
@@ -82,10 +83,10 @@ export async function onRequestGet(context) {
       const phone = digits(c.phone);
       const redeemed = adjustments.filter((x) => digits(x.phone) === phone && x.type === 'redeem').reduce((n, x) => n + amount(x.points), 0);
       const bonus = adjustments.filter((x) => digits(x.phone) === phone && x.type === 'bonus').reduce((n, x) => n + amount(x.points), 0);
-      const points = Math.max(0, c.visits + bonus - redeemed);
+      const points = Math.max(0, (c.visits * 2) + bonus - redeemed);
       return Object.assign({}, c, { points, redeemed, tier: c.visits >= 6 ? 'VIP' : c.visits >= 3 ? 'Frecuente' : 'Nuevo' });
     });
-    return json({ clients: rows, rule: '1 punto por cada visita finalizada' });
+    return json({ clients: rows, rule: '2 puntos por cada turno atendido' });
   }
   if (view === 'finance') {
     const params = new URL(context.request.url).searchParams;
@@ -153,7 +154,7 @@ export async function onRequestPost(context) {
       const client = clientDirectory(history, '').find((x) => digits(x.phone) === phone);
       const used = rows.filter((x) => digits(x.phone) === phone && x.type === 'redeem').reduce((n, x) => n + amount(x.points), 0);
       const bonus = rows.filter((x) => digits(x.phone) === phone && x.type === 'bonus').reduce((n, x) => n + amount(x.points), 0);
-      if (!client || client.visits + bonus - used < points) return json({ error: 'El cliente no tiene suficientes puntos disponibles.' }, 409);
+      if (!client || client.visits * 2 + bonus - used < points) return json({ error: 'El cliente no tiene suficientes puntos disponibles.' }, 409);
     }
     const row = { id: crypto.randomUUID(), phone: '+57' + phone, points, type, note, at: new Date().toISOString(), by: clean(session.username, 60) };
     rows.unshift(row);
