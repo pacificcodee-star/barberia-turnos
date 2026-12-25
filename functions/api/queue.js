@@ -1477,7 +1477,7 @@ async function handleQueuePost(context) {
     if (!code) return json({ error: 'Falta el código del turno.' }, 400);
     const attended = body.attended === true || body.attended === 'true' || body.attended === 1 || body.attended === '1';
     const barber = ensureBarber(state, barberId);
-    const index = (barber.waiting || []).findIndex((item) => cleanCode(item.code) === code);
+    const index = (barber.waiting || []).findIndex((turn) => cleanCode(turn.code) === code);
     if (index < 0) return json({ error: 'No encontramos ese turno en espera.' }, 404);
     const item = barber.waiting.splice(index, 1)[0];
     if (!attended && item.scheduledAt && !barber.noShowBlocks.some((block) => cleanCode(block.code) === cleanCode(item.code))) {
@@ -1489,24 +1489,36 @@ async function handleQueuePost(context) {
     let closeThanks = null;
     if (attended) {
       const priced = (closeConfig.services || []).find((entry) => entry.name === item.service);
-      const finalPrice = priced ? Math.round(toInt(priced.price) * (1 + specialPercent(closeConfig, new Date()) / 100)) : 0;
+      const history = await readHistory(env);
+      const historyRecord = history.find((turn) => cleanCode(turn.code || turn.id) === code && turn.barberId === barberId);
+      const existingSale = (state.sales || []).find((sale) => sale && cleanCode(sale.code) === code && sale.barberId === barberId);
+      const bookedPrice = toInt(item.price) || toInt(historyRecord && historyRecord.price);
+      const scheduledDate = item.scheduledAt || (historyRecord && historyRecord.scheduledAt) || '';
+      const priceDate = scheduledDate
+        ? new Date(scheduledDate)
+        : new Date(String((historyRecord && historyRecord.day) || businessParts().dateKey) + 'T12:00:00-05:00');
+      const finalPrice = existingSale
+        ? toInt(existingSale.price)
+        : (bookedPrice || (priced ? Math.round(toInt(priced.price) * (1 + specialPercent(closeConfig, priceDate) / 100)) : 0));
       const barberMeta = (closeConfig.barbers || []).find((entry) => entry.id === barberId) || {};
       closeThanks = { phone: item.phone || '', name: closeClient, businessName: closeConfig.businessName, instance: barberMeta.whatsappInstance || '' };
-      if (!Array.isArray(state.sales)) state.sales = [];
-      state.sales.unshift({
-        id: 's_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
-        barberId,
-        barberName: barberMeta.name || barberId,
-        service: item.service || '',
-        price: finalPrice,
-        duration: serviceDuration(item.service, item.duration),
-        number: item.number,
-        code: item.code,
-        client: closeClient,
-        at: new Date().toISOString()
-      });
-      state.sales = state.sales.slice(0, 5000);
-      if (item.code) await recordTurn(env, { id: item.code, status: 'finalizado', price: finalPrice, by: 'equipo' });
+      if (!existingSale) {
+        if (!Array.isArray(state.sales)) state.sales = [];
+        state.sales.unshift({
+          id: 's_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+          barberId,
+          barberName: barberMeta.name || barberId,
+          service: item.service || '',
+          price: finalPrice,
+          duration: serviceDuration(item.service, item.duration),
+          number: item.number,
+          code: item.code,
+          client: closeClient,
+          at: new Date().toISOString()
+        });
+        state.sales = state.sales.slice(0, 5000);
+      }
+      if (item.code) await recordTurn(env, { id: item.code, code: item.code, barberId, status: 'finalizado', price: finalPrice, by: 'equipo' });
       await addStaffNotice(env, { type: 'done', actor: 'equipo', barberId, number: item.number, code: item.code, client: closeClient, service: item.service || '', price: finalPrice });
     } else {
       if (item.code) await recordTurn(env, { id: item.code, status: 'no_asistio', by: 'equipo' });
