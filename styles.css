@@ -3346,3 +3346,12 @@ html:has(.dash-body)::-webkit-scrollbar-button { display: none; width: 0; height
   .step-navigation .step-next{width:100%;min-width:0}
   .step-back-top .step-back{width:auto}
 }
+
+
+/* Selector de horario de configuración en formato de 12 horas. */
+.schedule-time-field { display: grid; grid-template-columns: minmax(0, 1fr) 72px; gap: 6px; min-width: 0; }
+.schedule-time-field .input { width: 100%; min-width: 0; }
+.schedule-time-field .schedule-period { padding-left: 8px; padding-right: 8px; }
+@media (max-width: 560px) {
+  .schedule-time-field { grid-template-columns: minmax(0, 1fr) 72px; }
+}
