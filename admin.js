@@ -1062,6 +1062,21 @@
     });
   }
 
+  function scheduleTimeParts(value) {
+    var parts = String(value || '09:00').split(':');
+    var hour = toInt(parts[0]) % 24;
+    var minute = String(toInt(parts[1])).padStart(2, '0');
+    return { hour: hour % 12 || 12, minute: minute, period: hour >= 12 ? 'PM' : 'AM' };
+  }
+
+  function scheduleTimeValue(input, period) {
+    var match = String(input.value || '').match(/^(1[0-2]|0?[1-9]):([0-5][0-9])$/);
+    if (!match) return '';
+    var hour = Number(match[1]) % 12;
+    if (period.value === 'PM') hour += 12;
+    return String(hour).padStart(2, '0') + ':' + match[2];
+  }
+
   function renderScheduleForm() {
     var wrap = $('schedule-days');
     if (!wrap) return;
@@ -1076,19 +1091,36 @@
       name.className = 'schedule-day';
       name.textContent = item.long;
 
-      var open = document.createElement('input');
-      open.className = 'input';
-      open.type = 'time';
-      open.value = entry.open || '09:00';
-      open.setAttribute('data-open', '');
-      open.setAttribute('aria-label', 'Hora de apertura del ' + item.long.toLowerCase());
+      function makeTimeField(value, attribute, label) {
+        var parts = scheduleTimeParts(value);
+        var field = document.createElement('div');
+        field.className = 'schedule-time-field';
+        var input = document.createElement('input');
+        input.className = 'input';
+        input.type = 'text';
+        input.inputMode = 'numeric';
+        input.maxLength = 5;
+        input.placeholder = '09:00';
+        input.value = String(parts.hour).padStart(2, '0') + ':' + parts.minute;
+        input.setAttribute(attribute, '');
+        input.setAttribute('aria-label', label);
+        var period = document.createElement('select');
+        period.className = 'input schedule-period';
+        period.setAttribute('aria-label', label + ' AM o PM');
+        ['AM', 'PM'].forEach(function (value) {
+          var option = document.createElement('option');
+          option.value = value;
+          option.textContent = value;
+          period.appendChild(option);
+        });
+        period.value = parts.period;
+        field.appendChild(input);
+        field.appendChild(period);
+        return { field: field, input: input, period: period };
+      }
 
-      var close = document.createElement('input');
-      close.className = 'input';
-      close.type = 'time';
-      close.value = entry.close || '20:00';
-      close.setAttribute('data-close', '');
-      close.setAttribute('aria-label', 'Hora de cierre del ' + item.long.toLowerCase());
+      var openField = makeTimeField(entry.open || '09:00', 'data-open', 'Hora de apertura del ' + item.long.toLowerCase());
+      var closeField = makeTimeField(entry.close || '20:00', 'data-close', 'Hora de cierre del ' + item.long.toLowerCase());
 
       var closedLabel = document.createElement('label');
       closedLabel.className = 'schedule-closed';
@@ -1103,16 +1135,17 @@
       closedLabel.appendChild(closedText);
 
       function applyClosed() {
-        open.disabled = closed.checked;
-        close.disabled = closed.checked;
+        [openField.input, openField.period, closeField.input, closeField.period].forEach(function (control) {
+          control.disabled = closed.checked;
+        });
         row.classList.toggle('is-closed', closed.checked);
       }
       closed.addEventListener('change', applyClosed);
       applyClosed();
 
       row.appendChild(name);
-      row.appendChild(open);
-      row.appendChild(close);
+      row.appendChild(openField.field);
+      row.appendChild(closeField.field);
       row.appendChild(closedLabel);
       wrap.appendChild(row);
     });
@@ -1124,10 +1157,14 @@
     var days = [];
     for (var i = 0; i < rows.length; i++) {
       var row = rows[i];
+      var openInput = row.querySelector('input[data-open]');
+      var closeInput = row.querySelector('input[data-close]');
+      var openPeriod = openInput.parentNode.querySelector('select');
+      var closePeriod = closeInput.parentNode.querySelector('select');
       days.push({
         day: toInt(row.dataset.day),
-        open: row.querySelector('input[data-open]').value || '09:00',
-        close: row.querySelector('input[data-close]').value || '20:00',
+        open: scheduleTimeValue(openInput, openPeriod) || '',
+        close: scheduleTimeValue(closeInput, closePeriod) || '',
         closed: row.querySelector('input[data-closed]').checked
       });
     }
