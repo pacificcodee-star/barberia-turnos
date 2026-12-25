@@ -1018,7 +1018,7 @@
             <input class="input module-search" id="clients-search" type="search" placeholder="Buscar por nombre o WhatsApp" aria-label="Buscar clientes">
           </div>
           <div class="dash-report-summary"><div><span>Clientes registrados</span><strong id="clients-count">0</strong></div><div><span>Visitas completadas</span><strong id="clients-visits">0</strong></div><div><span>Ingresos de clientes</span><strong id="clients-total">$0</strong></div></div>
-          <div class="dash-table-wrap"><table class="dash-table"><thead><tr><th>Cliente</th><th>WhatsApp</th><th>Visitas</th><th>Total gastado</th><th>Última actividad</th></tr></thead><tbody id="clients-rows"><tr><td colspan="5" class="dash-empty-row">Cargando clientes...</td></tr></tbody></table></div>
+          <div class="dash-table-wrap"><table class="dash-table"><thead><tr><th>Cliente</th><th>WhatsApp</th><th>Visitas</th><th>Total gastado</th><th>Última actividad</th></tr></thead><tbody id="clients-rows"><tr><td colspan="5" class="dash-empty-row">Cargando clientes...</td></tr></tbody></table></div><div class="dash-pager" id="clients-pager" aria-label="Páginas de clientes" hidden></div>
           <p class="field-error" id="clients-error" role="alert"></p>
         </article>
       </section>
@@ -1040,7 +1040,7 @@
             <button class="btn btn-primary" id="expense-submit" type="submit">Guardar gasto</button>
           </form>
           <p class="field-error" id="finance-error" role="alert"></p>
-          <div class="dash-table-wrap"><table class="dash-table"><thead><tr><th>Fecha</th><th>Concepto</th><th>Categoría</th><th>Valor</th><th>Acción</th></tr></thead><tbody id="finance-expense-rows"><tr><td colspan="5" class="dash-empty-row">Cargando gastos...</td></tr></tbody></table></div>
+          <div class="dash-table-wrap"><table class="dash-table"><thead><tr><th>Fecha</th><th>Concepto</th><th>Categoría</th><th>Valor</th><th>Acción</th></tr></thead><tbody id="finance-expense-rows"><tr><td colspan="5" class="dash-empty-row">Cargando gastos...</td></tr></tbody></table></div><div class="dash-pager" id="finance-pager" aria-label="Páginas de gastos" hidden></div>
         </article>
       </section>
 
@@ -1057,7 +1057,7 @@
             <button class="btn btn-primary" type="submit" id="loyalty-submit">Registrar movimiento</button>
           </form>
           <p class="field-error" id="loyalty-error" role="alert"></p>
-          <div class="dash-table-wrap"><table class="dash-table"><thead><tr><th>Cliente</th><th>WhatsApp</th><th>Visitas</th><th>Nivel</th><th>Puntos disponibles</th><th>Total gastado</th></tr></thead><tbody id="loyalty-rows"><tr><td colspan="6" class="dash-empty-row">Cargando clientes...</td></tr></tbody></table></div>
+          <div class="dash-table-wrap"><table class="dash-table"><thead><tr><th>Cliente</th><th>WhatsApp</th><th>Visitas</th><th>Nivel</th><th>Puntos disponibles</th><th>Total gastado</th></tr></thead><tbody id="loyalty-rows"><tr><td colspan="6" class="dash-empty-row">Cargando clientes...</td></tr></tbody></table></div><div class="dash-pager" id="loyalty-pager" aria-label="Páginas de fidelización" hidden></div>
         </article>
       </section>
 
@@ -1065,7 +1065,7 @@
         <header class="module-head" data-module-head></header>
         <article class="dash-card">
           <div class="dash-card-head dash-card-head-wrap"><div><h2 class="dash-card-title">Registro de actividad</h2><p class="dash-card-desc">Movimientos del historial de turnos y acciones administrativas registradas por el sistema.</p></div><button class="btn btn-ghost btn-small" id="audit-refresh" type="button">Actualizar registro</button></div>
-          <div class="dash-table-wrap"><table class="dash-table"><thead><tr><th>Fecha y hora</th><th>Acción</th><th>Detalle</th><th>Usuario / origen</th></tr></thead><tbody id="audit-rows"><tr><td colspan="4" class="dash-empty-row">Cargando actividad...</td></tr></tbody></table></div>
+          <div class="dash-table-wrap"><table class="dash-table"><thead><tr><th>Fecha y hora</th><th>Acción</th><th>Detalle</th><th>Usuario / origen</th></tr></thead><tbody id="audit-rows"><tr><td colspan="4" class="dash-empty-row">Cargando actividad...</td></tr></tbody></table></div><div class="dash-pager" id="audit-pager" aria-label="Páginas de auditoría" hidden></div>
           <p class="field-error" id="audit-error" role="alert"></p>
         </article>
       </section>
