@@ -27,7 +27,7 @@ export async function onRequestGet(context) {
   const all = await readHistory(env);
   const byPhone = new Map();
   all.forEach((item) => {
-    if (!item || item.status !== 'finalizado') return;
+    if (!item || !['atendido', 'finalizado'].includes(String(item.status || '').toLowerCase())) return;
     if (scope && item.barberId !== scope) return;
     const phone = String(item.phone || '').replace(/\D/g, '').slice(-10);
     if (!phone) return;
