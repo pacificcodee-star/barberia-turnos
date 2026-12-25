@@ -354,10 +354,10 @@
     if (open === close) return true;
     if (close < open) close += 1440;
 
-    // Debe existir un horario al menos 15 minutos desde ahora y el servicio
+    // Debe existir un horario al menos 1 minuto desde ahora y el servicio
     // completo debe terminar antes o exactamente a la hora de cierre.
     var minutes = Math.max(5, Number(duration) || 15);
-    var earliest = Math.max(open, Math.ceil(nowMinutes + 15));
+    var earliest = Math.max(open, Math.ceil(nowMinutes + 1));
     var steps = Math.max(0, Math.ceil((earliest - open) / minutes));
     var firstSlot = open + steps * minutes;
     return firstSlot + minutes > close;
