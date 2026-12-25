@@ -131,25 +131,42 @@ function turnJoinedMessage(data) {
   const price = Math.max(0, Math.round(Number(data.price) || 0));
   const surcharge = Math.round(price * 0.20);
   const noShowTotal = price + surcharge;
-  return '*¡TU TURNO HA SIDO REGISTRADO!*\\n\\n' +
-    '¡Hola, ' + (data.name || 'cliente') + '! 👋\\n\\n' +
-    'Hemos registrado correctamente tu turno en *' + businessNameOf(data) + '*.\\n\\n' +
-    '*DETALLES DE TU TURNO*\\n' +
-    '🔢 Número de turno: *#' + data.number + '*\\n' +
-    '✂️ Servicio: *' + (data.service || 'Por definir') + '*\\n' +
-    '💰 Precio del servicio: *' + formatMessageMoney(price) + '*\\n' +
-    '🔑 Código de confirmación: *' + (data.code || '') + '*\\n' +
-    (data.slot ? '📅 Fecha y hora: *' + data.slot + (data.slotEnd ? ' – ' + data.slotEnd : '') + '*\\n' : '') +
-    (data.notes ? '📝 Nota: ' + data.notes + '\\n' : '') +
-    '\\n*RECUERDA*\\n' +
-    '⏰ Debes llegar *15 minutos antes* de la hora programada para tu servicio.\\n\\n' +
-    '📲 *Confirmación de asistencia:* 30 minutos antes de tu turno recibirás un mensaje de WhatsApp para confirmar tu asistencia. Es importante que respondas a ese mensaje.\\n\\n' +
-    '⚠️ *POLÍTICA DE INASISTENCIA*\\n\\n' +
-    'En caso de no presentarte a tu turno, deberás pagar el valor del servicio más un 20% adicional.\\n\\n' +
-    '💈 Precio del servicio: *' + formatMessageMoney(price) + '*\\n' +
-    '➕ 20% adicional: *' + formatMessageMoney(surcharge) + '*\\n' +
-    '💰 *TOTAL A PAGAR: ' + formatMessageMoney(noShowTotal) + '*\\n\\n' +
-    messageFooter(data);
+
+  const details = [
+    '*DETALLES DE TU TURNO*',
+    '🔢 Número de turno: *#' + data.number + '*',
+    '✂️ Servicio: *' + (data.service || 'Por definir') + '*',
+    '💰 Precio del servicio: *' + formatMessageMoney(price) + '*',
+    '🔑 Código de confirmación: *' + (data.code || '') + '*'
+  ];
+
+  if (data.slot) {
+    details.push('📅 Fecha: *' + data.slot + (data.slotEnd ? ' – ' + data.slotEnd : '') + '*');
+  }
+  if (data.notes) {
+    details.push('📝 Nota: ' + data.notes);
+  }
+
+  const attendancePolicy = [
+    '*POLÍTICA DE INASISTENCIA*',
+    'Si no te presentas a tu turno, deberás pagar el valor del servicio más un 20% adicional.',
+    '💈 Precio del servicio: *' + formatMessageMoney(price) + '*',
+    '➕ Recargo del 20%: *' + formatMessageMoney(surcharge) + '*',
+    '💰 *TOTAL EN CASO DE INASISTENCIA: ' + formatMessageMoney(noShowTotal) + '*'
+  ].join('\n');
+
+  return [
+    '*¡TU TURNO HA SIDO REGISTRADO!*',
+    '¡Hola, ' + (data.name || 'cliente') + '! 👋',
+    'Tu turno fue registrado correctamente en *' + businessNameOf(data) + '*.',
+    details.join('\n'),
+    '*RECOMENDACIONES*',
+    '⏰ Llega *15 minutos antes* de la hora programada para tu servicio.',
+    '*CONFIRMACIÓN DE ASISTENCIA*',
+    '📲 30 minutos antes de tu turno recibirás un mensaje de WhatsApp para confirmar tu asistencia. Por favor, responde ese mensaje.',
+    attendancePolicy,
+    messageFooter(data)
+  ].join('\n\n');
 }
 function turnBarberNewTurnMessage(data) {
   return '*NUEVO TURNO REGISTRADO*\n\n' +
