@@ -25,6 +25,8 @@
   var barberQuery = '';
   var turnsBarber = 'all';
   var reportPage = 1;
+  var moduleTablePages = { clients: 1, finance: 1, loyalty: 1, audit: 1 };
+  var MODULE_TABLE_PAGE_SIZE = 10;
   var turnsStatus = 'all';
   var selectedTurnDate = '';
   var turnCreateAt = '';
@@ -2151,7 +2153,7 @@
       clientsDirectory = Array.isArray(data.clients) ? data.clients : [];
       drawClients();
     } catch (err) {
-      body.innerHTML = '<tr><td colspan="5" class="dash-empty-row">No se pudo cargar el directorio.</td></tr>';
+      body.innerHTML = '<tr><td colspan="5" class="dash-empty-row">No se pudo cargar el directorio.</td></tr>'; if ($('clients-pager')) $('clients-pager').hidden = true;
       setText('clients-error', err.message || 'Error al cargar clientes.');
     }
   }
@@ -2166,16 +2168,7 @@
     setText('clients-count', String(clientsDirectory.length));
     setText('clients-visits', String(clientsDirectory.reduce(function (n, c) { return n + toInt(c.visits); }, 0)));
     setText('clients-total', money(clientsDirectory.reduce(function (n, c) { return n + toInt(c.total); }, 0)));
-    body.innerHTML = '';
-    if (!rows.length) { body.innerHTML = '<tr><td colspan="6" class="dash-empty-row">No hay clientes que coincidan con la búsqueda.</td></tr>'; return; }
-    rows.forEach(function (c) {
-      var tr = document.createElement('tr');
-      var services = Object.keys(c.services || {}).filter(function (name) { return toInt(c.services[name]) > 0; }).join(', ') || '—';
-      [c.name || 'Cliente', c.phone || '—', String(toInt(c.visits)), services, money(c.total), c.lastVisit ? new Date(c.lastVisit).toLocaleDateString('es-CO', { timeZone: 'America/Bogota' }) : '—'].forEach(function (v, i) {
-        var td = document.createElement('td'); td.textContent = v; if (i === 4) td.className = 'dash-money'; tr.appendChild(td);
-      });
-      body.appendChild(tr);
-    });
+    renderModuleTableRows('clients', 'clients-rows', 'clients-pager', rows, 5, 'No hay clientes que coincidan con la búsqueda.', function (c) {\n      var tr = document.createElement('tr');\n      [c.name || 'Cliente', c.phone || '—', String(toInt(c.visits)), money(c.total), c.lastVisit ? new Date(c.lastVisit).toLocaleDateString('es-CO', { timeZone: 'America/Bogota' }) : '—'].forEach(function (v, i) { var td = document.createElement('td'); td.textContent = v; if (i === 3) td.className = 'dash-money'; tr.appendChild(td); });\n      return tr;\n    });
   }
 
   async function renderFinance() {
@@ -2192,18 +2185,7 @@
       setText('finance-revenue', money(data.revenue));
       setText('finance-expenses', money(data.expenses));
       setText('finance-balance', money(data.balance));
-      body.innerHTML = '';
-      var rows = Array.isArray(data.expenseRows) ? data.expenseRows : [];
-      if (!rows.length) body.innerHTML = '<tr><td colspan="5" class="dash-empty-row">No hay gastos registrados en este periodo.</td></tr>';
-      rows.forEach(function (item) {
-        var tr = document.createElement('tr');
-        [new Date(item.at).toLocaleDateString('es-CO', { timeZone: 'America/Bogota' }), item.description, item.category || 'General', money(item.amount)].forEach(function (v, i) {
-          var td = document.createElement('td'); td.textContent = v; if (i === 3) td.className = 'dash-money'; tr.appendChild(td);
-        });
-        var action = document.createElement('td');
-        var del = document.createElement('button'); del.type = 'button'; del.className = 'btn btn-ghost btn-small'; del.textContent = 'Eliminar'; del.dataset.expenseDelete = item.id;
-        action.appendChild(del); tr.appendChild(action); body.appendChild(tr);
-      });
+      var rows = Array.isArray(data.expenseRows) ? data.expenseRows : [];\n      renderModuleTableRows('finance', 'finance-expense-rows', 'finance-pager', rows, 5, 'No hay gastos registrados en este periodo.', function (item) {\n        var tr = document.createElement('tr');\n        [new Date(item.at).toLocaleDateString('es-CO', { timeZone: 'America/Bogota' }), item.description, item.category || 'General', money(item.amount)].forEach(function (v, i) { var td = document.createElement('td'); td.textContent = v; if (i === 3) td.className = 'dash-money'; tr.appendChild(td); });\n        var action = document.createElement('td'); var del = document.createElement('button'); del.type = 'button'; del.className = 'btn btn-ghost btn-small'; del.textContent = 'Eliminar'; del.dataset.expenseDelete = item.id; action.appendChild(del); tr.appendChild(action); return tr;\n      });
     } catch (err) {
       body.innerHTML = '<tr><td colspan="5" class="dash-empty-row">No se pudieron cargar las finanzas.</td></tr>';
       setText('finance-error', err.message || 'Error al cargar finanzas.');
@@ -2220,15 +2202,7 @@
       setText('loyalty-frequent', String(loyaltyDirectory.filter(function (c) { return c.tier === 'Frecuente'; }).length));
       setText('loyalty-vip', String(loyaltyDirectory.filter(function (c) { return c.tier === 'VIP'; }).length));
       setText('loyalty-points', String(loyaltyDirectory.reduce(function (n, c) { return n + toInt(c.points); }, 0)));
-      body.innerHTML = '';
-      if (!loyaltyDirectory.length) body.innerHTML = '<tr><td colspan="6" class="dash-empty-row">Aún no hay clientes con visitas registradas.</td></tr>';
-      loyaltyDirectory.forEach(function (c) {
-        var tr = document.createElement('tr');
-        [c.name || 'Cliente', c.phone || '—', String(toInt(c.visits)), c.tier, String(toInt(c.points)), money(c.total)].forEach(function (v, i) {
-          var td = document.createElement('td'); td.textContent = v; if (i === 4) td.className = 'dash-money'; tr.appendChild(td);
-        });
-        body.appendChild(tr);
-      });
+      renderModuleTableRows('loyalty', 'loyalty-rows', 'loyalty-pager', loyaltyDirectory, 6, 'Aún no hay clientes con visitas registradas.', function (c) {\n        var tr = document.createElement('tr'); [c.name || 'Cliente', c.phone || '—', String(toInt(c.visits)), c.tier, String(toInt(c.points)), money(c.total)].forEach(function (v, i) { var td = document.createElement('td'); td.textContent = v; if (i === 4) td.className = 'dash-money'; tr.appendChild(td); }); return tr;\n      });
     } catch (err) {
       body.innerHTML = '<tr><td colspan="6" class="dash-empty-row">No se pudo cargar fidelización.</td></tr>';
       setText('loyalty-error', err.message || 'Error al cargar fidelización.');
@@ -2241,16 +2215,7 @@
     body.innerHTML = '<tr><td colspan="4" class="dash-empty-row">Cargando actividad...</td></tr>';
     try {
       var data = await request('/api/business-tools?view=audit', { headers: authHeaders() });
-      body.innerHTML = '';
-      var logs = Array.isArray(data.logs) ? data.logs : [];
-      if (!logs.length) body.innerHTML = '<tr><td colspan="4" class="dash-empty-row">Todavía no hay actividad registrada.</td></tr>';
-      logs.forEach(function (item) {
-        var tr = document.createElement('tr');
-        [item.at ? new Date(item.at).toLocaleString('es-CO', { timeZone: 'America/Bogota' }) : '—', String(item.action || '').replace(/_/g, ' '), item.detail || '—', item.user || 'sistema'].forEach(function (v) {
-          var td = document.createElement('td'); td.textContent = v; tr.appendChild(td);
-        });
-        body.appendChild(tr);
-      });
+      var logs = Array.isArray(data.logs) ? data.logs : [];\n      renderModuleTableRows('audit', 'audit-rows', 'audit-pager', logs, 4, 'Todavía no hay actividad registrada.', function (item) {\n        var tr = document.createElement('tr'); [item.at ? new Date(item.at).toLocaleString('es-CO', { timeZone: 'America/Bogota' }) : '—', String(item.action || '').replace(/_/g, ' '), item.detail || '—', item.user || 'sistema'].forEach(function (v) { var td = document.createElement('td'); td.textContent = v; tr.appendChild(td); }); return tr;\n      });
     } catch (err) {
       body.innerHTML = '<tr><td colspan="4" class="dash-empty-row">No se pudo cargar el registro.</td></tr>';
       setText('audit-error', err.message || 'Error al cargar auditoría.');
@@ -3581,7 +3546,7 @@
       window.setTimeout(function () { win.print(); }, 400);
     });
 
-    if ($('clients-search')) $('clients-search').addEventListener('input', drawClients);
+    if ($('clients-search')) $('clients-search').addEventListener('input', function () { moduleTablePages.clients = 1; drawClients(); });
     if ($('finance-filter')) $('finance-filter').addEventListener('click', renderFinance);
     if ($('finance-expense-form')) $('finance-expense-form').addEventListener('submit', async function (e) {
       e.preventDefault(); setText('finance-error', '');
