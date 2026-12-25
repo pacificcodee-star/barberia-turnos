@@ -369,7 +369,7 @@
   function scopedSales() {
     var sales = turnHistoryLoaded
       ? turnHistory.filter(function (item) {
-          return item && item.status === 'finalizado';
+          return item && ['atendido', 'finalizado'].includes(String(item.status || '').toLowerCase());
         }).map(function (item) {
           return {
             id: item.id || item.code || '',
