@@ -3360,3 +3360,28 @@ html:has(.dash-body)::-webkit-scrollbar-button { display: none; width: 0; height
 /* Acciones de la lista de bloqueos programados. */
 .unavailability-list-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 .unavailability-time-field { grid-template-columns: minmax(0, 1fr) 66px; }
+
+
+/* Categorías completas de navegación: jerarquía visual uniforme en todos los paneles. */
+.dash-body .dash-nav-section:nth-child(1) { --nav-category-color: #3b82f6; }
+.dash-body .dash-nav-section:nth-child(2) { --nav-category-color: #10b981; }
+.dash-body .dash-nav-section:nth-child(3) { --nav-category-color: #8b5cf6; }
+.dash-body .dash-nav-section:nth-child(4) { --nav-category-color: #f59e0b; }
+.dash-body .dash-nav-section:nth-child(5) { --nav-category-color: #06b6d4; }
+.dash-body .dash-nav-section:nth-child(6) { --nav-category-color: #64748b; }
+.dash-body .dash-nav-section:nth-child(7) { --nav-category-color: #ec4899; }
+.dash-body .dash-nav-section .dash-nav-title::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  border-radius: 50%;
+  background: var(--nav-category-color, #64748b);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--nav-category-color, #64748b) 16%, transparent);
+}
+@media (max-width: 900px) {
+  .dash-body .dash-nav { align-items: flex-start; }
+  .dash-body .dash-nav-section { flex: 0 0 auto; min-width: max-content; padding-right: 5px; }
+  .dash-body .dash-nav-title { white-space: nowrap; }
+}
