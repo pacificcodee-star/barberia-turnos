@@ -1950,7 +1950,12 @@
     var barber = $('report-barber') ? $('report-barber').value : 'all';
     var from = range === 'custom' && $('report-from') ? $('report-from').value : '';
     var to = range === 'custom' && $('report-to') ? $('report-to').value : '';
-    var cutoff = (range === 'all' || range === 'custom') ? null : new Date(Date.now() - toInt(range) * 24 * 60 * 60 * 1000);
+    if (range === 'month') {
+      var currentDate = dateKey(new Date());
+      from = currentDate.slice(0, 7) + '-01';
+      to = currentDate;
+    }
+    var cutoff = (range === 'all' || range === 'custom' || range === 'month') ? null : new Date(Date.now() - toInt(range) * 24 * 60 * 60 * 1000);
     return { barber: barber, cutoff: cutoff, from: from, to: to };
   }
 
@@ -3572,7 +3577,7 @@
       var range = $('report-range').value;
       var periodLabel = range === 'custom'
         ? 'Del ' + ($('report-from').value || 'inicio') + ' al ' + ($('report-to').value || 'hoy')
-        : (range === 'all' ? 'Todo el historial' : 'Últimos ' + toInt(range) + ' días');
+        : (range === 'month' ? 'Mes actual' : (range === 'all' ? 'Todo el historial' : 'Últimos ' + toInt(range) + ' días'));
       var barberLabel = filters.barber && filters.barber !== 'all'
         ? 'Barbero: ' + ((getBarber(filters.barber) || {}).name || filters.barber)
         : 'Todos los barberos';
