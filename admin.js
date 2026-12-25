@@ -369,7 +369,7 @@
   function scopedSales() {
     var sales = turnHistoryLoaded
       ? turnHistory.filter(function (item) {
-          return item && ['atendido', 'finalizado'].includes(String(item.status || '').toLowerCase());
+          return item && String(item.status || '').toLowerCase() === 'finalizado';
         }).map(function (item) {
           return {
             id: item.id || item.code || '',
@@ -2161,7 +2161,7 @@
   function renderReports() {
     renderReportsSummary();
     $('report-desc').textContent = isBusiness()
-      ? 'Todos los turnos del periodo, del menor al mayor. Solo los atendidos suman al total.'
+      ? 'Todos los turnos del periodo, del menor al mayor. Solo los turnos finalizados suman al total.'
       : 'Tus turnos del periodo, del menor al mayor. Solo los atendidos suman al total.';
     renderReportTable();
     if (!turnHistoryLoaded) loadTurnHistory();
