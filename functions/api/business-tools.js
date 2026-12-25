@@ -92,8 +92,15 @@ export async function onRequestGet(context) {
     const params = new URL(context.request.url).searchParams;
     const from = params.get('from') || monthStartKey();
     const to = params.get('to') || todayKey();
-    const state = await readState(context.env);
-    const sales = (Array.isArray(state.sales) ? state.sales : []).filter((x) => inRange(x.at, from, to));
+    const sales = history.filter((x) => isAttended(x) && inRange(x.updatedAt || x.createdAt, from, to)).map((x) => ({
+      id: x.id || x.code || '',
+      barberId: x.barberId || '',
+      barberName: x.barberName || '',
+      service: x.service || '',
+      price: amount(x.price),
+      client: x.client || '',
+      at: x.updatedAt || x.createdAt || ''
+    }));
     const expenses = (await readList(context.env, EXPENSES_KEY)).filter((x) => inRange(x.at, from, to));
     const revenue = sales.reduce((n, x) => n + amount(x.price), 0);
     const cost = expenses.reduce((n, x) => n + amount(x.amount), 0);
