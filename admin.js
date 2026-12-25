@@ -2144,6 +2144,40 @@
     return part('year') + '-' + part('month') + '-' + part('day');
   }
 
+  function renderModuleTablePager(key, pagerId, totalRows, onPage) {
+    var pager = $(pagerId);
+    if (!pager) return;
+    var totalPages = Math.max(1, Math.ceil(totalRows / MODULE_TABLE_PAGE_SIZE));
+    moduleTablePages[key] = Math.max(1, Math.min(moduleTablePages[key] || 1, totalPages));
+    pager.innerHTML = '';
+    pager.hidden = totalRows <= MODULE_TABLE_PAGE_SIZE;
+    if (pager.hidden) return;
+    function add(label, page, disabled, current) {
+      var button = document.createElement('button');
+      button.type = 'button'; button.textContent = label; button.disabled = !!disabled;
+      if (current) button.setAttribute('aria-current', 'page');
+      if (!disabled && !current) button.addEventListener('click', function () { moduleTablePages[key] = page; onPage(); });
+      pager.appendChild(button);
+    }
+    add('Anterior', moduleTablePages[key] - 1, moduleTablePages[key] <= 1, false);
+    pagerPages(moduleTablePages[key], totalPages).forEach(function (page) {
+      if (page === '...') { var gap = document.createElement('span'); gap.className = 'dash-pager-gap'; gap.textContent = '...'; pager.appendChild(gap); }
+      else add(String(page), page, false, page === moduleTablePages[key]);
+    });
+    add('Siguiente', moduleTablePages[key] + 1, moduleTablePages[key] >= totalPages, false);
+  }
+
+  function renderModuleTableRows(key, bodyId, pagerId, rows, columns, emptyText, renderRow) {
+    var body = $(bodyId);
+    if (!body) return;
+    var start = ((moduleTablePages[key] || 1) - 1) * MODULE_TABLE_PAGE_SIZE;
+    var visibleRows = rows.slice(start, start + MODULE_TABLE_PAGE_SIZE);
+    body.innerHTML = '';
+    if (!rows.length) body.innerHTML = '<tr><td colspan="' + columns + '" class="dash-empty-row">' + emptyText + '</td></tr>';
+    visibleRows.forEach(function (item) { body.appendChild(renderRow(item)); });
+    renderModuleTablePager(key, pagerId, rows.length, function () { renderModuleTableRows(key, bodyId, pagerId, rows, columns, emptyText, renderRow); });
+  }
+
   async function renderClients() {
     var body = $('clients-rows');
     if (!body) return;
