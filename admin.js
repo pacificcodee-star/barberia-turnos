@@ -33,6 +33,7 @@
   var lastStaffNotices = [];
   var lastTurnFocus = '';
   var turnHistory = [];
+  var turnHistoryLoaded = false;
   var clientStats = [];
   var clientsDirectory = [];
   var loyaltyDirectory = [];
@@ -366,7 +367,23 @@
   }
 
   function scopedSales() {
-    var sales = Array.isArray(state.sales) ? state.sales : [];
+    var sales = turnHistoryLoaded
+      ? turnHistory.filter(function (item) {
+          return item && item.status === 'finalizado';
+        }).map(function (item) {
+          return {
+            id: item.id || item.code || '',
+            barberId: item.barberId || '',
+            barberName: item.barberName || '',
+            service: item.service || '',
+            price: toInt(item.price),
+            number: toInt(item.number),
+            code: item.code || item.id || '',
+            client: item.client || '',
+            at: item.updatedAt || item.createdAt || ''
+          };
+        })
+      : (Array.isArray(state.sales) ? state.sales : []);
     if (isBusiness()) return sales;
     return sales.filter(function (s) { return s.barberId === currentUser().barberId; });
   }
@@ -2093,10 +2110,19 @@
       var data = await request('/api/turn-history', { headers: authHeaders() });
       turnHistory = Array.isArray(data.turns) ? data.turns : [];
       clientStats = Array.isArray(data.clients) ? data.clients : [];
+      turnHistoryLoaded = true;
     } catch (err) { /* el historial no bloquea reportes */ }
     renderReportTable();
     renderTopClients();
     if (currentModule === 'turnos') renderTurnos();
+    if (currentModule === 'reportes') renderReportsSummary();
+    if (currentModule === 'inicio' && turnHistoryLoaded) {
+      renderKpis();
+      renderChart();
+      renderLastSales();
+      renderTopServices();
+      renderDistribution();
+    }
   }
 
   // Clientes que más servicios han comprado, agrupados por celular en el servidor.
@@ -2121,21 +2147,24 @@
     });
   }
 
-  function renderReports() {
-    var sales = scopedSales();
+  function renderReportsSummary() {
     var filters = reportFilters();
-    var filteredSales = sales.filter(function (s) {
-      if (filters.barber && filters.barber !== 'all' && s.barberId !== filters.barber) return false;
-      return inReportRange(s.at, filters);
+    var attended = scopedSales().filter(function (sale) {
+      if (filters.barber && filters.barber !== 'all' && sale.barberId !== filters.barber) return false;
+      return inReportRange(sale.at, filters);
     });
-    setText('report-total', money(sumSales(filteredSales)));
-    setText('report-count', String(filteredSales.length));
-    setText('report-average', filteredSales.length ? money(sumSales(filteredSales) / filteredSales.length) : '$0');
+    setText('report-total', money(sumSales(attended)));
+    setText('report-count', String(attended.length));
+    setText('report-average', attended.length ? money(sumSales(attended) / attended.length) : '$0');
+  }
+
+  function renderReports() {
+    renderReportsSummary();
     $('report-desc').textContent = isBusiness()
       ? 'Todos los turnos del periodo, del menor al mayor. Solo los atendidos suman al total.'
       : 'Tus turnos del periodo, del menor al mayor. Solo los atendidos suman al total.';
     renderReportTable();
-    loadTurnHistory();
+    if (!turnHistoryLoaded) loadTurnHistory();
   }
 
   function bogotaDateKey(date) {
@@ -2326,6 +2355,7 @@
     fillSelects();
     applyBusinessLogo();
     renderModule(currentModule);
+    if (!turnHistoryLoaded) loadTurnHistory();
   }
 
   function applyRoleUi() {
