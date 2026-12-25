@@ -216,7 +216,7 @@ function availableSlots(barber, duration, config, dateKey) {
   // Si ya hay una reserva, el siguiente horario salta al minuto posterior
   // a su finalización (la validación de conflictos se mantiene por barbero).
   const slotStep = minutes;
-  const earliest = Math.max(schedule.open, Math.ceil(schedule.nowMinutes + 15));
+  const earliest = Math.max(schedule.open, Math.ceil(schedule.nowMinutes + 1));
   const steps = Math.max(0, Math.ceil((earliest - schedule.open) / slotStep));
   const first = schedule.open + steps * slotStep;
   const slots = [];
