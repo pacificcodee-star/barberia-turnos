@@ -2145,7 +2145,7 @@
   async function renderClients() {
     var body = $('clients-rows');
     if (!body) return;
-    body.innerHTML = '<tr><td colspan="5" class="dash-empty-row">Cargando clientes...</td></tr>';
+    body.innerHTML = '<tr><td colspan="6" class="dash-empty-row">Cargando clientes...</td></tr>';
     try {
       var data = await request('/api/business-tools?view=clients', { headers: authHeaders() });
       clientsDirectory = Array.isArray(data.clients) ? data.clients : [];
@@ -2167,11 +2167,12 @@
     setText('clients-visits', String(clientsDirectory.reduce(function (n, c) { return n + toInt(c.visits); }, 0)));
     setText('clients-total', money(clientsDirectory.reduce(function (n, c) { return n + toInt(c.total); }, 0)));
     body.innerHTML = '';
-    if (!rows.length) { body.innerHTML = '<tr><td colspan="5" class="dash-empty-row">No hay clientes que coincidan con la búsqueda.</td></tr>'; return; }
+    if (!rows.length) { body.innerHTML = '<tr><td colspan="6" class="dash-empty-row">No hay clientes que coincidan con la búsqueda.</td></tr>'; return; }
     rows.forEach(function (c) {
       var tr = document.createElement('tr');
-      [c.name || 'Cliente', c.phone || '—', String(toInt(c.visits)), money(c.total), c.lastVisit ? new Date(c.lastVisit).toLocaleDateString('es-CO', { timeZone: 'America/Bogota' }) : '—'].forEach(function (v, i) {
-        var td = document.createElement('td'); td.textContent = v; if (i === 3) td.className = 'dash-money'; tr.appendChild(td);
+      var services = Object.keys(c.services || {}).filter(function (name) { return toInt(c.services[name]) > 0; }).join(', ') || '—';
+      [c.name || 'Cliente', c.phone || '—', String(toInt(c.visits)), services, money(c.total), c.lastVisit ? new Date(c.lastVisit).toLocaleDateString('es-CO', { timeZone: 'America/Bogota' }) : '—'].forEach(function (v, i) {
+        var td = document.createElement('td'); td.textContent = v; if (i === 4) td.className = 'dash-money'; tr.appendChild(td);
       });
       body.appendChild(tr);
     });
