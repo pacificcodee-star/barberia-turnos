@@ -861,6 +861,8 @@ async function handleQueuePost(context) {
       state.lastNumber = Math.max(toInt(state.lastNumber), reservedNumber);
     }
     const code = requestedCode || makeCode(barberId, nextNumber);
+    const turnDate = slotBusinessDate || state.businessDay;
+    const turnPrice = Math.round(toInt(configured.price) * (1 + specialPercent(config, new Date(turnDate + 'T12:00:00-05:00')) / 100));
     const joinedItem = {
       number: nextNumber,
       name,
@@ -868,6 +870,7 @@ async function handleQueuePost(context) {
       phone,
       service,
       duration,
+      price: turnPrice,
       code,
       confirmed: false,
       confirmRequestedAt: '',
@@ -886,7 +889,7 @@ async function handleQueuePost(context) {
     await recordTurn(env, {
       id: code, day: slotBusinessDate || state.businessDay, barberId, barberName: joinBarber.name || '',
       number: nextNumber, code, client: String(name + ' ' + lastName).trim(), phone,
-      service, duration, scheduledAt: joinedItem.scheduledAt, status: 'pendiente', by: staff ? 'equipo' : 'cliente'
+      service, duration, price: turnPrice, scheduledAt: joinedItem.scheduledAt, status: 'pendiente', by: staff ? 'equipo' : 'cliente'
     });
     const fullClientName = String(name + ' ' + lastName).trim();
     await sendWhatsApp(context, env, phone, turnJoinedMessage({
@@ -1333,22 +1336,29 @@ async function handleQueuePost(context) {
       doneConfig = config;
       const priced = config.services.find((item) => item.name === barber.currentService);
       const barberMeta = config.barbers.find((item) => item.id === barberId);
-      const extraPercent = specialPercent(config, new Date());
-      const finalPrice = priced ? Math.round(toInt(priced.price) * (1 + extraPercent / 100)) : 0;
+      const turnCode = cleanCode(barber.currentCode);
+      const existingSale = (state.sales || []).find((sale) => cleanCode(sale.code) === turnCode && sale.barberId === barberId);
+      const history = await readHistory(env);
+      const historyRecord = history.find((item) => cleanCode(item.code || item.id) === turnCode && item.barberId === barberId);
+      const finalPrice = existingSale
+        ? toInt(existingSale.price)
+        : (toInt(historyRecord && historyRecord.price) || (priced ? Math.round(toInt(priced.price) * (1 + specialPercent(config, new Date()) / 100)) : 0));
       if (!Array.isArray(state.sales)) state.sales = [];
-      state.sales.unshift({
-        id: 's_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
-        barberId,
-        barberName: barberMeta ? barberMeta.name : barberId,
-        service: barber.currentService,
-        price: finalPrice,
-        duration: barber.currentDuration || (priced ? priced.duration : 0),
-        number: barber.currentNumber,
-        code: barber.currentCode,
-        client: String(barber.currentName + ' ' + barber.currentLastName).replace(/\s+/g, ' ').trim(),
-        at: new Date().toISOString()
-      });
-      state.sales = state.sales.slice(0, 5000);
+      if (!existingSale) {
+        state.sales.unshift({
+          id: 's_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+          barberId,
+          barberName: barberMeta ? barberMeta.name : barberId,
+          service: barber.currentService,
+          price: finalPrice,
+          duration: barber.currentDuration || (priced ? priced.duration : 0),
+          number: barber.currentNumber,
+          code: barber.currentCode,
+          client: String(barber.currentName + ' ' + barber.currentLastName).replace(/\s+/g, ' ').trim(),
+          at: new Date().toISOString()
+        });
+        state.sales = state.sales.slice(0, 5000);
+      }
       doneNotice = {
         number: barber.currentNumber,
         code: barber.currentCode,
@@ -1415,7 +1425,7 @@ async function handleQueuePost(context) {
       const service = (config.services || []).find((entry) => entry.name === record.service);
       const finalPrice = existingIndex >= 0
         ? toInt(state.sales[existingIndex].price)
-        : (toInt(record.price) || (service ? Math.round(toInt(service.price) * (1 + specialPercent(config, new Date()) / 100)) : 0));
+        : (toInt(record.price) || (service ? Math.round(toInt(service.price) * (1 + specialPercent(config, new Date(record.day + 'T12:00:00-05:00')) / 100)) : 0));
       if (existingIndex < 0) {
         const barberMeta = (config.barbers || []).find((entry) => entry.id === barberId) || {};
         attendanceThanks = {
