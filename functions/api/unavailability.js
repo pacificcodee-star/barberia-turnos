@@ -52,6 +52,14 @@ export async function onRequestPost(context) {
     return json({ entries: saved.entries }, 200);
   }
 
+  if (action === 'delete_all') {
+    const remaining = isBarber
+      ? current.entries.filter((item) => item.barberId !== session.barberId)
+      : [];
+    const saved = await writeUnavailability(env, { entries: remaining });
+    return json({ entries: saved.entries, deleted: current.entries.length - saved.entries.length }, 200);
+  }
+
   if (action === 'delete') {
     const id = String(body.id || '');
     const target = current.entries.find((item) => item.id === id);
