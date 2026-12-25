@@ -123,20 +123,32 @@ function messageFooter(data) {
   return '_¡Gracias por tu preferencia! • ' + businessNameOf(data) + '_';
 }
 
+function formatMessageMoney(value) {
+  return '$' + Math.max(0, Math.round(Number(value) || 0)).toLocaleString('es-CO');
+}
+
 function turnJoinedMessage(data) {
-  return '*¡TU TURNO HA SIDO REGISTRADO!*\n\n' +
-    '¡Hola, ' + (data.name || 'cliente') + '! 👋\n\n' +
-    'Hemos registrado correctamente tu turno en *' + businessNameOf(data) + '*.\n\n' +
-    '*DETALLES DE TU TURNO*\n' +
-    '🔢 Número de turno: *#' + data.number + '*\n' +
-    '✂️ Servicio: *' + (data.service || 'Por definir') + '*\n' +
-    '🔑 Código de confirmación: *' + (data.code || '') + '*\n' +
-    (data.slot ? '📅 Fecha y hora: *' + data.slot + (data.slotEnd ? ' – ' + data.slotEnd : '') + '*\n' : '') +
-    (data.notes ? '📝 Nota: ' + data.notes + '\n' : '') +
-    '\n*RECUERDA*\n' +
-    '⏰ Te recomendamos llegar puntualmente a la hora seleccionada.\n\n' +
-    '📲 *Confirmación de asistencia:* 30 minutos antes de tu turno recibirás un mensaje de WhatsApp para confirmar tu asistencia. Es importante que respondas a ese mensaje.\n\n' +
-    '⚠️ En caso de no presentarte, se aplicará una penalización equivalente al 20% del valor del servicio.\n\n' +
+  const price = Math.max(0, Math.round(Number(data.price) || 0));
+  const surcharge = Math.round(price * 0.20);
+  const noShowTotal = price + surcharge;
+  return '*¡TU TURNO HA SIDO REGISTRADO!*\\n\\n' +
+    '¡Hola, ' + (data.name || 'cliente') + '! 👋\\n\\n' +
+    'Hemos registrado correctamente tu turno en *' + businessNameOf(data) + '*.\\n\\n' +
+    '*DETALLES DE TU TURNO*\\n' +
+    '🔢 Número de turno: *#' + data.number + '*\\n' +
+    '✂️ Servicio: *' + (data.service || 'Por definir') + '*\\n' +
+    '💰 Precio del servicio: *' + formatMessageMoney(price) + '*\\n' +
+    '🔑 Código de confirmación: *' + (data.code || '') + '*\\n' +
+    (data.slot ? '📅 Fecha y hora: *' + data.slot + (data.slotEnd ? ' – ' + data.slotEnd : '') + '*\\n' : '') +
+    (data.notes ? '📝 Nota: ' + data.notes + '\\n' : '') +
+    '\\n*RECUERDA*\\n' +
+    '⏰ Debes llegar *15 minutos antes* de la hora programada para tu servicio.\\n\\n' +
+    '📲 *Confirmación de asistencia:* 30 minutos antes de tu turno recibirás un mensaje de WhatsApp para confirmar tu asistencia. Es importante que respondas a ese mensaje.\\n\\n' +
+    '⚠️ *POLÍTICA DE INASISTENCIA*\\n\\n' +
+    'En caso de no presentarte a tu turno, deberás pagar el valor del servicio más un 20% adicional.\\n\\n' +
+    '💈 Precio del servicio: *' + formatMessageMoney(price) + '*\\n' +
+    '➕ 20% adicional: *' + formatMessageMoney(surcharge) + '*\\n' +
+    '💰 *TOTAL A PAGAR: ' + formatMessageMoney(noShowTotal) + '*\\n\\n' +
     messageFooter(data);
 }
 function turnBarberNewTurnMessage(data) {
