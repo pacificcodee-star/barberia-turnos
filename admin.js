@@ -1554,6 +1554,8 @@
     $('unavailability-save').disabled = !turnBarbers().length;
 
     var list = visibleUnavailability();
+    var deleteAll = $('unavailability-delete-all');
+    if (deleteAll) deleteAll.hidden = !list.length;
     setText('unavailability-count', String(list.length));
     var body = $('unavailability-rows');
     body.innerHTML = '';
@@ -1589,7 +1591,7 @@
 
   function syncUnavailabilityFullDay() {
     var full = $('unavailability-full-day').checked;
-    var inputs = document.querySelectorAll('#unavailability-ranges input');
+    var inputs = document.querySelectorAll('#unavailability-ranges input, #unavailability-ranges select');
     for (var i = 0; i < inputs.length; i++) inputs[i].disabled = full;
     var add = $('unavailability-add-range');
     if (add) add.disabled = full;
@@ -1606,24 +1608,46 @@
     var startLabel = document.createElement('label');
     startLabel.className = 'field-label';
     startLabel.textContent = 'Desde';
-    var startInput = document.createElement('input');
-    startInput.className = 'input unavailability-range-start';
-    startInput.type = 'time';
-    startInput.value = start || '09:00';
+    function makeUnavailabilityTime(value, className, label) {
+      var parts = scheduleTimeParts(value || '09:00');
+      var wrap = document.createElement('div');
+      wrap.className = 'schedule-time-field unavailability-time-field';
+      var input = document.createElement('input');
+      input.className = 'input ' + className;
+      input.type = 'text';
+      input.inputMode = 'numeric';
+      input.maxLength = 5;
+      input.placeholder = '09:00';
+      input.value = String(parts.hour).padStart(2, '0') + ':' + parts.minute;
+      input.setAttribute('aria-label', label + ' hora');
+      var period = document.createElement('select');
+      period.className = 'input schedule-period unavailability-time-period';
+      period.setAttribute('aria-label', label + ' AM o PM');
+      ['AM', 'PM'].forEach(function (name) {
+        var option = document.createElement('option');
+        option.value = name;
+        option.textContent = name;
+        period.appendChild(option);
+      });
+      period.value = parts.period;
+      wrap.appendChild(input);
+      wrap.appendChild(period);
+      return { wrap: wrap, input: input, period: period };
+    }
+    var startControl = makeUnavailabilityTime(start || '09:00', 'unavailability-range-start', 'Desde');
+    var startInput = startControl.input;
     startField.appendChild(startLabel);
-    startField.appendChild(startInput);
+    startField.appendChild(startControl.wrap);
 
     var endField = document.createElement('div');
     endField.className = 'field';
     var endLabel = document.createElement('label');
     endLabel.className = 'field-label';
     endLabel.textContent = 'Hasta';
-    var endInput = document.createElement('input');
-    endInput.className = 'input unavailability-range-end';
-    endInput.type = 'time';
-    endInput.value = end || '12:00';
+    var endControl = makeUnavailabilityTime(end || '12:00', 'unavailability-range-end', 'Hasta');
+    var endInput = endControl.input;
     endField.appendChild(endLabel);
-    endField.appendChild(endInput);
+    endField.appendChild(endControl.wrap);
 
     var remove = document.createElement('button');
     remove.type = 'button';
@@ -1651,9 +1675,13 @@
 
   function readUnavailabilityRanges() {
     return Array.prototype.slice.call(document.querySelectorAll('#unavailability-ranges .unavailability-range')).map(function (row) {
+      var startInput = row.querySelector('.unavailability-range-start');
+      var endInput = row.querySelector('.unavailability-range-end');
+      var startPeriod = row.querySelectorAll('.unavailability-time-period')[0];
+      var endPeriod = row.querySelectorAll('.unavailability-time-period')[1];
       return {
-        start: row.querySelector('.unavailability-range-start').value,
-        end: row.querySelector('.unavailability-range-end').value
+        start: scheduleTimeValue(startInput, startPeriod),
+        end: scheduleTimeValue(endInput, endPeriod)
       };
     });
   }
@@ -3408,6 +3436,27 @@
       } catch (err) {
         $('unavailability-error').textContent = err.message || 'No se pudo guardar el bloqueo.';
       } finally { setBusy($('unavailability-save'), false); }
+    });
+    $('unavailability-delete-all').addEventListener('click', async function () {
+      var visible = visibleUnavailability();
+      if (!visible.length) return;
+      var question = isBusiness()
+        ? '¿Eliminar TODOS los bloqueos programados de todos los barberos? Esta acción no se puede deshacer.'
+        : '¿Eliminar TODOS tus bloqueos programados? Esta acción no se puede deshacer.';
+      if (!window.confirm(question)) return;
+      var button = $('unavailability-delete-all');
+      setBusy(button, true);
+      try {
+        var data = await request('/api/unavailability', {
+          method: 'POST',
+          body: { token: session.token, action: 'delete_all' }
+        });
+        unavailabilityEntries = Array.isArray(data.entries) ? data.entries : [];
+        resetUnavailabilityForm();
+        renderUnavailability();
+        toast('Todos los bloqueos programados fueron eliminados.');
+      } catch (err) { handleError(err, 'No se pudieron eliminar los bloqueos.'); }
+      finally { setBusy(button, false); }
     });
     $('unavailability-rows').addEventListener('click', async function (e) {
       var btn = e.target.closest ? e.target.closest('button[data-action]') : null;
