@@ -366,24 +366,25 @@
     }
   }
 
+  // Fuente única de ventas: los mismos turnos finalizados que utiliza Reportes.
+  // No usar state.sales como respaldo para evitar diferencias entre módulos.
   function scopedSales() {
-    var sales = turnHistoryLoaded
-      ? turnHistory.filter(function (item) {
-          return item && String(item.status || '').toLowerCase() === 'finalizado';
-        }).map(function (item) {
-          return {
-            id: item.id || item.code || '',
-            barberId: item.barberId || '',
-            barberName: item.barberName || '',
-            service: item.service || '',
-            price: toInt(item.price),
-            number: toInt(item.number),
-            code: item.code || item.id || '',
-            client: item.client || '',
-            at: item.updatedAt || item.createdAt || ''
-          };
-        })
-      : (Array.isArray(state.sales) ? state.sales : []);
+    var sales = (Array.isArray(turnHistory) ? turnHistory : [])
+      .filter(function (item) {
+        return item && String(item.status || '').toLowerCase() === 'finalizado';
+      }).map(function (item) {
+        return {
+          id: item.id || item.code || '',
+          barberId: item.barberId || '',
+          barberName: item.barberName || '',
+          service: item.service || '',
+          price: toInt(item.price),
+          number: toInt(item.number),
+          code: item.code || item.id || '',
+          client: item.client || '',
+          at: item.updatedAt || item.createdAt || ''
+        };
+      });
     if (isBusiness()) return sales;
     return sales.filter(function (s) { return s.barberId === currentUser().barberId; });
   }
