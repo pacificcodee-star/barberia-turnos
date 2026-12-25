@@ -896,7 +896,8 @@ async function handleQueuePost(context) {
     await sendWhatsApp(context, env, phone, turnJoinedMessage({
       name: fullClientName, number: nextNumber, businessName: config.businessName, service, code,
       slot: slot ? slot.label : '', slotEnd: slot ? slot.endLabel : '', duration, notes: joinedItem.notes
-    }), { type: 'join', code, instance: joinInstance });
+    price: turnPrice,
+      }), { type: 'join', code, instance: joinInstance });
 
     // Notifica al WhatsApp configurado para este barbero cada nueva reserva.
     if (joinBarber.whatsapp) {
