@@ -18,7 +18,7 @@ function tokenFrom(request) {
 function clean(v, max = 120) { return String(v || '').replace(/\s+/g, ' ').trim().slice(0, max); }
 function digits(v) { return String(v || '').replace(/\D/g, '').slice(-10); }
 function amount(v) { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.round(n) : 0; }
-function isAttended(item) { return !!item && ['atendido', 'finalizado'].includes(String(item.status || '').toLowerCase()); }
+function isAttended(item) { return !!item && String(item.status || '').toLowerCase() === 'finalizado'; }
 async function readList(env, key) {
   try { const raw = await env.TURNOS_KV.get(key); const data = raw ? JSON.parse(raw) : []; return Array.isArray(data) ? data : []; }
   catch { return []; }
@@ -86,7 +86,7 @@ export async function onRequestGet(context) {
       const points = Math.max(0, (c.visits * 2) + bonus - redeemed);
       return Object.assign({}, c, { points, redeemed, tier: c.visits >= 6 ? 'VIP' : c.visits >= 3 ? 'Frecuente' : 'Nuevo' });
     });
-    return json({ clients: rows, rule: '2 puntos por cada turno atendido' });
+    return json({ clients: rows, rule: '2 puntos por cada turno finalizado' });
   }
   if (view === 'finance') {
     const params = new URL(context.request.url).searchParams;
