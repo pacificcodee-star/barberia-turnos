@@ -2167,7 +2167,7 @@
     add('Siguiente', moduleTablePages[key] + 1, moduleTablePages[key] >= totalPages, false);
   }
 
-  function renderModuleTableRows(key, bodyId, pagerId, rows, columns, emptyText, renderRow) {
+  window.renderModuleTableRows = function (key, bodyId, pagerId, rows, columns, emptyText, renderRow) {
     var body = $(bodyId);
     if (!body) return;
     var start = ((moduleTablePages[key] || 1) - 1) * MODULE_TABLE_PAGE_SIZE;
@@ -2175,8 +2175,8 @@
     body.innerHTML = '';
     if (!rows.length) body.innerHTML = '<tr><td colspan="' + columns + '" class="dash-empty-row">' + emptyText + '</td></tr>';
     visibleRows.forEach(function (item) { body.appendChild(renderRow(item)); });
-    renderModuleTablePager(key, pagerId, rows.length, function () { renderModuleTableRows(key, bodyId, pagerId, rows, columns, emptyText, renderRow); });
-  }
+    renderModuleTablePager(key, pagerId, rows.length, function () { window.renderModuleTableRows(key, bodyId, pagerId, rows, columns, emptyText, renderRow); });
+  };
 
   async function renderClients() {
     var body = $('clients-rows');
