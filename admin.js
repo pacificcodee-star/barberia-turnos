@@ -1935,7 +1935,7 @@
       confirmado: ['Confirmado', 'blue'],
       llamado: ['Llamado', 'amber'],
       atendiendo: ['Atendiendo', 'blue'],
-      finalizado: ['Finalizado', 'green'],
+      finalizado: ['Atendida', 'green'],
       cancelado: ['Cancelado', 'red'],
       no_asistio: ['No asistió', 'red'],
       renovado: ['Renovado', 'amber'],
@@ -2162,7 +2162,7 @@
     renderReportsSummary();
     $('report-desc').textContent = isBusiness()
       ? 'Todos los turnos del periodo, del menor al mayor. Solo los turnos finalizados suman al total.'
-      : 'Tus turnos del periodo, del menor al mayor. Solo los atendidos suman al total.';
+      : 'Tus turnos del periodo, del menor al mayor. Solo los turnos finalizados (Atendida) suman al total.';
     renderReportTable();
     if (!turnHistoryLoaded) loadTurnHistory();
   }
