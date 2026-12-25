@@ -2420,6 +2420,12 @@
     showGlobalError('');
     var newBarber = $('barber-new-btn');
     if (newBarber) newBarber.hidden = name !== 'barberos' || !isBusiness();
+    var mobileNav = document.querySelector('.dash-nav');
+    var activeNavItem = mobileNav && mobileNav.querySelector('.dash-nav-item.is-active');
+    if (mobileNav && activeNavItem && window.innerWidth <= 900) {
+      var targetScroll = activeNavItem.offsetLeft - (mobileNav.clientWidth - activeNavItem.offsetWidth) / 2;
+      mobileNav.scrollTo({ left: Math.max(0, targetScroll), behavior: 'smooth' });
+    }
     updateNavPill();
     renderModule(name);
   }
