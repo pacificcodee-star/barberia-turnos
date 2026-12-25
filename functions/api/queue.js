@@ -227,8 +227,9 @@ function availableSlots(barber, duration, config, dateKey) {
     const conflicts = busy.filter((range) => start < range.end && end > range.start);
     if (conflicts.length) {
       const busyUntil = Math.max(...conflicts.map((range) => range.end));
-      const nextStep = Math.ceil((busyUntil - schedule.open) / slotStep);
-      start = Math.max(start + slotStep, schedule.open + nextStep * slotStep);
+      // El siguiente cliente se agenda un minuto después de que termine
+      // el último servicio que ocupa ese tramo, sin redondearlo a 15 minutos.
+      start = Math.max(start + 1, busyUntil + 1);
       continue;
     }
     slots.push({ minutes: start, label: timeLabel12(start), endLabel: timeLabel12(end), iso: businessIso(key, start) });
