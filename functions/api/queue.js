@@ -212,10 +212,10 @@ function availableSlots(barber, duration, config, dateKey) {
   const minutes = Math.max(5, toInt(duration) || 15);
   if (!schedule) return [];
   const busy = barberBusyRanges(barber, key, config);
-  // Los horarios se ofrecen en intervalos fijos de 15 minutos.
-  // La duración del servicio solo determina cuánto tiempo ocupa la reserva,
-  // no la separación entre todos los horarios disponibles.
-  const slotStep = 15;
+  // Cada servicio genera sus opciones según su duración configurada.
+  // Si ya hay una reserva, el siguiente horario salta al minuto posterior
+  // a su finalización (la validación de conflictos se mantiene por barbero).
+  const slotStep = minutes;
   const earliest = Math.max(schedule.open, Math.ceil(schedule.nowMinutes + 15));
   const steps = Math.max(0, Math.ceil((earliest - schedule.open) / slotStep));
   const first = schedule.open + steps * slotStep;
