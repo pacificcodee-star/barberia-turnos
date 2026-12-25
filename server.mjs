@@ -112,6 +112,7 @@ await load('/api/whatsapp-send', 'whatsapp-send.js', ['GET', 'POST']);
 await load('/api/whatsapp-chats', 'whatsapp-chats.js', ['GET', 'POST']);
 await load('/api/whatsapp-webhook', 'whatsapp-webhook.js', ['POST']);
 await load('/api/turn-history', 'turn-history.js', ['GET']);
+await load('/api/business-tools', 'business-tools.js', ['GET', 'POST']);
 
 const notifyWorker = (await import(pathToFileURL(path.join(ROOT, 'notify-worker.js')).href)).default;
 
