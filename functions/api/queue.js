@@ -32,6 +32,7 @@ const DEFAULT_BARBER = () => ({
   currentService: '',
   currentDuration: 0,
   currentStartedAt: '',
+  currentScheduledAt: '',
   currentCode: '',
   currentStatus: '',
   approachAt: '',
@@ -193,9 +194,14 @@ function barberBusyRanges(barber, dateKey, config) {
   if (!barber) return ranges;
   if (barber.currentNumber > 0) {
     const started = Date.parse(barber.currentStartedAt || '');
+    const scheduled = Date.parse(barber.currentScheduledAt || '');
+    // Si el turno fue promovido pero aún no comenzó la atención, conservar
+    // su hora reservada; no desplazar el bloqueo a la hora de la consulta.
     const start = Number.isFinite(started)
       ? minutesOnBusinessDate(started, dateKey, config)
-      : (String(dateKey) === businessParts().dateKey ? businessParts().minutes : null);
+      : (Number.isFinite(scheduled)
+        ? minutesOnBusinessDate(scheduled, dateKey, config)
+        : (String(dateKey) === businessParts().dateKey ? businessParts().minutes : null));
     if (start !== null) ranges.push({ start, end: start + serviceDuration(barber.currentService, barber.currentDuration, config) });
   }
   (barber.waiting || []).forEach((item) => {
@@ -340,6 +346,7 @@ function promoteConfirmed(barber) {
   barber.currentService = first.service || '';
   barber.currentDuration = serviceDuration(first.service, first.duration);
   barber.currentStartedAt = '';
+  barber.currentScheduledAt = first.scheduledAt || '';
   barber.currentCode = first.code || '';
   barber.currentStatus = 'acercandose';
   barber.approachAt = new Date().toISOString();
@@ -397,6 +404,7 @@ function normalizeBarber(b) {
   base.currentService = typeof b.currentService === 'string' ? b.currentService.slice(0, 60) : '';
   base.currentDuration = toInt(b.currentDuration);
   base.currentStartedAt = typeof b.currentStartedAt === 'string' ? b.currentStartedAt : '';
+  base.currentScheduledAt = typeof b.currentScheduledAt === 'string' ? b.currentScheduledAt : '';
   base.currentCode = typeof b.currentCode === 'string' ? cleanCode(b.currentCode) : '';
   base.currentStatus = typeof b.currentStatus === 'string' ? b.currentStatus.slice(0, 20) : '';
   base.approachAt = typeof b.approachAt === 'string' ? b.approachAt : '';
@@ -534,6 +542,7 @@ function removeTurn(state, barberId, code) {
       service: barber.currentService,
       duration: barber.currentDuration,
       code: barber.currentCode,
+      scheduledAt: barber.currentScheduledAt || '',
       joinedAt: ''
     };
     barber.currentNumber = 0;
@@ -543,6 +552,7 @@ function removeTurn(state, barberId, code) {
     barber.currentService = '';
     barber.currentDuration = 0;
     barber.currentStartedAt = '';
+    barber.currentScheduledAt = '';
     barber.currentCode = '';
     barber.currentStatus = '';
     barber.approachAt = '';
@@ -964,6 +974,7 @@ async function handleQueuePost(context) {
         barber.currentService = waiting.service || '';
         barber.currentDuration = serviceDuration(waiting.service, waiting.duration);
         barber.currentStartedAt = '';
+        barber.currentScheduledAt = waiting.scheduledAt || '';
         barber.currentCode = waiting.code || '';
         barber.currentStatus = 'acercandose';
         barber.approachAt = new Date().toISOString();
@@ -1133,6 +1144,7 @@ async function handleQueuePost(context) {
         barber.currentService = item.service || '';
         barber.currentDuration = serviceDuration(item.service, item.duration);
         barber.currentStartedAt = new Date().toISOString();
+        barber.currentScheduledAt = item.scheduledAt || '';
         barber.currentCode = item.code || '';
         barber.currentStatus = 'atendiendo';
         barber.approachAt = '';
@@ -1182,6 +1194,7 @@ async function handleQueuePost(context) {
       barber.currentService = next.service || '';
       barber.currentDuration = serviceDuration(next.service, next.duration);
       barber.currentStartedAt = new Date().toISOString();
+      barber.currentScheduledAt = next.scheduledAt || '';
       barber.currentCode = next.code || '';
       barber.currentStatus = next.confirmed ? 'atendiendo' : 'llamado';
     }
@@ -1236,7 +1249,7 @@ async function handleQueuePost(context) {
       client: String(barber.currentName + ' ' + barber.currentLastName).replace(/\s+/g, ' ').trim(),
       service: barber.currentService,
       phone: barber.currentPhone || '',
-      scheduledAt: missedHistory && missedHistory.scheduledAt || '',
+      scheduledAt: barber.currentScheduledAt || (missedHistory && missedHistory.scheduledAt) || '',
       duration: barber.currentDuration || (missedHistory && missedHistory.duration) || 0
     };
     if (missed.scheduledAt && !barber.noShowBlocks.some((item) => cleanCode(item.code) === cleanCode(missed.code))) {
@@ -1389,6 +1402,7 @@ async function handleQueuePost(context) {
       barber.currentService = '';
       barber.currentDuration = 0;
       barber.currentStartedAt = '';
+      barber.currentScheduledAt = '';
       barber.currentCode = '';
       barber.currentStatus = '';
       barber.approachAt = '';
