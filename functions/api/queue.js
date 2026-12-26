@@ -193,10 +193,11 @@ function barberBusyRanges(barber, dateKey, config) {
   const ranges = [];
   if (!barber) return ranges;
   if (barber.currentNumber > 0) {
-    const started = Date.parse(barber.currentStartedAt || '');
+    // La hora real solo reemplaza la reservada cuando el servicio ya está
+    // marcado como atendiendo. Llamar/promover un turno no inicia su duración.
+    const started = barber.currentStatus === 'atendiendo'
+      ? Date.parse(barber.currentStartedAt || '') : NaN;
     const scheduled = Date.parse(barber.currentScheduledAt || '');
-    // Si el turno fue promovido pero aún no comenzó la atención, conservar
-    // su hora reservada; no desplazar el bloqueo a la hora de la consulta.
     const start = Number.isFinite(started)
       ? minutesOnBusinessDate(started, dateKey, config)
       : (Number.isFinite(scheduled)
@@ -1193,7 +1194,7 @@ async function handleQueuePost(context) {
       barber.currentPhone = next.phone || '';
       barber.currentService = next.service || '';
       barber.currentDuration = serviceDuration(next.service, next.duration);
-      barber.currentStartedAt = new Date().toISOString();
+      barber.currentStartedAt = next.confirmed ? new Date().toISOString() : '';
       barber.currentScheduledAt = next.scheduledAt || '';
       barber.currentCode = next.code || '';
       barber.currentStatus = next.confirmed ? 'atendiendo' : 'llamado';
