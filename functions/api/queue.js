@@ -148,11 +148,22 @@ function scheduleForDate(config, dateKey) {
   const isToday = key === todayKey;
   const currentMinutes = businessParts().minutes;
   const isOvernightContinuation = close > 1440 && shiftDateKey(key, 1) === todayKey && currentMinutes < closeAt;
-  // Antes de abrir se muestran los horarios desde la apertura. Si la jornada
-  // continúa después de medianoche, se conserva su minuto relativo extendido.
+  // Antes de abrir se muestran los horarios desde la apertura.
+  // Durante una jornada abierta se parte de la hora actual.
+  // Si ya pasó el cierre de hoy, se bloquean todos los horarios restantes.
+  // La continuación después de medianoche pertenece al día operativo anterior.
   let nowMinutes = 0;
-  if (isToday && currentMinutes >= open && currentMinutes < close) nowMinutes = currentMinutes;
-  else if ((isToday || isOvernightContinuation) && close > 1440 && currentMinutes < closeAt) nowMinutes = currentMinutes + 1440;
+  if (isToday && currentMinutes >= open && currentMinutes < closeAt && close > 1440) {
+    nowMinutes = currentMinutes;
+  } else if (isToday && close > 1440 && currentMinutes >= closeAt && currentMinutes < open) {
+    nowMinutes = close;
+  } else if (isToday && close <= 1440 && currentMinutes >= close) {
+    nowMinutes = close;
+  } else if (isToday && currentMinutes >= open && currentMinutes < close) {
+    nowMinutes = currentMinutes;
+  } else if (isOvernightContinuation && close > 1440 && currentMinutes < closeAt) {
+    nowMinutes = currentMinutes + 1440;
+  }
   return { open, close, nowMinutes, dateKey: key, closeAt };
 }
 
