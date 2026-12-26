@@ -228,8 +228,9 @@ function availableSlots(barber, duration, config, dateKey) {
   // a su finalización (la validación de conflictos se mantiene por barbero).
   const slotStep = minutes;
   const earliest = Math.max(schedule.open, Math.ceil(schedule.nowMinutes + 1));
-  const steps = Math.max(0, Math.ceil((earliest - schedule.open) / slotStep));
-  const first = schedule.open + steps * slotStep;
+  // El primer turno parte del primer minuto válido, sin redondearlo
+  // a múltiplos de la duración contados desde la apertura.
+  const first = earliest;
   const slots = [];
   let start = first;
   while (start + minutes <= schedule.close) {
