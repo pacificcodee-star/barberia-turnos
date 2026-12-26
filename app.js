@@ -358,9 +358,9 @@
     // completo debe terminar antes o exactamente a la hora de cierre.
     var minutes = Math.max(5, Number(duration) || 15);
     var earliest = Math.max(open, Math.ceil(nowMinutes + 1));
-    var steps = Math.max(0, Math.ceil((earliest - open) / minutes));
-    var firstSlot = open + steps * minutes;
-    return firstSlot + minutes > close;
+    // La validación del cliente debe coincidir con la API: no redondear
+    // el primer horario a múltiplos de la duración desde la apertura.
+    return earliest + minutes > close;
   }
 
   // Bloqueos de hoy del barbero, unidos y ordenados por hora de inicio.
