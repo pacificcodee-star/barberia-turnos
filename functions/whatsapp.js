@@ -168,6 +168,27 @@ function turnJoinedMessage(data) {
     messageFooter(data)
   ].join('\n\n');
 }
+function loyaltyRewardMessage(data) {
+  return '*¡FELICITACIONES, ' + (data.name || 'CLIENTE').toUpperCase() + '!*
+
+' +
+    'Has alcanzado *' + data.points + ' puntos* en nuestro programa de fidelización gracias a tus visitas y a tu confianza.
+
+' +
+    '*¡Has desbloqueado un 20 % DE DESCUENTO en tu próximo servicio!*
+
+' +
+    'Queremos premiar tu fidelidad y agradecerte por elegirnos.
+
+' +
+    '*IMPORTANTE:* Cuando vengas a tu próximo servicio, debes mostrar este mensaje de WhatsApp a tu barbero para que pueda validar y aplicar tu descuento.
+
+' +
+    '¡Disfruta tu recompensa!
+
+' + (data.businessName || DEFAULT_BUSINESS_NAME);
+}
+
 function turnBarberNewTurnMessage(data) {
   return '*NUEVO TURNO REGISTRADO*\n\n' +
     'Cliente: *' + (data.name || 'Cliente') + '*\n' +
@@ -369,6 +390,7 @@ export {
   setInstanceWebhook,
   notifyWhatsApp,
   turnJoinedMessage,
+  loyaltyRewardMessage,
   turnBarberNewTurnMessage,
   turnCancelledMessage,
   turnRenewedMessage,
