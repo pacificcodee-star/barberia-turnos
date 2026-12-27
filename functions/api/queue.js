@@ -40,10 +40,10 @@ async function maybeSendLoyaltyReward(env, code, config) {
   const history = await readHistory(env);
   const turn = history.find((item) => item && (item.code === code || item.id === code) && item.status === 'finalizado');
   if (!turn || !turn.barberId || !turn.phone || !turn.client) return;
-  const digits = String(turn.phone).replace(/\D/g, '');
+  const digits = String(turn.phone).replace(/\D/g, '').slice(-10);
   const normalize = (value) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
   if (digits.length !== 10) return;
-  const visits = history.filter((item) => item && item.status === 'finalizado' && item.barberId === turn.barberId && String(item.phone || '').replace(/\D/g, '') === digits && normalize(item.client) === normalize(turn.client)).length;
+  const visits = history.filter((item) => item && item.status === 'finalizado' && item.barberId === turn.barberId && String(item.phone || '').replace(/\D/g, '').slice(-10) === digits && normalize(item.client) === normalize(turn.client)).length;
   const points = visits * 2;
   let loyaltyRules = [{ points: 20, discount: 20 }];
   try {
@@ -63,7 +63,7 @@ async function maybeSendLoyaltyReward(env, code, config) {
     if (!raw) continue;
     try {
       const reward = JSON.parse(raw);
-      if (reward.barberId === turn.barberId && String(reward.phone || '').replace(/\D/g, '') === digits && normalize(reward.client) === normalize(turn.client)) {
+      if (reward.barberId === turn.barberId && String(reward.phone || '').replace(/\D/g, '').slice(-10) === digits && normalize(reward.client) === normalize(turn.client)) {
         existingRewards.push({ key: entry.name, reward });
       }
     } catch {}
@@ -831,9 +831,11 @@ export async function onRequestPost(context) {
   try {
     const body = await context.request.clone().json().catch(() => ({}));
     const session = await staffSession(tokenFrom(context.request) || String(body.token || ''), context.env);
+    if (session && session.role === 'barbero' && !session.barberId) {
+      return json({ error: 'La cuenta de barbero no tiene un perfil asignado.' }, 403);
+    }
     const response = await handleQueuePost(context);
     if (!session || session.role !== 'barbero') return response;
-    if (!session.barberId) return json({ error: 'La cuenta de barbero no tiene un perfil asignado.' }, 403);
     const payload = await response.clone().json().catch(() => null);
     if (payload === null) return response;
     return json(scopeQueuePayload(payload, session), response.status);
@@ -1235,7 +1237,11 @@ async function handleQueuePost(context) {
     if ((state.sales || []).some((sale) => cleanCode(sale.code) === code)) {
       return json({ error: 'Este cliente ya asistió.' }, 409);
     }
-    for (const [barberId, barber] of Object.entries(state.barbers || {})) {
+    const attendanceSession = await staffSession(String(body.token || ''), env);
+    const barberEntries = Object.entries(state.barbers || {}).filter(([ownerId]) =>
+      !attendanceSession || attendanceSession.role !== 'barbero' || ownerId === attendanceSession.barberId
+    );
+    for (const [barberId, barber] of barberEntries) {
       if (!barber) continue;
       const barberMeta = (config.barbers || []).find((item) => item.id === barberId) || {};
       if (cleanCode(barber.currentCode) === code && barber.currentNumber > 0) {
