@@ -51,6 +51,7 @@ export async function onRequestPost(context) {
   const body = await request.json().catch(() => ({}));
   const session = await verifyToken(tokenFrom(request, body), env);
   if (!session) return json({ error: 'Inicia sesión para gestionar los avisos.' }, 401);
+  if (session.role !== 'negocio' && !session.barberId) return json({ error: 'La cuenta de barbero no tiene un perfil asignado.' }, 403);
 
   const action = String((body && body.action) || 'seen');
   if (action === 'seen') {
