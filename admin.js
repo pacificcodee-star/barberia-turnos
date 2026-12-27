@@ -6,6 +6,8 @@
   'use strict';
 
   var AUTH_URL = '/api/auth';
+  var PASSWORD_RESET_URL = '/api/password-reset';
+  var passwordResetToken = '';
   var QUEUE_URL = '/api/queue';
   var CONFIG_URL = '/api/config';
   var USERS_URL = '/api/users';
@@ -152,6 +154,16 @@
   function showLoginError(message) {
     var el = $('login-error');
     if (el) el.textContent = message || '';
+  }
+
+  function showRecoveryScreen(mode) {
+    $('login-form').hidden = mode !== 'login';
+    $('forgot-password-form').hidden = mode !== 'forgot';
+    $('reset-password-form').hidden = mode !== 'reset';
+    $('login-forgot-link').hidden = mode !== 'login';
+    $('login-foot').hidden = mode !== 'login';
+    if (mode === 'forgot') $('recovery-email').focus();
+    if (mode === 'reset') $('new-password').focus();
   }
 
   function announce(message) {
@@ -3089,6 +3101,83 @@
   }
 
   function bindEvents() {
+    $('login-forgot-link').addEventListener('click', function () {
+      setText('recovery-error', '');
+      setText('recovery-success', '');
+      showRecoveryScreen('forgot');
+    });
+
+    $('recovery-back').addEventListener('click', function () {
+      showRecoveryScreen('login');
+    });
+
+    $('reset-back').addEventListener('click', function () {
+      passwordResetToken = '';
+      var cleanUrl = new URL(window.location.href);
+      cleanUrl.searchParams.delete('reset');
+      window.history.replaceState(window.history.state, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+      showRecoveryScreen('login');
+    });
+
+    $('forgot-password-form').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      setText('recovery-error', '');
+      setText('recovery-success', '');
+      var email = $('recovery-email').value.trim().toLowerCase();
+      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+        setText('recovery-error', 'Escribe un correo electrónico válido.');
+        $('recovery-email').focus();
+        return;
+      }
+      setBusy($('recovery-submit'), true);
+      try {
+        var result = await request(PASSWORD_RESET_URL, { method: 'POST', body: { action: 'request', email: email } });
+        setText('recovery-success', result.message || 'Si el correo está registrado para un barbero, recibirás un enlace.');
+        $('forgot-password-form').reset();
+      } catch (err) {
+        setText('recovery-error', err.message || 'No se pudo solicitar la recuperación.');
+      } finally {
+        setBusy($('recovery-submit'), false);
+      }
+    });
+
+    $('reset-password-form').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      setText('reset-error', '');
+      setText('reset-success', '');
+      var password = $('new-password').value;
+      var confirmation = $('new-password-confirm').value;
+      if (password.length < 8) {
+        setText('reset-error', 'La contraseña debe tener al menos 8 caracteres.');
+        $('new-password').focus();
+        return;
+      }
+      if (password !== confirmation) {
+        setText('reset-error', 'Las contraseñas no coinciden.');
+        $('new-password-confirm').focus();
+        return;
+      }
+      setBusy($('reset-submit'), true);
+      try {
+        var result = await request(PASSWORD_RESET_URL, {
+          method: 'POST',
+          body: { action: 'confirm', token: passwordResetToken, password: password }
+        });
+        passwordResetToken = '';
+        $('reset-password-form').reset();
+        var cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete('reset');
+        window.history.replaceState(window.history.state, '', cleanUrl.pathname + cleanUrl.search + cleanUrl.hash);
+        showRecoveryScreen('login');
+        showLoginError(result.message || 'Contraseña actualizada. Ya puedes iniciar sesión.');
+        $('login-username').focus();
+      } catch (err) {
+        setText('reset-error', err.message || 'No se pudo cambiar la contraseña.');
+      } finally {
+        setBusy($('reset-submit'), false);
+      }
+    });
+
     $('login-form').addEventListener('submit', async function (e) {
       e.preventDefault();
       showLoginError('');
@@ -3891,6 +3980,15 @@
       }
     } catch (e) {}
     bindEvents();
+    try {
+      var recoveryUrl = new URL(window.location.href);
+      passwordResetToken = recoveryUrl.searchParams.get('reset') || '';
+      if (passwordResetToken) {
+        recoveryUrl.searchParams.delete('reset');
+        window.history.replaceState(window.history.state, '', recoveryUrl.pathname + recoveryUrl.search + recoveryUrl.hash);
+        showRecoveryScreen('reset');
+      }
+    } catch (e) {}
     setUnavailabilityRanges();
     applySidebarState(isSidebarCollapsed(), false);
     var clockTimeEl = $('dash-clock-time');
