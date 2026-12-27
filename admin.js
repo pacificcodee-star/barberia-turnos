@@ -2357,13 +2357,13 @@
       loyaltyDirectory = Array.isArray(data.clients) ? data.clients : [];
       var rewards = Array.isArray(data.rewards) ? data.rewards : [];
       var normalizeLoyaltyName = function (value) {
-        return String(value || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/\\s+/g, ' ').trim();
+        return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
       };
       var rewardForClient = function (client) {
-        var phone = String(client.phone || '').replace(/\\D/g, '').slice(-10);
+        var phone = String(client.phone || '').replace(/\D/g, '').slice(-10);
         return rewards.find(function (reward) {
           return String(reward.barberId || '') === String(client.barberId || '') &&
-            String(reward.phone || '').replace(/\\D/g, '').slice(-10) === phone &&
+            String(reward.phone || '').replace(/\D/g, '').slice(-10) === phone &&
             normalizeLoyaltyName(reward.client) === normalizeLoyaltyName(client.name);
         });
       };
