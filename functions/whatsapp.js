@@ -169,11 +169,12 @@ function turnJoinedMessage(data) {
   ].join('\n\n');
 }
 function loyaltyRewardMessage(data) {
+  const discount = Math.max(1, Math.min(100, Number(data.discount) || 20));
   return `*¡FELICITACIONES, ${(data.name || 'CLIENTE').toUpperCase()}!*
 
 Has alcanzado *${data.points} puntos* en nuestro programa de fidelización gracias a tus visitas y a tu confianza.
 
-*¡Has desbloqueado un 20 % DE DESCUENTO en tu próximo servicio!*
+*¡Has desbloqueado un ${discount} % DE DESCUENTO en tu próximo servicio!*
 
 Queremos premiar tu fidelidad y agradecerte por elegirnos.
 
