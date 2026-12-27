@@ -15,17 +15,35 @@ import { readUnavailability } from '../unavailability-store.js';
 import { notifyWhatsApp, sendWhatsAppMedia, turnQrUrl, turnJoinedMessage, turnBarberNewTurnMessage, turnCancelledMessage, turnRenewedMessage, turnApproachMessage, turnApproachNextMessage, turnCalledMessage, turnNoShowMessage, turnThanksMessage, loyaltyRewardMessage } from '../whatsapp.js';
 import { addStaffEvent, readClientSubs, writeClientSubs, readStaffEvents, writeStaffEvents } from '../push-store.js';
 
+
 const STATE_KEY = 'queue_state_v2';
+
+// Las respuestas de la API nunca deben devolver la cola ni las ventas de otros barberos.
+function scopeQueuePayload(value, session) {
+  if (!value || typeof value !== 'object') return value;
+  if (Array.isArray(value)) return value.map((item) => scopeQueuePayload(item, session));
+  const result = { ...value };
+  if (result.barbers && typeof result.barbers === 'object' && session.role === 'barbero') {
+    const own = {};
+    if (session.barberId && result.barbers[session.barberId]) own[session.barberId] = result.barbers[session.barberId];
+    result.barbers = own;
+    if (Array.isArray(result.sales)) result.sales = result.sales.filter((sale) => sale && sale.barberId === session.barberId);
+  }
+  for (const key of Object.keys(result)) {
+    if (key !== 'barbers' && key !== 'sales') result[key] = scopeQueuePayload(result[key], session);
+  }
+  return result;
+}
 
 async function maybeSendLoyaltyReward(env, code, config) {
   if (!env.TURNOS_KV || !code) return;
   const history = await readHistory(env);
   const turn = history.find((item) => item && (item.code === code || item.id === code) && item.status === 'finalizado');
   if (!turn || !turn.barberId || !turn.phone || !turn.client) return;
-  const digits = String(turn.phone).replace(/\\D/g, '');
-  const normalize = (value) => String(value || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/\\s+/g, ' ').trim();
+  const digits = String(turn.phone).replace(/\D/g, '');
+  const normalize = (value) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
   if (digits.length !== 10) return;
-  const visits = history.filter((item) => item && item.status === 'finalizado' && item.barberId === turn.barberId && String(item.phone || '').replace(/\\D/g, '') === digits && normalize(item.client) === normalize(turn.client)).length;
+  const visits = history.filter((item) => item && item.status === 'finalizado' && item.barberId === turn.barberId && String(item.phone || '').replace(/\D/g, '') === digits && normalize(item.client) === normalize(turn.client)).length;
   const points = visits * 2;
   let loyaltyRules = [{ points: 20, discount: 20 }];
   try {
@@ -45,7 +63,7 @@ async function maybeSendLoyaltyReward(env, code, config) {
     if (!raw) continue;
     try {
       const reward = JSON.parse(raw);
-      if (reward.barberId === turn.barberId && String(reward.phone || '').replace(/\\D/g, '') === digits && normalize(reward.client) === normalize(turn.client)) {
+      if (reward.barberId === turn.barberId && String(reward.phone || '').replace(/\D/g, '') === digits && normalize(reward.client) === normalize(turn.client)) {
         existingRewards.push({ key: entry.name, reward });
       }
     } catch {}
@@ -91,7 +109,7 @@ async function maybeSendLoyaltyReward(env, code, config) {
   if (hasPending) return;
   const earnedMilestones = existingRewards.reduce((max, entry) => {
     const fromRecord = Number(entry.reward.milestonePoints || entry.reward.pointsAtUnlock) || 0;
-    const fromKey = Number((entry.key.match(/_(\\d+)$/) || [])[1]) || 0;
+    const fromKey = Number((entry.key.match(/_(\d+)$/) || [])[1]) || 0;
     return Math.max(max, fromRecord, fromKey);
   }, 0);
   let nextRule = loyaltyRules.find((rule) => Number(rule.points) > earnedMilestones && points >= Number(rule.points));
@@ -761,7 +779,10 @@ export async function onRequestGet(context) {
   if (!env.TURNOS_KV) return json({ error: 'Falta el binding TURNOS_KV.' }, 500);
   const state = await readState(env);
   const session = await staffSession(tokenFrom(request), env);
-  if (session) return json(state, 200);
+  if (session) {
+    if (session.role === 'barbero' && !session.barberId) return json({ error: 'La cuenta de barbero no tiene un perfil asignado.' }, 403);
+    return json(scopeQueuePayload(state, session), 200);
+  }
 
   // Vista pública: sin ventas, teléfonos ni códigos de otros clientes.
   const code = cleanCode(new URL(request.url).searchParams.get('code'));
@@ -808,7 +829,14 @@ export async function onRequestGet(context) {
 export async function onRequestPost(context) {
   const lock = await acquireQueueLock(context.env);
   try {
-    return await handleQueuePost(context);
+    const body = await context.request.clone().json().catch(() => ({}));
+    const session = await staffSession(tokenFrom(context.request) || String(body.token || ''), context.env);
+    const response = await handleQueuePost(context);
+    if (!session || session.role !== 'barbero') return response;
+    if (!session.barberId) return json({ error: 'La cuenta de barbero no tiene un perfil asignado.' }, 403);
+    const payload = await response.clone().json().catch(() => null);
+    if (payload === null) return response;
+    return json(scopeQueuePayload(payload, session), response.status);
   } finally {
     await releaseQueueLock(context.env, lock);
   }
