@@ -79,6 +79,7 @@ function cleanUser(u) {
     name: String(u.name || username).slice(0, 60),
     role,
     barberId: role === 'barbero' ? String(u.barberId || '').slice(0, 40) : '',
+    modules: role === 'barbero' ? (Array.isArray(u.modules) ? Array.from(new Set(u.modules.filter((item) => ['turnos', 'indisponibilidad', 'whatsapp', 'reportes', 'fidelizacion'].includes(String(item))))) : ['turnos', 'indisponibilidad', 'whatsapp', 'reportes', 'fidelizacion']) : [],
     salt: String(u.salt || ''),
     hash: String(u.hash || ''),
     iterations: toInt(u.iterations) || ITERATIONS,
