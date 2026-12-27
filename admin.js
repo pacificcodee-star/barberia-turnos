@@ -2938,6 +2938,7 @@
     $('barber-name').value = b.name || '';
     $('barber-role').value = b.role || '';
     $('barber-whatsapp').value = b.whatsapp || '';
+    $('barber-email').value = b.email || '';
     $('barber-whatsapp-instance').value = b.whatsappInstance || '';
     setBarberPhoto(b.photo || '');
     $('barber-active').checked = b.active !== false;
@@ -2964,6 +2965,7 @@
     setBarberPhoto('');
     $('barber-active').checked = true;
     $('barber-whatsapp').value = '';
+    $('barber-email').value = '';
     $('barber-whatsapp-instance').value = '';
     $('barber-username').value = '';
     $('barber-password').value = '';
@@ -3262,6 +3264,12 @@
       if (!name) { $('barber-error').textContent = 'Escribe el nombre del barbero.'; $('barber-name').focus(); return; }
       var id = editingBarberId || slug(name) || ('b_' + Date.now().toString(36));
       var whatsapp = $('barber-whatsapp').value.replace(/\D/g, '');
+      var email = $('barber-email').value.trim().toLowerCase();
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        setText('barber-error', 'Escribe un correo electrónico válido.');
+        $('barber-email').focus();
+        return;
+      }
       var whatsappInstance = $('barber-whatsapp-instance').value.trim().toLowerCase() || nextWhatsAppInstance(id);
       var accessUser = $('barber-username').value.trim().toLowerCase() || whatsapp;
       var accessPass = $('barber-password').value;
@@ -3283,6 +3291,7 @@
         role: $('barber-role').value.trim(),
         photo: $('barber-photo').value.trim(),
         whatsapp: whatsapp,
+        email: email,
         whatsappInstance: whatsappInstance,
         active: $('barber-active').checked
       };
