@@ -29,9 +29,10 @@ export async function onRequestGet(context) {
   const session = await verifyToken(tokenFrom(request), env);
   if (!session) return json({ error: 'Inicia sesión para ver los avisos.' }, 401);
 
+  if (session.role !== 'negocio' && !session.barberId) return json({ error: 'La cuenta de barbero no tiene un perfil asignado.' }, 403);
   const notices = (await listStaffNotices(env)).filter((notice) => {
     if (session.role === 'negocio') return true;
-    return !notice.barberId || notice.barberId === session.barberId;
+    return notice.barberId === session.barberId;
   });
   const seen = await readSeenState(env);
   const readAt = seen[scopeFor(session)] || '';
