@@ -5,6 +5,8 @@ import { readHistory } from '../turn-history.js';
 const STATE_KEY = 'queue_state_v2';
 const EXPENSES_KEY = 'business_expenses_v1';
 const LOYALTY_KEY = 'business_loyalty_v1';
+const LOYALTY_RULES_KEY = 'business_loyalty_rules_v1';
+const DEFAULT_LOYALTY_RULES = [{ points: 20, discount: 20 }];
 const AUDIT_KEY = 'business_audit_v1';
 
 function json(data, status = 200) {
@@ -77,6 +79,8 @@ export async function onRequestGet(context) {
   const history = await readHistory(context.env);
   if (view === 'clients') return json({ clients: clientDirectory(history, scope) });
   if (view === 'loyalty') {
+    const storedRules = await readList(context.env, LOYALTY_RULES_KEY);
+    const rules = (storedRules.length ? storedRules : DEFAULT_LOYALTY_RULES).filter((rule) => Number(rule.points) > 0 && Number(rule.discount) > 0).sort((a, b) => Number(a.points) - Number(b.points));
     // Los puntos son automáticos: solo cuentan turnos finalizados cuya identidad
     // coincida por celular y nombre completo (nombres + apellidos guardados en client).
     const normalizeName = (value) => clean(value, 80).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -110,7 +114,7 @@ export async function onRequestGet(context) {
       }
     }
     rewards.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
-    return json({ clients: rows, rewards, rule: '2 puntos automáticos por cada turno finalizado; 20 puntos desbloquean 20 % de descuento en el siguiente servicio' });
+    return json({ clients: rows, rewards, rules, rule: '2 puntos automáticos por cada turno finalizado; las recompensas se desbloquean según los puntos y descuentos configurados por el negocio' });
   }
   if (view === 'finance') {
     const params = new URL(context.request.url).searchParams;
@@ -152,6 +156,17 @@ export async function onRequestPost(context) {
   let body;
   try { body = await context.request.json(); } catch { return json({ error: 'Solicitud inválida.' }, 400); }
   const action = clean(body.action, 30);
+  if (action === 'loyalty-rules-save') {
+    if (session.role !== 'negocio') return json({ error: 'Solo el negocio puede configurar las recompensas.' }, 403);
+    if (!Array.isArray(body.rules) || !body.rules.length || body.rules.length > 5) return json({ error: 'Configura entre 1 y 5 recompensas.' }, 400);
+    const rules = body.rules.map((rule) => ({ points: Number(rule && rule.points), discount: Number(rule && rule.discount) }));
+    if (rules.some((rule) => !Number.isInteger(rule.points) || rule.points < 1 || rule.points > 100000 || !Number.isInteger(rule.discount) || rule.discount < 1 || rule.discount > 100)) return json({ error: 'Cada recompensa necesita puntos enteros y un descuento entre 1 % y 100 %.' }, 400);
+    if (new Set(rules.map((rule) => rule.points)).size !== rules.length) return json({ error: 'No repitas la misma cantidad de puntos.' }, 400);
+    rules.sort((a, b) => a.points - b.points);
+    await writeList(context.env, LOYALTY_RULES_KEY, rules, 5);
+    await logAudit(context.env, session, 'fidelizacion_configurada', rules.map((rule) => rule.points + ' puntos = ' + rule.discount + ' %').join('; '));
+    return json({ success: true, rules });
+  }
   if (action === 'reward-use') {
     if (!['negocio', 'barbero'].includes(session.role)) return json({ error: 'No tienes permiso para gestionar recompensas.' }, 403);
     const key = clean(body.key, 220);
@@ -166,7 +181,7 @@ export async function onRequestPost(context) {
     reward.usedAt = new Date().toISOString();
     reward.usedBy = clean(session.name || session.username || 'Equipo', 80);
     await context.env.TURNOS_KV.put(key, JSON.stringify(reward));
-    await logAudit(context.env, session, 'recompensa_utilizada', (reward.client || 'Cliente') + ' · 20 % de descuento');
+    await logAudit(context.env, session, 'recompensa_utilizada', (reward.client || 'Cliente') + ' · ' + (Number(reward.discount) || 20) + ' % de descuento');
     return json({ success: true, reward });
   }
   if (session.role !== 'negocio') return json({ error: 'Solo el negocio puede realizar esta acción.' }, 403);
