@@ -3818,6 +3818,10 @@
 
     if ($('clients-search')) $('clients-search').addEventListener('input', function () { moduleTablePages.clients = 1; drawClients(); });
     if ($('finance-filter')) $('finance-filter').addEventListener('click', renderFinance);
+    if ($('loyalty-saved-close')) $('loyalty-saved-close').addEventListener('click', function () {
+      var dialog = $('loyalty-saved-dialog');
+      if (dialog && typeof dialog.close === 'function') dialog.close();
+    });
     if ($('loyalty-rules-form')) $('loyalty-rules-form').addEventListener('submit', async function (e) {
       e.preventDefault();
       setText('loyalty-rules-error', '');
@@ -3834,7 +3838,9 @@
       setBusy(button, true);
       try {
         await request('/api/business-tools', { method: 'POST', headers: authHeaders(), body: { action: 'loyalty-rules-save', rules: rules } });
-        toast('Reglas de fidelización guardadas.');
+        var savedDialog = $('loyalty-saved-dialog');
+        if (savedDialog && typeof savedDialog.showModal === 'function') savedDialog.showModal();
+        else toast('Configuración guardada correctamente.');
         await renderLoyalty();
       } catch (err) {
         setText('loyalty-rules-error', err.message || 'No se pudieron guardar las reglas.');
