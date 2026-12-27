@@ -73,7 +73,7 @@ export async function onRequestPost(context) {
     if (!target) return json({ error: 'Bloqueo no encontrado.' }, 404);
     if (isBarber && target.barberId !== session.barberId) return json({ error: 'Solo puedes quitar tus propios bloqueos.' }, 403);
     const saved = await writeUnavailability(env, { entries: current.entries.filter((item) => item.id !== id) });
-    return json({ entries: saved.entries }, 200);
+    return json({ entries: isBarber ? saved.entries.filter((item) => item.barberId === session.barberId) : saved.entries }, 200);
   }
 
   return json({ error: 'Acción inválida.' }, 400);
