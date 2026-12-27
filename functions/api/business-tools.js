@@ -99,7 +99,7 @@ export async function onRequestGet(context) {
       points: c.visits * 2,
       redeemed: 0,
       tier: c.visits >= 6 ? 'VIP' : c.visits >= 3 ? 'Frecuente' : 'Nuevo'
-    })).sort((x, y) => String(y.lastVisit).localeCompare(String(x.lastVisit)));
+    })).sort((x, y) => y.points - x.points || y.visits - x.visits || x.name.localeCompare(y.name, 'es'));
     return json({ clients: rows, rule: '2 puntos automáticos por cada turno finalizado; identidad validada por celular y nombre completo' });
   }
   if (view === 'finance') {
