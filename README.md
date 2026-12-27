@@ -104,6 +104,7 @@ En Hostinger se guardan en `/opt/turniqo/data/kv.json`, dentro del volumen del c
 | Ruta | Uso |
 | --- | --- |
 | `POST /api/auth` | `username` + `password`; devuelve token, expiración y perfil público. |
+| `POST /api/password-reset` | Solicita un enlace o confirma una nueva contraseña; solo cuentas de barberos. |
 | `GET /api/config` | Configuración pública. |
 | `POST /api/config` | Guarda configuración; solo rol `negocio`. |
 | `GET /api/users` | Lista usuarios; solo rol `negocio`. |
@@ -169,3 +170,9 @@ La campana del equipo guarda un historial con los turnos nuevos, cancelados, ren
 ## Personalización
 
 Barberos, servicios, precios, duraciones y datos del negocio se editan desde el panel; no hace falta modificar código. Colores, tipografía y espaciado están en los tokens de `styles.css`.
+
+### Recuperación de contraseña de barberos
+
+El login incluye **¿Olvidaste tu contraseña?**. El negocio registra el correo de recuperación en la ficha del barbero. El enlace es de un solo uso y vence en 30 minutos; la nueva contraseña debe tener al menos 8 caracteres. La API solo permite cambiar cuentas con rol `barbero`, nunca `root` ni `negocio`.
+
+Para activar el envío, configura en el entorno del contenedor `BREVO_API_KEY`, `BREVO_SENDER_EMAIL` (remitente verificado en Brevo) y `BREVO_SENDER_NAME`. El ejemplo está en `deploy/hostinger/.env.example`. No guardes la API key en GitHub. `APP_URL` debe apuntar al dominio público del sitio para construir el enlace.
