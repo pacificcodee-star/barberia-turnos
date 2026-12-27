@@ -20,10 +20,16 @@ function tokenFrom(request, body) {
 }
 
 export async function onRequestGet(context) {
-  const { env } = context;
+  const { request, env } = context;
   if (!env.TURNOS_KV) return json({ error: 'Falta el binding TURNOS_KV.' }, 500);
+  const session = await verifyToken(tokenFrom(request), env);
+  if (!session) return json({ error: 'Inicia sesión para ver la disponibilidad.' }, 401);
+  if (session.role !== 'negocio' && !session.barberId) return json({ error: 'La cuenta de barbero no tiene un perfil asignado.' }, 403);
   const data = await readUnavailability(env);
-  return json({ entries: data.entries }, 200);
+  const entries = session.role === 'negocio'
+    ? data.entries
+    : data.entries.filter((entry) => entry.barberId === session.barberId);
+  return json({ entries }, 200);
 }
 
 export async function onRequestPost(context) {
@@ -33,6 +39,7 @@ export async function onRequestPost(context) {
   const session = await verifyToken(tokenFrom(request, body), env);
   if (!session) return json({ error: 'Inicia sesión para cambiar tu disponibilidad.' }, 401);
   const isBarber = session.role !== 'negocio';
+  if (isBarber && !session.barberId) return json({ error: 'La cuenta de barbero no tiene un perfil asignado.' }, 403);
   const action = String(body.action || 'save');
 
   const current = await readUnavailability(env);
@@ -49,7 +56,7 @@ export async function onRequestPost(context) {
     ));
     entries.push(...cleaned);
     const saved = await writeUnavailability(env, { entries });
-    return json({ entries: saved.entries }, 200);
+    return json({ entries: isBarber ? saved.entries.filter((item) => item.barberId === session.barberId) : saved.entries }, 200);
   }
 
   if (action === 'delete_all') {
@@ -57,7 +64,7 @@ export async function onRequestPost(context) {
       ? current.entries.filter((item) => item.barberId !== session.barberId)
       : [];
     const saved = await writeUnavailability(env, { entries: remaining });
-    return json({ entries: saved.entries, deleted: current.entries.length - saved.entries.length }, 200);
+    return json({ entries: isBarber ? saved.entries.filter((item) => item.barberId === session.barberId) : saved.entries, deleted: current.entries.length - saved.entries.length }, 200);
   }
 
   if (action === 'delete') {
