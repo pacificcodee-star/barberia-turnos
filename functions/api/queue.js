@@ -12,10 +12,29 @@ import { businessDayKey, collectLeftovers, clearLeftovers } from '../queue-day.j
 import { recordTurn, readHistory, removeTurnHistory } from '../turn-history.js';
 import { businessParts } from '../business-time.js';
 import { readUnavailability } from '../unavailability-store.js';
-import { notifyWhatsApp, sendWhatsAppMedia, turnQrUrl, turnJoinedMessage, turnBarberNewTurnMessage, turnCancelledMessage, turnRenewedMessage, turnApproachMessage, turnApproachNextMessage, turnCalledMessage, turnNoShowMessage, turnThanksMessage } from '../whatsapp.js';
+import { notifyWhatsApp, sendWhatsAppMedia, turnQrUrl, turnJoinedMessage, turnBarberNewTurnMessage, turnCancelledMessage, turnRenewedMessage, turnApproachMessage, turnApproachNextMessage, turnCalledMessage, turnNoShowMessage, turnThanksMessage, loyaltyRewardMessage } from '../whatsapp.js';
 import { addStaffEvent, readClientSubs, writeClientSubs, readStaffEvents, writeStaffEvents } from '../push-store.js';
 
 const STATE_KEY = 'queue_state_v2';
+
+async function maybeSendLoyaltyReward(env, code, config) {
+  if (!env.TURNOS_KV || !code) return;
+  const history = await readHistory(env);
+  const turn = history.find((item) => item && (item.code === code || item.id === code) && item.status === 'finalizado');
+  if (!turn || !turn.barberId || !turn.phone || !turn.client) return;
+  const digits = String(turn.phone).replace(/\\D/g, '');
+  const normalize = (value) => String(value || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/\\s+/g, ' ').trim();
+  if (digits.length !== 10) return;
+  const visits = history.filter((item) => item && item.status === 'finalizado' && item.barberId === turn.barberId && String(item.phone || '').replace(/\\D/g, '') === digits && normalize(item.client) === normalize(turn.client)).length;
+  const points = visits * 2;
+  if (points < 20 || points % 20 !== 0) return;
+  const identity = (turn.barberId + '_' + digits + '_' + normalize(turn.client)).replace(/[^a-z0-9_-]/g, '_').slice(0, 100);
+  const rewardKey = 'loyalty_reward_' + identity + '_' + points;
+  if (await env.TURNOS_KV.get(rewardKey)) return;
+  const barber = (config.barbers || []).find((item) => item.id === turn.barberId) || {};
+  const result = await notifyWhatsApp(env, turn.phone, loyaltyRewardMessage({ name: turn.client, points, businessName: config.businessName }), { type: 'loyalty_reward', barberId: turn.barberId, instance: barber.whatsappInstance || '' });
+  await env.TURNOS_KV.put(rewardKey, JSON.stringify({ id: rewardKey, barberId: turn.barberId, barberName: barber.name || turn.barberName || '', client: turn.client, phone: turn.phone, points, discount: 20, status: 'pendiente', sent: !!result.ok, createdAt: new Date().toISOString() }), { expirationTtl: 31536000 });
+}
 const SERVICE_MINUTES = {
   'Corte': 20,
   'Corte + barba': 35,
@@ -1412,7 +1431,10 @@ async function handleQueuePost(context) {
     }
     await writeState(env, state);
     if (doneNotice) {
-      if (doneNotice.code) await recordTurn(env, { id: doneNotice.code, status: 'finalizado', price: doneNotice.price, by: 'equipo' });
+      if (doneNotice.code) {
+        await recordTurn(env, { id: doneNotice.code, status: 'finalizado', price: doneNotice.price, by: 'equipo' });
+        await maybeSendLoyaltyReward(env, doneNotice.code, config);
+      }
       await addStaffNotice(env, Object.assign({ type: 'done', actor: 'equipo', barberId }, doneNotice));
       wakeNotifier(context, env);
     }
@@ -1476,6 +1498,7 @@ async function handleQueuePost(context) {
         barberState.servedCount = toInt(barberState.servedCount) + 1;
       }
       await recordTurn(env, { id: code, code, barberId, status: 'finalizado', price: finalPrice, by: 'equipo' });
+      await maybeSendLoyaltyReward(env, code, config);
     } else {
       if (existingIndex >= 0) {
         state.sales.splice(existingIndex, 1);
@@ -1547,7 +1570,10 @@ async function handleQueuePost(context) {
         });
         state.sales = state.sales.slice(0, 5000);
       }
-      if (item.code) await recordTurn(env, { id: item.code, code: item.code, barberId, status: 'finalizado', price: finalPrice, by: 'equipo' });
+      if (item.code) {
+        await recordTurn(env, { id: item.code, code: item.code, barberId, status: 'finalizado', price: finalPrice, by: 'equipo' });
+        await maybeSendLoyaltyReward(env, item.code, closeConfig);
+      }
       await addStaffNotice(env, { type: 'done', actor: 'equipo', barberId, number: item.number, code: item.code, client: closeClient, service: item.service || '', price: finalPrice });
     } else {
       if (item.code) await recordTurn(env, { id: item.code, status: 'no_asistio', by: 'equipo' });
