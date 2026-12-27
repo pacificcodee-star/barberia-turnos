@@ -73,7 +73,8 @@ export async function onRequestPost(context) {
       username: user.username,
       name: user.name,
       role: user.role,
-      barberId: user.barberId || ''
+      barberId: user.barberId || '',
+      modules: Array.isArray(user.modules) ? user.modules : ['turnos', 'indisponibilidad', 'whatsapp', 'reportes', 'fidelizacion']
     }
   }, 200);
 }
