@@ -330,10 +330,9 @@ function availableSlots(barber, duration, config, dateKey) {
   if (!schedule) return [];
   const busy = barberBusyRanges(barber, key, config);
   // Cada servicio genera sus opciones según su duración configurada.
-  // Si ya hay una reserva, el siguiente horario salta al minuto posterior
-  // a su finalización (la validación de conflictos se mantiene por barbero).
+  // Se dejan 5 minutos de margen para que el cliente llegue entre servicios.
   const slotStep = minutes;
-  const earliest = Math.max(schedule.open, Math.ceil(schedule.nowMinutes + 1));
+  const earliest = Math.max(schedule.open, Math.ceil(schedule.nowMinutes + 5));
   // El primer turno parte del primer minuto válido, sin redondearlo
   // a múltiplos de la duración contados desde la apertura.
   const first = earliest;
@@ -341,13 +340,12 @@ function availableSlots(barber, duration, config, dateKey) {
   let start = first;
   while (start + minutes <= schedule.close) {
     const end = start + minutes;
-    // Se permiten turnos consecutivos: uno puede iniciar justo cuando termina otro.
-    const conflicts = busy.filter((range) => start < range.end && end > range.start);
+    // Debe existir un margen mínimo de 5 minutos entre servicios del mismo barbero.
+    const conflicts = busy.filter((range) => start < range.end + 5 && end + 5 > range.start);
     if (conflicts.length) {
       const busyUntil = Math.max(...conflicts.map((range) => range.end));
-      // El siguiente cliente se agenda un minuto después de que termine
-      // el último servicio que ocupa ese tramo, sin redondearlo a 15 minutos.
-      start = Math.max(start + 1, busyUntil + 1);
+      // El siguiente horario comienza 5 minutos después de terminar el servicio ocupado.
+      start = Math.max(start + 1, busyUntil + 5);
       continue;
     }
     slots.push({ minutes: start, label: timeLabel12(start), endLabel: timeLabel12(end), iso: businessIso(key, start) });
@@ -947,7 +945,7 @@ async function handleQueuePost(context) {
         const startMinutes = minutesOnBusinessDate(requestedAt, slotBusinessDate, config);
         const endMinutes = startMinutes === null ? null : startMinutes + duration;
         // La validación del panel aplica el mismo horario extendido y la misma disponibilidad.
-        const clash = barberBusyRanges(barber, slotBusinessDate, config).some((range) => startMinutes !== null && startMinutes < range.end && endMinutes > range.start);
+        const clash = barberBusyRanges(barber, slotBusinessDate, config).some((range) => startMinutes !== null && startMinutes < range.end + 5 && endMinutes + 5 > range.start);
         if (!schedule || startMinutes === null || startMinutes < schedule.open || endMinutes > schedule.close ||
             (slotBusinessDate === businessParts().dateKey && requestedAt < Date.now() - 60000) || clash)
           return json({ error: 'Esa hora no está disponible para el barbero o queda fuera del horario del negocio.' }, 409);
