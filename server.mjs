@@ -78,6 +78,9 @@ const env = {
   AUTH_SECRET: process.env.AUTH_SECRET || 'turniqo-local-secret',
   ADMIN_PIN: process.env.ADMIN_PIN || '',
   APP_URL: process.env.APP_URL || ('http://127.0.0.1:' + PORT),
+  BREVO_API_KEY: process.env.BREVO_API_KEY || '',
+  BREVO_SENDER_EMAIL: process.env.BREVO_SENDER_EMAIL || '',
+  BREVO_SENDER_NAME: process.env.BREVO_SENDER_NAME || 'Turniqo',
   WHATSAPP_API_URL: process.env.WHATSAPP_API_URL || '',
   WHATSAPP_API_KEY: process.env.WHATSAPP_API_KEY || '',
   WHATSAPP_INSTANCE: process.env.WHATSAPP_INSTANCE || '',
@@ -102,6 +105,7 @@ async function load(route, file, methods) {
   });
 }
 await load('/api/auth', 'auth.js', ['POST']);
+await load('/api/password-reset', 'password-reset.js', ['POST']);
 await load('/api/config', 'config.js', ['GET', 'POST']);
 await load('/api/users', 'users.js', ['GET', 'POST', 'PUT', 'DELETE']);
 await load('/api/queue', 'queue.js', ['GET', 'POST']);
