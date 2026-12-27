@@ -3737,7 +3737,7 @@
       e.preventDefault(); setText('loyalty-error', '');
       var button = $('loyalty-submit'); setBusy(button, true);
       try {
-        await request('/api/business-tools', { method: 'POST', headers: authHeaders(), body: { action: 'loyalty-adjust', phone: $('loyalty-phone').value, type: $('loyalty-type').value, points: $('loyalty-points-input').value, note: $('loyalty-note').value } });
+        await request('/api/business-tools', { method: 'POST', headers: authHeaders(), body: { action: 'loyalty-adjust', phone: $('loyalty-phone').value, name: $('loyalty-name').value, lastName: $('loyalty-lastname').value, type: $('loyalty-type').value, points: $('loyalty-points-input').value, note: $('loyalty-note').value } });
         $('loyalty-form').reset(); await renderLoyalty();
       } catch (err) { setText('loyalty-error', err.message || 'No se pudo registrar el movimiento.'); }
       finally { setBusy(button, false); }
