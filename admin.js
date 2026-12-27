@@ -4005,6 +4005,11 @@
       window.setInterval(tickClock, 1000);
     }
     var saved = readSession();
+    if (passwordResetToken) {
+      showLogin('');
+      showRecoveryScreen('reset');
+      return;
+    }
     if (!saved) { showLogin(''); return; }
     session = saved;
     window.dispatchEvent(new Event('turniqo:session'));
