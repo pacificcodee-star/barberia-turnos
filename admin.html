@@ -1074,7 +1074,21 @@
       <section class="dash-module" id="module-fidelizacion" data-module-panel="fidelizacion" hidden>
         <header class="module-head" data-module-head></header>
         <article class="dash-card">
-          <div class="dash-card-head"><div><h2 class="dash-card-title">Programa de fidelización</h2><p class="dash-card-desc">Cada turno finalizado suma 2 puntos automáticamente cuando coinciden el celular y el nombre completo del cliente. Al llegar a 20 puntos, el cliente recibe un 20 % de descuento en su próximo servicio.</p></div></div>
+          <div class="dash-card-head"><div><h2 class="dash-card-title">Programa de fidelización</h2><p class="dash-card-desc">Cada turno finalizado suma 2 puntos automáticamente cuando coinciden el celular y el nombre completo del cliente. El negocio configura los puntos necesarios y el porcentaje de descuento de cada recompensa.</p></div></div>
+          <section class="dash-card" data-role="business" aria-labelledby="loyalty-rules-title">
+            <div class="dash-card-head"><div><h3 class="dash-card-title" id="loyalty-rules-title">Configurar recompensas</h3><p class="dash-card-desc">Define cuántos puntos necesita el cliente para desbloquear cada descuento. Deja vacías las filas que no utilices.</p></div></div>
+            <form class="dash-form" id="loyalty-rules-form">
+              <div class="dash-table-wrap"><table class="dash-table"><thead><tr><th>Puntos necesarios</th><th>Descuento (%)</th></tr></thead><tbody>
+                <tr><td><input class="input" id="loyalty-rule-points-1" type="number" min="1" max="100000" step="1" value="20" aria-label="Puntos de recompensa 1"></td><td><input class="input" id="loyalty-rule-discount-1" type="number" min="1" max="100" step="1" value="20" aria-label="Porcentaje de descuento 1"></td></tr>
+                <tr><td><input class="input" id="loyalty-rule-points-2" type="number" min="1" max="100000" step="1" placeholder="Puntos" aria-label="Puntos de recompensa 2"></td><td><input class="input" id="loyalty-rule-discount-2" type="number" min="1" max="100" step="1" placeholder="Descuento %" aria-label="Porcentaje de descuento 2"></td></tr>
+                <tr><td><input class="input" id="loyalty-rule-points-3" type="number" min="1" max="100000" step="1" placeholder="Puntos" aria-label="Puntos de recompensa 3"></td><td><input class="input" id="loyalty-rule-discount-3" type="number" min="1" max="100" step="1" placeholder="Descuento %" aria-label="Porcentaje de descuento 3"></td></tr>
+                <tr><td><input class="input" id="loyalty-rule-points-4" type="number" min="1" max="100000" step="1" placeholder="Puntos" aria-label="Puntos de recompensa 4"></td><td><input class="input" id="loyalty-rule-discount-4" type="number" min="1" max="100" step="1" placeholder="Descuento %" aria-label="Porcentaje de descuento 4"></td></tr>
+                <tr><td><input class="input" id="loyalty-rule-points-5" type="number" min="1" max="100000" step="1" placeholder="Puntos" aria-label="Puntos de recompensa 5"></td><td><input class="input" id="loyalty-rule-discount-5" type="number" min="1" max="100" step="1" placeholder="Descuento %" aria-label="Porcentaje de descuento 5"></td></tr>
+              </tbody></table></div>
+              <button class="btn btn-primary" type="submit">Guardar reglas de fidelización</button>
+              <p class="field-error" id="loyalty-rules-error" role="alert"></p>
+            </form>
+          </section>
           <div class="dash-card-head"><div><h3 class="dash-card-title">Recompensas desbloqueadas</h3><p class="dash-card-desc">El cliente debe mostrar este mensaje al barbero para validar el descuento.</p></div></div>
           <div class="dash-table-wrap"><table class="dash-table"><thead><tr><th>Cliente</th><th>Barbero</th><th>Beneficio</th><th>Estado</th></tr></thead><tbody id="loyalty-reward-rows"><tr><td colspan="4" class="dash-empty-row">Cargando recompensas...</td></tr></tbody></table></div>
           <div class="dash-report-summary"><div><span>Clientes frecuentes</span><strong id="loyalty-frequent">0</strong></div><div><span>Clientes VIP</span><strong id="loyalty-vip">0</strong></div><div><span>Puntos acumulados</span><strong id="loyalty-points">0</strong></div></div>
