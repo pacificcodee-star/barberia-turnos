@@ -22,18 +22,60 @@ async function maybeSendLoyaltyReward(env, code, config) {
   const history = await readHistory(env);
   const turn = history.find((item) => item && (item.code === code || item.id === code) && item.status === 'finalizado');
   if (!turn || !turn.barberId || !turn.phone || !turn.client) return;
-  const digits = String(turn.phone).replace(/\D/g, '');
-  const normalize = (value) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+  const digits = String(turn.phone).replace(/\\D/g, '');
+  const normalize = (value) => String(value || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/\\s+/g, ' ').trim();
   if (digits.length !== 10) return;
-  const visits = history.filter((item) => item && item.status === 'finalizado' && item.barberId === turn.barberId && String(item.phone || '').replace(/\D/g, '') === digits && normalize(item.client) === normalize(turn.client)).length;
+  const visits = history.filter((item) => item && item.status === 'finalizado' && item.barberId === turn.barberId && String(item.phone || '').replace(/\\D/g, '') === digits && normalize(item.client) === normalize(turn.client)).length;
   const points = visits * 2;
-  if (points < 20) return;
   const identity = (turn.barberId + '_' + digits + '_' + normalize(turn.client)).replace(/[^a-z0-9_-]/g, '_').slice(0, 100);
-  const rewardKey = 'loyalty_reward_' + identity + '_20';
+  const prefix = 'loyalty_reward_' + identity + '_';
+  const listed = await env.TURNOS_KV.list({ prefix });
+  const existingRewards = [];
+  for (const entry of (listed.keys || [])) {
+    const raw = await env.TURNOS_KV.get(entry.name);
+    if (!raw) continue;
+    try {
+      const reward = JSON.parse(raw);
+      if (reward.barberId === turn.barberId && String(reward.phone || '').replace(/\\D/g, '') === digits && normalize(reward.client) === normalize(turn.client)) {
+        existingRewards.push({ key: entry.name, reward });
+      }
+    } catch {}
+  }
+
+  // El siguiente turno finalizado consume automáticamente una recompensa ya enviada.
+  // No se consume una recompensa creada por la misma finalización (ni en reintentos).
+  const pending = existingRewards
+    .filter((entry) => entry.reward.status !== 'utilizada' && entry.reward.sent && entry.reward.createdByTurnCode !== code)
+    .sort((a, b) => String(a.reward.createdAt || '').localeCompare(String(b.reward.createdAt || '')))[0];
+  if (pending) {
+    pending.reward.status = 'utilizada';
+    pending.reward.usedAt = new Date().toISOString();
+    pending.reward.usedBy = turn.barberName || 'Barbero';
+    pending.reward.usedByTurnCode = code;
+    await env.TURNOS_KV.put(pending.key, JSON.stringify(pending.reward), { expirationTtl: 31536000 });
+  }
+
+  // Cada 20 puntos habilita una recompensa. Si hay una pendiente, se espera
+  // hasta que el cliente la use para habilitar el siguiente tramo.
+  const hasPending = existingRewards.some((entry) => entry.reward.status !== 'utilizada');
+  if (hasPending) return;
+  const earnedMilestones = existingRewards.reduce((max, entry) => {
+    const fromRecord = Number(entry.reward.milestonePoints || entry.reward.pointsAtUnlock) || 0;
+    const fromKey = Number((entry.key.match(/_(\\d+)$/) || [])[1]) || 0;
+    return Math.max(max, fromRecord, fromKey);
+  }, 0);
+  const nextMilestone = Math.max(20, earnedMilestones + 20);
+  if (points < nextMilestone) return;
+  const rewardKey = prefix + nextMilestone;
   if (await env.TURNOS_KV.get(rewardKey)) return;
   const barber = (config.barbers || []).find((item) => item.id === turn.barberId) || {};
-  const result = await notifyWhatsApp(env, turn.phone, loyaltyRewardMessage({ name: turn.client, points, businessName: config.businessName }), { type: 'loyalty_reward', barberId: turn.barberId, instance: barber.whatsappInstance || '' });
-  await env.TURNOS_KV.put(rewardKey, JSON.stringify({ id: rewardKey, barberId: turn.barberId, barberName: barber.name || turn.barberName || '', client: turn.client, phone: turn.phone, pointsAtUnlock: points, points, discount: 20, status: 'pendiente', sent: !!result.ok, createdAt: new Date().toISOString() }), { expirationTtl: 31536000 });
+  const result = await notifyWhatsApp(env, turn.phone, loyaltyRewardMessage({ name: turn.client, points: nextMilestone, businessName: config.businessName }), { type: 'loyalty_reward', barberId: turn.barberId, instance: barber.whatsappInstance || '' });
+  await env.TURNOS_KV.put(rewardKey, JSON.stringify({
+    id: rewardKey, barberId: turn.barberId, barberName: barber.name || turn.barberName || '',
+    client: turn.client, phone: turn.phone, pointsAtUnlock: nextMilestone, points: nextMilestone,
+    milestonePoints: nextMilestone, discount: 20, status: 'pendiente', sent: !!result.ok,
+    createdAt: new Date().toISOString(), createdByTurnCode: code
+  }), { expirationTtl: 31536000 });
 }
 const SERVICE_MINUTES = {
   'Corte': 20,
