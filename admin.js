@@ -3124,7 +3124,7 @@
       setText('recovery-error', '');
       setText('recovery-success', '');
       var email = $('recovery-email').value.trim().toLowerCase();
-      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         setText('recovery-error', 'Escribe un correo electrónico válido.');
         $('recovery-email').focus();
         return;
