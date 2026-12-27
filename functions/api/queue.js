@@ -73,9 +73,15 @@ async function maybeSendLoyaltyReward(env, code, config) {
     const fromKey = Number((entry.key.match(/_(\\d+)$/) || [])[1]) || 0;
     return Math.max(max, fromRecord, fromKey);
   }, 0);
-  const nextRule = loyaltyRules.find((rule) => Number(rule.points) > earnedMilestones && points >= Number(rule.points));
-  if (!nextRule) return;
-  const nextMilestone = Number(nextRule.points);
+  let nextRule = loyaltyRules.find((rule) => Number(rule.points) > earnedMilestones && points >= Number(rule.points));
+  let nextMilestone = nextRule ? Number(nextRule.points) : 0;
+  if (!nextRule) {
+    const firstRule = loyaltyRules[0];
+    const recurringMilestone = earnedMilestones + Number(firstRule.points);
+    if (points < recurringMilestone) return;
+    nextRule = firstRule;
+    nextMilestone = recurringMilestone;
+  }
   const discount = Number(nextRule.discount);
   const rewardKey = prefix + nextMilestone;
   if (await env.TURNOS_KV.get(rewardKey)) return;
