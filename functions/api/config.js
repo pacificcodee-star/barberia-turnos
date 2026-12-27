@@ -22,12 +22,22 @@ export async function onRequestGet(context) {
     ? header.replace(/^Bearer\s+/i, '').trim()
     : new URL(request.url).searchParams.get('token') || '';
   const session = token ? await verifyToken(token, env) : null;
-  if (session) return json(config, 200);
-  // Público: sin números de WhatsApp ni instancias internas del equipo.
+  if (session && session.role === 'negocio') return json(config, 200);
+  if (session) {
+    return json(Object.assign({}, config, {
+      barbers: (config.barbers || []).map((barber) => {
+        const copy = Object.assign({}, barber);
+        delete copy.email;
+        return copy;
+      })
+    }), 200);
+  }
+  // Público: sin números de WhatsApp, correos ni instancias internas del equipo.
   return json(Object.assign({}, config, {
     barbers: (config.barbers || []).map((barber) => {
       const copy = Object.assign({}, barber);
       delete copy.whatsapp;
+      delete copy.email;
       delete copy.whatsappInstance;
       return copy;
     })
@@ -40,6 +50,16 @@ export async function onRequestPost(context) {
   const body = await request.json().catch(() => ({}));
   const session = await verifyToken(body.token, env);
   if (!session || session.role !== 'negocio') return json({ error: 'Solo el negocio puede editar la configuración.' }, 403);
-  const config = await writeConfig(env, body.config || body);
+  const incoming = body.config || body;
+  const emails = (Array.isArray(incoming.barbers) ? incoming.barbers : [])
+    .map((barber) => String((barber && barber.email) || '').trim().toLowerCase())
+    .filter(Boolean);
+  if (emails.some((email) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
+    return json({ error: 'Uno de los correos de los barberos no es válido.' }, 400);
+  }
+  if (new Set(emails).size !== emails.length) {
+    return json({ error: 'Cada barbero debe tener un correo de recuperación diferente.' }, 409);
+  }
+  const config = await writeConfig(env, incoming);
   return json(config, 200);
 }
