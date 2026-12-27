@@ -3733,15 +3733,6 @@
       try { await request('/api/business-tools', { method: 'POST', headers: authHeaders(), body: { action: 'expense-delete', id: button.dataset.expenseDelete } }); await renderFinance(); }
       catch (err) { setText('finance-error', err.message || 'No se pudo eliminar el gasto.'); }
     });
-    if ($('loyalty-form')) $('loyalty-form').addEventListener('submit', async function (e) {
-      e.preventDefault(); setText('loyalty-error', '');
-      var button = $('loyalty-submit'); setBusy(button, true);
-      try {
-        await request('/api/business-tools', { method: 'POST', headers: authHeaders(), body: { action: 'loyalty-adjust', phone: $('loyalty-phone').value, name: $('loyalty-name').value, lastName: $('loyalty-lastname').value, type: $('loyalty-type').value, points: $('loyalty-points-input').value, note: $('loyalty-note').value } });
-        $('loyalty-form').reset(); await renderLoyalty();
-      } catch (err) { setText('loyalty-error', err.message || 'No se pudo registrar el movimiento.'); }
-      finally { setBusy(button, false); }
-    });
     if ($('audit-refresh')) $('audit-refresh').addEventListener('click', renderAudit);
 
     document.addEventListener('visibilitychange', function () {
