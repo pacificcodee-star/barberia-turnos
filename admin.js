@@ -2361,11 +2361,17 @@
       };
       var rewardForClient = function (client) {
         var phone = String(client.phone || '').replace(/\D/g, '').slice(-10);
-        return rewards.find(function (reward) {
+        var matching = rewards.filter(function (reward) {
           return String(reward.barberId || '') === String(client.barberId || '') &&
             String(reward.phone || '').replace(/\D/g, '').slice(-10) === phone &&
             normalizeLoyaltyName(reward.client) === normalizeLoyaltyName(client.name);
         });
+        matching.sort(function (a, b) {
+          var aPending = String(a.status || 'pendiente').toLowerCase() !== 'utilizada' ? 1 : 0;
+          var bPending = String(b.status || 'pendiente').toLowerCase() !== 'utilizada' ? 1 : 0;
+          return bPending - aPending || String(b.createdAt || '').localeCompare(String(a.createdAt || ''));
+        });
+        return matching[0] || null;
       };
       setText('loyalty-frequent', String(loyaltyDirectory.filter(function (c) { return c.tier === 'Frecuente'; }).length));
       setText('loyalty-vip', String(loyaltyDirectory.filter(function (c) { return c.tier === 'VIP'; }).length));
