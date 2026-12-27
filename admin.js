@@ -2351,29 +2351,49 @@
   async function renderLoyalty() {
     var body = $('loyalty-rows');
     if (!body) return;
-    body.innerHTML = '<tr><td colspan="6" class="dash-empty-row">Cargando fidelización...</td></tr>';
+    body.innerHTML = '<tr><td colspan="7" class="dash-empty-row">Cargando fidelización...</td></tr>';
     try {
       var data = await request('/api/business-tools?view=loyalty', { headers: authHeaders() });
       loyaltyDirectory = Array.isArray(data.clients) ? data.clients : [];
+      var rewards = Array.isArray(data.rewards) ? data.rewards : [];
+      var normalizeLoyaltyName = function (value) {
+        return String(value || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/\\s+/g, ' ').trim();
+      };
+      var rewardForClient = function (client) {
+        var phone = String(client.phone || '').replace(/\\D/g, '').slice(-10);
+        return rewards.find(function (reward) {
+          return String(reward.barberId || '') === String(client.barberId || '') &&
+            String(reward.phone || '').replace(/\\D/g, '').slice(-10) === phone &&
+            normalizeLoyaltyName(reward.client) === normalizeLoyaltyName(client.name);
+        });
+      };
       setText('loyalty-frequent', String(loyaltyDirectory.filter(function (c) { return c.tier === 'Frecuente'; }).length));
       setText('loyalty-vip', String(loyaltyDirectory.filter(function (c) { return c.tier === 'VIP'; }).length));
       setText('loyalty-points', String(loyaltyDirectory.reduce(function (n, c) { return n + toInt(c.points); }, 0)));
       var rewardBody = $('loyalty-reward-rows');
       if (rewardBody) {
         rewardBody.innerHTML = '';
-        var rewards = Array.isArray(data.rewards) ? data.rewards : [];
         if (!rewards.length) rewardBody.innerHTML = '<tr><td colspan="4" class="dash-empty-row">Aún no hay recompensas desbloqueadas.</td></tr>';
         rewards.forEach(function (reward) {
           var tr = document.createElement('tr');
-          [reward.client || 'Cliente', reward.barberName || '—', '20 % de descuento (' + toInt(reward.points) + ' puntos)', reward.sent ? 'WhatsApp enviado · Pendiente de usar' : 'Enviado a bandeja de pendientes · Pendiente de usar'].forEach(function (value) { var td = document.createElement('td'); td.textContent = value; tr.appendChild(td); });
+          var status = String(reward.status || 'pendiente').toLowerCase() === 'utilizada' ? 'Utilizada' : 'Pendiente de usar';
+          [reward.client || 'Cliente', reward.barberName || '—', '20 % de descuento (' + toInt(reward.pointsAtUnlock || reward.points) + ' puntos)', (reward.sent ? 'WhatsApp enviado · ' : 'WhatsApp pendiente · ') + status].forEach(function (value) {
+            var td = document.createElement('td'); td.textContent = value; tr.appendChild(td);
+          });
           rewardBody.appendChild(tr);
         });
       }
-      window.renderModuleTableRows('loyalty', 'loyalty-rows', 'loyalty-pager', loyaltyDirectory, 6, 'Aún no hay clientes con visitas registradas.', function (c) {
-        var tr = document.createElement('tr'); [c.name || 'Cliente', c.phone || '—', String(toInt(c.visits)), c.tier, String(toInt(c.points)), money(c.total)].forEach(function (v, i) { var td = document.createElement('td'); td.textContent = v; if (i === 4) td.className = 'dash-money'; tr.appendChild(td); }); return tr;
+      window.renderModuleTableRows('loyalty', 'loyalty-rows', 'loyalty-pager', loyaltyDirectory, 7, 'Aún no hay clientes con visitas registradas.', function (c) {
+        var reward = rewardForClient(c);
+        var rewardStatus = !reward ? 'Sin recompensa' : (String(reward.status || 'pendiente').toLowerCase() === 'utilizada' ? 'Utilizada' : 'Pendiente · 20 %');
+        var tr = document.createElement('tr');
+        [c.name || 'Cliente', c.phone || '—', String(toInt(c.visits)), c.tier, String(toInt(c.points)), money(c.total), rewardStatus].forEach(function (v, i) {
+          var td = document.createElement('td'); td.textContent = v; if (i === 4) td.className = 'dash-money'; tr.appendChild(td);
+        });
+        return tr;
       });
     } catch (err) {
-      body.innerHTML = '<tr><td colspan="6" class="dash-empty-row">No se pudo cargar fidelización.</td></tr>';
+      body.innerHTML = '<tr><td colspan="7" class="dash-empty-row">No se pudo cargar fidelización.</td></tr>';
       setText('loyalty-error', err.message || 'Error al cargar fidelización.');
     }
   }
