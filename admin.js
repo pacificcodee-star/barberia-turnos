@@ -2383,13 +2383,41 @@
           rewardBody.appendChild(tr);
         });
       }
+      if (body.dataset.rewardUseBound !== '1') {
+        body.dataset.rewardUseBound = '1';
+        body.addEventListener('click', async function (event) {
+          var button = event.target.closest('[data-reward-use]');
+          if (!button || !button.dataset.rewardUse) return;
+          if (!window.confirm('¿Confirmas que el cliente ya utilizó el descuento del 20 %?')) return;
+          button.disabled = true;
+          try {
+            await request('/api/business-tools', { method: 'POST', headers: authHeaders(), body: { action: 'reward-use', key: button.dataset.rewardUse } });
+            toast('Recompensa marcada como utilizada.');
+            await renderLoyalty();
+          } catch (err) {
+            toast(err.message || 'No se pudo actualizar la recompensa.');
+            button.disabled = false;
+          }
+        });
+      }
       window.renderModuleTableRows('loyalty', 'loyalty-rows', 'loyalty-pager', loyaltyDirectory, 7, 'Aún no hay clientes con visitas registradas.', function (c) {
         var reward = rewardForClient(c);
-        var rewardStatus = !reward ? 'Sin recompensa' : (String(reward.status || 'pendiente').toLowerCase() === 'utilizada' ? 'Utilizada' : 'Pendiente · 20 %');
+        var used = reward && String(reward.status || 'pendiente').toLowerCase() === 'utilizada';
         var tr = document.createElement('tr');
-        [c.name || 'Cliente', c.phone || '—', String(toInt(c.visits)), c.tier, String(toInt(c.points)), money(c.total), rewardStatus].forEach(function (v, i) {
+        [c.name || 'Cliente', c.phone || '—', String(toInt(c.visits)), c.tier, String(toInt(c.points)), money(c.total)].forEach(function (v, i) {
           var td = document.createElement('td'); td.textContent = v; if (i === 4) td.className = 'dash-money'; tr.appendChild(td);
         });
+        var rewardCell = document.createElement('td');
+        rewardCell.textContent = !reward ? 'Sin recompensa' : (used ? 'Utilizada' : 'Pendiente · 20 %');
+        if (reward && !used) {
+          var useButton = document.createElement('button');
+          useButton.type = 'button'; useButton.className = 'btn btn-ghost btn-small';
+          useButton.textContent = 'Marcar utilizada'; useButton.dataset.rewardUse = reward.key || '';
+          useButton.style.marginTop = '6px';
+          rewardCell.appendChild(document.createElement('br'));
+          rewardCell.appendChild(useButton);
+        }
+        tr.appendChild(rewardCell);
         return tr;
       });
     } catch (err) {
