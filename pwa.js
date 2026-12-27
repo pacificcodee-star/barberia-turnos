@@ -20,7 +20,7 @@
 
     var text = document.createElement('span');
     text.className = 'pwa-update-text';
-    text.textContent = 'Hay una actualización disponible.';
+    text.textContent = 'Nueva versión de Turniqo disponible. Actualiza para usar las últimas mejoras.';
 
     var yes = document.createElement('button');
     yes.type = 'button';
@@ -71,11 +71,20 @@
       });
     }
 
-    function check() { reg.update().catch(function () {}); }
+    function check() {
+      if (!navigator.onLine) return;
+      reg.update().catch(function () {});
+    }
+
+    // Comprobar al iniciar, al volver a la app y periódicamente.
     check();
     window.setInterval(check, 60000);
     window.addEventListener('online', check);
-    document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
+    window.addEventListener('focus', check);
+    window.addEventListener('pageshow', check);
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) check();
+    });
 
     navigator.serviceWorker.addEventListener('controllerchange', function () {
       // No recargar automáticamente: el cliente puede estar en medio de una reserva.
