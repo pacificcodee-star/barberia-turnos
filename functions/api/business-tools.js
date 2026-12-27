@@ -77,36 +77,30 @@ export async function onRequestGet(context) {
   const history = await readHistory(context.env);
   if (view === 'clients') return json({ clients: clientDirectory(history, scope) });
   if (view === 'loyalty') {
-    // La identidad de fidelización se compone de celular + nombre + apellido.
-    // Así no se mezclan puntos cuando un número fue registrado con datos distintos.
-    const normalizeName = (value) => clean(value, 80).normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/\\s+/g, ' ').trim();
-    const loyaltyKey = (phone, name, lastName) => [digits(phone), normalizeName(name), normalizeName(lastName)].join('|');
+    // Los puntos son automáticos: solo cuentan turnos finalizados cuya identidad
+    // coincida por celular y nombre completo (nombres + apellidos guardados en client).
+    const normalizeName = (value) => clean(value, 80).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
     const map = new Map();
     history.forEach((item) => {
       if (!item || !isAttended(item)) return;
       const phone = digits(item.phone);
-      const name = clean(item.client || item.name, 80);
-      const lastName = clean(item.lastName, 80);
-      if (phone.length !== 10 || !name || !lastName) return;
-      const key = loyaltyKey(phone, name, lastName);
-      const row = map.get(key) || { phone: '+57' + phone, name, lastName, visits: 0, total: 0, lastVisit: '', services: {} };
+      const name = clean(item.client, 80);
+      if (phone.length !== 10 || !name) return;
+      const key = phone + '|' + normalizeName(name);
+      const row = map.get(key) || { phone: '+57' + phone, name, visits: 0, total: 0, lastVisit: '', services: {} };
       row.visits++;
       row.total += Number(item.price) || 0;
       const at = item.updatedAt || item.createdAt || '';
-      if (String(at) >= row.lastVisit) row.lastVisit = at;
+      if (String(at) >= row.lastVisit) { row.lastVisit = at; row.name = name; }
       if (item.service) row.services[item.service] = (row.services[item.service] || 0) + 1;
       map.set(key, row);
     });
-    const adjustments = await readList(context.env, LOYALTY_KEY);
-    const rows = Array.from(map.values()).map((c) => {
-      const key = loyaltyKey(c.phone, c.name, c.lastName);
-      const matching = adjustments.filter((x) => loyaltyKey(x.phone, x.name, x.lastName) === key);
-      const redeemed = matching.filter((x) => x.type === 'redeem').reduce((n, x) => n + amount(x.points), 0);
-      const bonus = matching.filter((x) => x.type === 'bonus').reduce((n, x) => n + amount(x.points), 0);
-      const points = Math.max(0, (c.visits * 2) + bonus - redeemed);
-      return Object.assign({}, c, { points, redeemed, tier: c.visits >= 6 ? 'VIP' : c.visits >= 3 ? 'Frecuente' : 'Nuevo' });
-    }).sort((x, y) => String(y.lastVisit).localeCompare(String(x.lastVisit)));
-    return json({ clients: rows, rule: '2 puntos por cada turno finalizado; identidad validada por celular, nombre y apellido' });
+    const rows = Array.from(map.values()).map((c) => Object.assign({}, c, {
+      points: c.visits * 2,
+      redeemed: 0,
+      tier: c.visits >= 6 ? 'VIP' : c.visits >= 3 ? 'Frecuente' : 'Nuevo'
+    })).sort((x, y) => String(y.lastVisit).localeCompare(String(x.lastVisit)));
+    return json({ clients: rows, rule: '2 puntos automáticos por cada turno finalizado; identidad validada por celular y nombre completo' });
   }
   if (view === 'finance') {
     const params = new URL(context.request.url).searchParams;
@@ -169,33 +163,6 @@ export async function onRequestPost(context) {
     await logAudit(context.env, session, 'gasto_eliminado', row.description + ' · $' + row.amount);
     return json({ success: true });
   }
-  if (action === 'loyalty-adjust') {
-    const phone = digits(body.phone);
-    const name = clean(body.name, 80);
-    const lastName = clean(body.lastName, 80);
-    const normalizeName = (value) => clean(value, 80).normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/\\s+/g, ' ').trim();
-    const sameIdentity = (item) => digits(item.phone) === phone && normalizeName(item.client || item.name) === normalizeName(name) && normalizeName(item.lastName) === normalizeName(lastName);
-    const points = amount(body.points);
-    const type = body.type === 'redeem' ? 'redeem' : 'bonus';
-    const note = clean(body.note, 120);
-    if (phone.length !== 10 || !name || !lastName || !points || !note) return json({ error: 'Ingresa el celular, nombre, apellido, puntos y motivo.' }, 400);
-    const history = await readHistory(context.env);
-    const matchingTurns = history.filter((item) => item && sameIdentity(item));
-    if (!matchingTurns.length) return json({ error: 'No existe un cliente con ese celular, nombre y apellido coincidentes.' }, 404);
-    const attended = matchingTurns.filter(isAttended);
-    const rows = await readList(context.env, LOYALTY_KEY);
-    const matchingAdjustments = rows.filter(sameIdentity);
-    if (type === 'redeem') {
-      const visits = attended.length;
-      const used = matchingAdjustments.filter((x) => x.type === 'redeem').reduce((n, x) => n + amount(x.points), 0);
-      const bonus = matchingAdjustments.filter((x) => x.type === 'bonus').reduce((n, x) => n + amount(x.points), 0);
-      if (visits * 2 + bonus - used < points) return json({ error: 'El cliente no tiene suficientes puntos disponibles.' }, 409);
-    }
-    const row = { id: crypto.randomUUID(), phone: '+57' + phone, name, lastName, points, type, note, at: new Date().toISOString(), by: clean(session.username, 60) };
-    rows.unshift(row);
-    await writeList(context.env, LOYALTY_KEY, rows);
-    await logAudit(context.env, session, type === 'redeem' ? 'puntos_redimidos' : 'puntos_ajustados', name + ' ' + lastName + ' · ' + row.phone + ' · ' + points + ' puntos · ' + note);
-    return json({ adjustment: row });
-  }
+
   return json({ error: 'Acción no reconocida.' }, 400);
 }
