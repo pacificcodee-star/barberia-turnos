@@ -96,7 +96,34 @@
             <span class="btn-spinner" aria-hidden="true"></span>
           </button>
         </form>
-        <p class="dash-login-foot">Acceso exclusivo para el equipo del negocio.</p>
+        <button type="button" class="btn btn-ghost btn-small" id="login-forgot-link" style="width:100%;margin-top:12px">¿Olvidaste tu contraseña?</button>
+        <form id="forgot-password-form" class="dash-form" hidden novalidate>
+          <p class="dash-login-lead">Escribe el correo de recuperación que el negocio registró en tu perfil de barbero.</p>
+          <div class="field">
+            <label class="field-label" for="recovery-email">Correo de recuperación</label>
+            <input class="input" id="recovery-email" name="email" type="email" autocomplete="email" maxlength="120" placeholder="tu@correo.com" required>
+          </div>
+          <p class="field-error" id="recovery-error" role="alert" aria-live="polite"></p>
+          <p class="field-error" id="recovery-success" role="status" aria-live="polite"></p>
+          <button type="submit" class="btn btn-primary dash-login-submit" id="recovery-submit">Enviar enlace de recuperación</button>
+          <button type="button" class="btn btn-ghost btn-small" id="recovery-back" style="width:100%">Volver al inicio de sesión</button>
+        </form>
+        <form id="reset-password-form" class="dash-form" hidden novalidate>
+          <p class="dash-login-lead">Crea una contraseña nueva para tu acceso de barbero.</p>
+          <div class="field">
+            <label class="field-label" for="new-password">Nueva contraseña</label>
+            <input class="input" id="new-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="120" placeholder="Mínimo 8 caracteres" required>
+          </div>
+          <div class="field">
+            <label class="field-label" for="new-password-confirm">Confirmar contraseña</label>
+            <input class="input" id="new-password-confirm" type="password" autocomplete="new-password" minlength="8" maxlength="120" placeholder="Repite la contraseña" required>
+          </div>
+          <p class="field-error" id="reset-error" role="alert" aria-live="polite"></p>
+          <p class="field-error" id="reset-success" role="status" aria-live="polite"></p>
+          <button type="submit" class="btn btn-primary dash-login-submit" id="reset-submit">Guardar nueva contraseña</button>
+          <button type="button" class="btn btn-ghost btn-small" id="reset-back" style="width:100%">Volver al inicio de sesión</button>
+        </form>
+        <p class="dash-login-foot" id="login-foot">Acceso exclusivo para el equipo del negocio.</p>
       </section>
     </main>
   </div>
