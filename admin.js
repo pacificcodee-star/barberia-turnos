@@ -2356,6 +2356,14 @@
       var data = await request('/api/business-tools?view=loyalty', { headers: authHeaders() });
       loyaltyDirectory = Array.isArray(data.clients) ? data.clients : [];
       var rewards = Array.isArray(data.rewards) ? data.rewards : [];
+      var rules = Array.isArray(data.rules) && data.rules.length ? data.rules : [{ points: 20, discount: 20 }];
+      for (var ruleIndex = 0; ruleIndex < 5; ruleIndex++) {
+        var rule = rules[ruleIndex] || {};
+        var pointsInput = $('loyalty-rule-points-' + (ruleIndex + 1));
+        var discountInput = $('loyalty-rule-discount-' + (ruleIndex + 1));
+        if (pointsInput && document.activeElement !== pointsInput) pointsInput.value = rule.points || '';
+        if (discountInput && document.activeElement !== discountInput) discountInput.value = rule.discount || '';
+      }
       var normalizeLoyaltyName = function (value) {
         return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
       };
@@ -2383,7 +2391,7 @@
         rewards.forEach(function (reward) {
           var tr = document.createElement('tr');
           var status = String(reward.status || 'pendiente').toLowerCase() === 'utilizada' ? 'Utilizada' : 'Pendiente de usar';
-          [reward.client || 'Cliente', reward.barberName || '—', '20 % de descuento (' + toInt(reward.pointsAtUnlock || reward.points) + ' puntos)', (reward.sent ? 'WhatsApp enviado · ' : 'WhatsApp pendiente · ') + status].forEach(function (value) {
+          [reward.client || 'Cliente', reward.barberName || '—', (toInt(reward.discount) || 20) + ' % de descuento (' + toInt(reward.pointsAtUnlock || reward.points) + ' puntos)', (reward.sent ? 'WhatsApp enviado · ' : 'WhatsApp pendiente · ') + status].forEach(function (value) {
             var td = document.createElement('td'); td.textContent = value; tr.appendChild(td);
           });
           rewardBody.appendChild(tr);
@@ -2394,7 +2402,7 @@
         body.addEventListener('click', async function (event) {
           var button = event.target.closest('[data-reward-use]');
           if (!button || !button.dataset.rewardUse) return;
-          if (!window.confirm('¿Confirmas que el cliente ya utilizó el descuento del 20 %?')) return;
+          if (!window.confirm('¿Confirmas que el cliente ya utilizó el descuento de ' + (button.dataset.discount || 'su') + '%?')) return;
           button.disabled = true;
           try {
             await request('/api/business-tools', { method: 'POST', headers: authHeaders(), body: { action: 'reward-use', key: button.dataset.rewardUse } });
@@ -2414,11 +2422,12 @@
           var td = document.createElement('td'); td.textContent = v; if (i === 4) td.className = 'dash-money'; tr.appendChild(td);
         });
         var rewardCell = document.createElement('td');
-        rewardCell.textContent = !reward ? 'Sin recompensa' : (used ? 'Utilizada' : 'Pendiente · 20 %');
+        rewardCell.textContent = !reward ? 'Sin recompensa' : (used ? 'Utilizada' : 'Pendiente · ' + (toInt(reward.discount) || 20) + ' %');
         if (reward && !used) {
           var useButton = document.createElement('button');
           useButton.type = 'button'; useButton.className = 'btn btn-ghost btn-small';
           useButton.textContent = 'Marcar utilizada'; useButton.dataset.rewardUse = reward.key || '';
+          useButton.dataset.discount = String(toInt(reward.discount) || 20);
           useButton.style.marginTop = '6px';
           rewardCell.appendChild(document.createElement('br'));
           rewardCell.appendChild(useButton);
