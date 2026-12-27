@@ -27,13 +27,13 @@ async function maybeSendLoyaltyReward(env, code, config) {
   if (digits.length !== 10) return;
   const visits = history.filter((item) => item && item.status === 'finalizado' && item.barberId === turn.barberId && String(item.phone || '').replace(/\D/g, '') === digits && normalize(item.client) === normalize(turn.client)).length;
   const points = visits * 2;
-  if (points < 20 || points % 20 !== 0) return;
+  if (points < 20) return;
   const identity = (turn.barberId + '_' + digits + '_' + normalize(turn.client)).replace(/[^a-z0-9_-]/g, '_').slice(0, 100);
-  const rewardKey = 'loyalty_reward_' + identity + '_' + points;
+  const rewardKey = 'loyalty_reward_' + identity + '_20';
   if (await env.TURNOS_KV.get(rewardKey)) return;
   const barber = (config.barbers || []).find((item) => item.id === turn.barberId) || {};
   const result = await notifyWhatsApp(env, turn.phone, loyaltyRewardMessage({ name: turn.client, points, businessName: config.businessName }), { type: 'loyalty_reward', barberId: turn.barberId, instance: barber.whatsappInstance || '' });
-  await env.TURNOS_KV.put(rewardKey, JSON.stringify({ id: rewardKey, barberId: turn.barberId, barberName: barber.name || turn.barberName || '', client: turn.client, phone: turn.phone, points, discount: 20, status: 'pendiente', sent: !!result.ok, createdAt: new Date().toISOString() }), { expirationTtl: 31536000 });
+  await env.TURNOS_KV.put(rewardKey, JSON.stringify({ id: rewardKey, barberId: turn.barberId, barberName: barber.name || turn.barberName || '', client: turn.client, phone: turn.phone, pointsAtUnlock: points, points, discount: 20, status: 'pendiente', sent: !!result.ok, createdAt: new Date().toISOString() }), { expirationTtl: 31536000 });
 }
 const SERVICE_MINUTES = {
   'Corte': 20,
