@@ -73,7 +73,7 @@ export async function onRequestGet(context) {
   const { session } = auth;
   const view = new URL(context.request.url).searchParams.get('view') || '';
   const scope = session.role === 'barbero' ? session.barberId : '';
-  if (view !== 'clients' && session.role !== 'negocio') return json({ error: 'Este módulo está disponible para el negocio.' }, 403);
+  if (!['clients', 'loyalty'].includes(view) && session.role !== 'negocio') return json({ error: 'Este módulo está disponible para el negocio.' }, 403);
   const history = await readHistory(context.env);
   if (view === 'clients') return json({ clients: clientDirectory(history, scope) });
   if (view === 'loyalty') {
@@ -82,7 +82,7 @@ export async function onRequestGet(context) {
     const normalizeName = (value) => clean(value, 80).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
     const map = new Map();
     history.forEach((item) => {
-      if (!item || !isAttended(item)) return;
+      if (!item || !isAttended(item) || (scope && item.barberId !== scope)) return;
       const phone = digits(item.phone);
       const name = clean(item.client, 80);
       if (phone.length !== 10 || !name) return;
@@ -100,7 +100,17 @@ export async function onRequestGet(context) {
       redeemed: 0,
       tier: c.visits >= 6 ? 'VIP' : c.visits >= 3 ? 'Frecuente' : 'Nuevo'
     })).sort((x, y) => y.points - x.points || y.visits - x.visits || x.name.localeCompare(y.name, 'es'));
-    return json({ clients: rows, rule: '2 puntos automáticos por cada turno finalizado; identidad validada por celular y nombre completo' });
+    let rewards = [];
+    if (context.env.TURNOS_KV && typeof context.env.TURNOS_KV.list === 'function') {
+      const listed = await context.env.TURNOS_KV.list({ prefix: 'loyalty_reward_' });
+      for (const key of (listed.keys || [])) {
+        const raw = await context.env.TURNOS_KV.get(key.name);
+        if (!raw) continue;
+        try { const reward = JSON.parse(raw); if (!scope || reward.barberId === scope) rewards.push(reward); } catch {}
+      }
+    }
+    rewards.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    return json({ clients: rows, rewards, rule: '2 puntos automáticos por cada turno finalizado; 20 puntos desbloquean 20 % de descuento en el siguiente servicio' });
   }
   if (view === 'finance') {
     const params = new URL(context.request.url).searchParams;
