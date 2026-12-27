@@ -85,7 +85,7 @@ async function maybeSendLoyaltyReward(env, code, config) {
     await env.TURNOS_KV.put(pending.key, JSON.stringify(pending.reward), { expirationTtl: 31536000 });
   }
 
-  // Cada 20 puntos habilita una recompensa. Si hay una pendiente, se espera
+  // Cada umbral configurado habilita su recompensa. Si hay una pendiente, se espera
   // hasta que el cliente la use para habilitar el siguiente tramo.
   const hasPending = existingRewards.some((entry) => entry.reward.status !== 'utilizada');
   if (hasPending) return;
