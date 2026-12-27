@@ -75,6 +75,7 @@ export async function onRequestGet(context) {
   const { session } = auth;
   const view = new URL(context.request.url).searchParams.get('view') || '';
   const scope = session.role === 'barbero' ? session.barberId : '';
+  if (session.role === 'barbero' && !scope) return json({ error: 'La cuenta de barbero no tiene un perfil asignado.' }, 403);
   if (!['clients', 'loyalty'].includes(view) && session.role !== 'negocio') return json({ error: 'Este módulo está disponible para el negocio.' }, 403);
   const history = await readHistory(context.env);
   if (view === 'clients') return json({ clients: clientDirectory(history, scope) });
