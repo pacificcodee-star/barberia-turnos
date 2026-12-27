@@ -86,8 +86,8 @@ export async function onRequestGet(context) {
       const phone = digits(item.phone);
       const name = clean(item.client, 80);
       if (phone.length !== 10 || !name) return;
-      const key = phone + '|' + normalizeName(name);
-      const row = map.get(key) || { phone: '+57' + phone, name, visits: 0, total: 0, lastVisit: '', services: {} };
+      const key = (item.barberId || '') + '|' + phone + '|' + normalizeName(name);
+      const row = map.get(key) || { phone: '+57' + phone, name, barberId: item.barberId || '', barberName: item.barberName || '', visits: 0, total: 0, lastVisit: '', services: {} };
       row.visits++;
       row.total += Number(item.price) || 0;
       const at = item.updatedAt || item.createdAt || '';
