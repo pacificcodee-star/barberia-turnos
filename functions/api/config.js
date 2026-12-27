@@ -24,12 +24,15 @@ export async function onRequestGet(context) {
   const session = token ? await verifyToken(token, env) : null;
   if (session && session.role === 'negocio') return json(config, 200);
   if (session) {
+    if (session.role !== 'negocio' && !session.barberId) return json({ error: 'La cuenta de barbero no tiene un perfil asignado.' }, 403);
     return json(Object.assign({}, config, {
-      barbers: (config.barbers || []).map((barber) => {
-        const copy = Object.assign({}, barber);
-        delete copy.email;
-        return copy;
-      })
+      barbers: (config.barbers || [])
+        .filter((barber) => session.role === 'negocio' || barber.id === session.barberId)
+        .map((barber) => {
+          const copy = Object.assign({}, barber);
+          delete copy.email;
+          return copy;
+        })
     }), 200);
   }
   // Público: sin números de WhatsApp, correos ni instancias internas del equipo.
