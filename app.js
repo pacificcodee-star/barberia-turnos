@@ -235,7 +235,7 @@
     return normalizeState(await res.json());
   }
   async function apiPostRaw(payload) {
-    var res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(payload) });
+    var res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify(payload), cache: 'no-store' });
     var data = await res.json().catch(function () { return {}; });
     if (!res.ok) { var err = new Error(data && data.error ? data.error : 'No se pudo completar la acción.'); err.status = res.status; throw err; }
     return data;
