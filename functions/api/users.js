@@ -20,8 +20,14 @@ function publicUser(u) {
     name: u.name,
     role: u.role,
     barberId: u.barberId,
+    modules: Array.isArray(u.modules) ? u.modules : ['turnos', 'indisponibilidad', 'whatsapp', 'reportes', 'fidelizacion'],
     createdAt: u.createdAt
   };
+}
+
+function cleanModules(value) {
+  const allowed = ['turnos', 'indisponibilidad', 'whatsapp', 'reportes', 'fidelizacion'];
+  return Array.isArray(value) ? Array.from(new Set(value.filter((item) => allowed.includes(String(item))))) : allowed;
 }
 
 function tokenFrom(request) {
@@ -58,6 +64,7 @@ export async function onRequestPost(context) {
     name: body.name || username,
     role: 'barbero',
     barberId: String(body.barberId || '').slice(0, 40),
+    modules: cleanModules(body.modules),
     ...hashed
   });
   users.push(user);
@@ -89,6 +96,7 @@ export async function onRequestPut(context) {
     username,
     name: body.name || users[index].name,
     barberId: String(body.barberId || users[index].barberId || '').slice(0, 40),
+    modules: Object.prototype.hasOwnProperty.call(body, 'modules') ? cleanModules(body.modules) : cleanModules(users[index].modules),
     ...(password ? await hashPassword(password) : {})
   });
   users[index] = updated;
