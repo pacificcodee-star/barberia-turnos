@@ -51,6 +51,27 @@ async function maybeSendLoyaltyReward(env, code, config) {
     } catch {}
   }
 
+  // Si WhatsApp falló al desbloquear una recompensa, reintentar en una finalización posterior.
+  // No se consume en este mismo turno: el cliente debe conocer primero el beneficio.
+  const failedReward = existingRewards
+    .filter((entry) => !entry.reward.sent && entry.reward.status !== 'utilizada' &&
+      Number(entry.reward.milestonePoints || entry.reward.pointsAtUnlock || entry.reward.points) <= points)
+    .sort((a, b) => String(a.reward.createdAt || '').localeCompare(String(b.reward.createdAt || '')))[0];
+  if (failedReward) {
+    const barber = (config.barbers || []).find((item) => item.id === turn.barberId) || {};
+    const retryResult = await notifyWhatsApp(env, turn.phone, loyaltyRewardMessage({
+      name: turn.client,
+      points: Number(failedReward.reward.milestonePoints || failedReward.reward.pointsAtUnlock || failedReward.reward.points),
+      discount: Number(failedReward.reward.discount) || 20,
+      businessName: config.businessName
+    }), { type: 'loyalty_reward', barberId: turn.barberId, instance: barber.whatsappInstance || '' });
+    failedReward.reward.sent = !!retryResult.ok;
+    failedReward.reward.lastAttemptAt = new Date().toISOString();
+    failedReward.reward.sendAttempts = (Number(failedReward.reward.sendAttempts) || 1) + 1;
+    await env.TURNOS_KV.put(failedReward.key, JSON.stringify(failedReward.reward), { expirationTtl: 31536000 });
+    return;
+  }
+
   // El siguiente turno finalizado consume automáticamente una recompensa ya enviada.
   // No se consume una recompensa creada por la misma finalización (ni en reintentos).
   const pending = existingRewards
