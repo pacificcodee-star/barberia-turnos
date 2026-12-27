@@ -22,8 +22,8 @@ async function maybeSendLoyaltyReward(env, code, config) {
   const history = await readHistory(env);
   const turn = history.find((item) => item && (item.code === code || item.id === code) && item.status === 'finalizado');
   if (!turn || !turn.barberId || !turn.phone || !turn.client) return;
-  const digits = String(turn.phone).replace(/\\D/g, '');
-  const normalize = (value) => String(value || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLowerCase().replace(/\\s+/g, ' ').trim();
+  const digits = String(turn.phone).replace(/\D/g, '');
+  const normalize = (value) => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
   if (digits.length !== 10) return;
   const visits = history.filter((item) => item && item.status === 'finalizado' && item.barberId === turn.barberId && String(item.phone || '').replace(/\\D/g, '') === digits && normalize(item.client) === normalize(turn.client)).length;
   const points = visits * 2;
