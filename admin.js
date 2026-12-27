@@ -3818,6 +3818,28 @@
 
     if ($('clients-search')) $('clients-search').addEventListener('input', function () { moduleTablePages.clients = 1; drawClients(); });
     if ($('finance-filter')) $('finance-filter').addEventListener('click', renderFinance);
+    if ($('loyalty-rules-form')) $('loyalty-rules-form').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      setText('loyalty-rules-error', '');
+      var rules = [];
+      for (var i = 1; i <= 5; i++) {
+        var points = String($('loyalty-rule-points-' + i).value || '').trim();
+        var discount = String($('loyalty-rule-discount-' + i).value || '').trim();
+        if (!points && !discount) continue;
+        if (!points || !discount) { setText('loyalty-rules-error', 'Completa los puntos y el descuento de cada fila que utilices.'); return; }
+        rules.push({ points: Number(points), discount: Number(discount) });
+      }
+      if (!rules.length) { setText('loyalty-rules-error', 'Configura al menos una recompensa.'); return; }
+      var button = $('loyalty-rules-form').querySelector('button[type="submit"]');
+      setBusy(button, true);
+      try {
+        await request('/api/business-tools', { method: 'POST', headers: authHeaders(), body: { action: 'loyalty-rules-save', rules: rules } });
+        toast('Reglas de fidelización guardadas.');
+        await renderLoyalty();
+      } catch (err) {
+        setText('loyalty-rules-error', err.message || 'No se pudieron guardar las reglas.');
+      } finally { setBusy(button, false); }
+    });
     if ($('finance-expense-form')) $('finance-expense-form').addEventListener('submit', async function (e) {
       e.preventDefault(); setText('finance-error', '');
       var button = $('expense-submit'); setBusy(button, true);
