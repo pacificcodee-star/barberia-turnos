@@ -77,7 +77,7 @@ const env = {
   TURNOS_KV,
   AUTH_SECRET: process.env.AUTH_SECRET || 'turniqo-local-secret',
   ADMIN_PIN: process.env.ADMIN_PIN || '',
-  APP_URL: process.env.APP_URL || ('http://127.0.0.1:' + PORT),
+  APP_URL: process.env.APP_URL || 'https://turniqo.site',
   BREVO_API_KEY: process.env.BREVO_API_KEY || '',
   BREVO_SENDER_EMAIL: process.env.BREVO_SENDER_EMAIL || '',
   BREVO_SENDER_NAME: process.env.BREVO_SENDER_NAME || 'Turniqo',
