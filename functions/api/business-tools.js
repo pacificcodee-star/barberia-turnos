@@ -106,7 +106,7 @@ export async function onRequestGet(context) {
       for (const key of (listed.keys || [])) {
         const raw = await context.env.TURNOS_KV.get(key.name);
         if (!raw) continue;
-        try { const reward = JSON.parse(raw); if (!scope || reward.barberId === scope) rewards.push(reward); } catch {}
+        try { const reward = JSON.parse(raw); if (!scope || reward.barberId === scope) rewards.push(Object.assign({ key: key.name }, reward)); } catch {}
       }
     }
     rewards.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
@@ -149,10 +149,27 @@ export async function onRequestPost(context) {
   const auth = await requireSession(context);
   if (auth.error) return auth.error;
   const { session } = auth;
-  if (session.role !== 'negocio') return json({ error: 'Solo el negocio puede realizar esta acción.' }, 403);
   let body;
   try { body = await context.request.json(); } catch { return json({ error: 'Solicitud inválida.' }, 400); }
   const action = clean(body.action, 30);
+  if (action === 'reward-use') {
+    if (!['negocio', 'barbero'].includes(session.role)) return json({ error: 'No tienes permiso para gestionar recompensas.' }, 403);
+    const key = clean(body.key, 220);
+    if (!key.startsWith('loyalty_reward_')) return json({ error: 'Recompensa no válida.' }, 400);
+    const raw = await context.env.TURNOS_KV.get(key);
+    if (!raw) return json({ error: 'La recompensa ya no existe.' }, 404);
+    let reward;
+    try { reward = JSON.parse(raw); } catch { return json({ error: 'No se pudo leer la recompensa.' }, 500); }
+    if (session.role === 'barbero' && reward.barberId !== session.barberId) return json({ error: 'Esta recompensa pertenece a otro barbero.' }, 403);
+    if (String(reward.status || 'pendiente').toLowerCase() === 'utilizada') return json({ error: 'Esta recompensa ya fue utilizada.' }, 409);
+    reward.status = 'utilizada';
+    reward.usedAt = new Date().toISOString();
+    reward.usedBy = clean(session.name || session.username || 'Equipo', 80);
+    await context.env.TURNOS_KV.put(key, JSON.stringify(reward));
+    await logAudit(context.env, session, 'recompensa_utilizada', (reward.client || 'Cliente') + ' · 20 % de descuento');
+    return json({ success: true, reward });
+  }
+  if (session.role !== 'negocio') return json({ error: 'Solo el negocio puede realizar esta acción.' }, 403);
   if (action === 'expense-add') {
     const value = amount(body.amount);
     const description = clean(body.description, 100);
