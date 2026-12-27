@@ -1,5 +1,5 @@
 /* Service worker: red primero (siempre actualizado), copia para offline y notificaciones push */
-const CACHE_NAME = 'barberia-turnos-v156-closed-day-booking';
+const CACHE_NAME = 'turniqo-v157-auto-update';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -44,7 +44,7 @@ self.addEventListener('fetch', (event) => {
 
   // Red primero: siempre se muestra lo último. Sin internet, la copia guardada.
   event.respondWith(
-    fetch(req)
+    fetch(req, { cache: 'no-cache' })
       .then((res) => {
         if (res.ok && res.type === 'basic') {
           const copy = res.clone();
