@@ -8,8 +8,8 @@
         android:usesCleartextTraffic="false"
         android:label="Turniqo"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
-        android:icon="@drawable/ic_turniqo"
-        android:roundIcon="@drawable/ic_turniqo"
+        android:icon="@drawable/turniqo_logo"
+        android:roundIcon="@drawable/turniqo_logo"
         android:supportsRtl="true">
         <activity
             android:name=".MainActivity"
