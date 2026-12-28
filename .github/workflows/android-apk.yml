@@ -1,6 +1,11 @@
 name: Build Turniqo Android APK
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "android/**"
+      - ".github/workflows/android-apk.yml"
   workflow_dispatch:
   push:
     tags:
@@ -37,7 +42,7 @@ jobs:
           echo "ANDROID_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
           echo "ANDROID_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
       - name: Build debug APK (manual test)
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event_name == 'push'
         working-directory: android
         run: gradle assembleDebug
       - name: Build signed release APK
