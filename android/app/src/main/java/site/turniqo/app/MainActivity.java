@@ -5,12 +5,12 @@ import android.app.AlertDialog;
 import android.app.DownloadManager;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.Settings;
 import android.graphics.Color;
+import android.view.Gravity;
 import android.view.View;
 import android.webkit.CookieManager;
 import android.webkit.WebChromeClient;
@@ -18,6 +18,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -32,9 +33,8 @@ public class MainActivity extends Activity {
     private static final String HOME = "https://turniqo.site/acceso";
     private static final String BOOKING = "https://turniqo.site/";
     private static final String RELEASES = "https://api.github.com/repos/pacificcodee-star/barberia-turnos/releases/latest";
-    private static final String VERSION = "1.0.0";
+    private static final String VERSION = "1.1.0";
     private WebView web;
-    private long downloadId = -1;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -49,6 +49,45 @@ public class MainActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.WHITE);
+
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(16), dp(7), dp(12), dp(7));
+        header.setBackgroundColor(Color.WHITE);
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.turniqo_logo);
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        header.addView(logo, new LinearLayout.LayoutParams(dp(82), dp(42)));
+        LinearLayout brand = new LinearLayout(this);
+        brand.setOrientation(LinearLayout.VERTICAL);
+        brand.setPadding(dp(9), 0, 0, 0);
+        TextView title = new TextView(this);
+        title.setText("Turniqo");
+        title.setTextColor(Color.rgb(31,90,67));
+        title.setTextSize(18);
+        title.setTypeface(null, 1);
+        TextView subtitle = new TextView(this);
+        subtitle.setText("URBAN AFRO STYLES BARBERSHOP");
+        subtitle.setTextColor(Color.rgb(105,116,109));
+        subtitle.setTextSize(9);
+        brand.addView(title);
+        brand.addView(subtitle);
+        header.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
+        Button update = new Button(this);
+        update.setText("Actualizar");
+        update.setAllCaps(false);
+        update.setTextSize(12);
+        update.setTextColor(Color.rgb(31,90,67));
+        update.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(237,246,242)));
+        update.setOnClickListener(v -> checkForUpdate(true));
+        header.addView(update, new LinearLayout.LayoutParams(-2, dp(40)));
+        root.addView(header);
+
+        View line = new View(this);
+        line.setBackgroundColor(Color.rgb(232,237,233));
+        root.addView(line, new LinearLayout.LayoutParams(-1, dp(1)));
+
         web = new WebView(this);
         web.setBackgroundColor(Color.WHITE);
         web.getSettings().setJavaScriptEnabled(true);
@@ -62,7 +101,8 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
-                if ("turniqo.site".equals(uri.getHost())) return false;
+                String host = uri.getHost() == null ? "" : uri.getHost();
+                if ("turniqo.site".equalsIgnoreCase(host) || host.endsWith(".turniqo.site")) return false;
                 startActivity(new Intent(Intent.ACTION_VIEW, uri));
                 return true;
             }
@@ -71,8 +111,8 @@ public class MainActivity extends Activity {
 
         LinearLayout nav = new LinearLayout(this);
         nav.setOrientation(LinearLayout.HORIZONTAL);
-        nav.setPadding(dp(10), dp(8), dp(10), dp(8));
-        nav.setBackgroundColor(Color.rgb(255,255,255));
+        nav.setPadding(dp(12), dp(8), dp(12), dp(8));
+        nav.setBackgroundColor(Color.WHITE);
         Button login = navButton("Iniciar sesión", true);
         Button book = navButton("Tomar un turno", false);
         nav.addView(login, new LinearLayout.LayoutParams(0, dp(48), 1));
@@ -82,6 +122,9 @@ public class MainActivity extends Activity {
         login.setOnClickListener(v -> web.loadUrl(HOME));
         book.setOnClickListener(v -> web.loadUrl(BOOKING));
         root.addView(nav);
+        View bottomLine = new View(this);
+        bottomLine.setBackgroundColor(Color.rgb(232,237,233));
+        root.addView(bottomLine, new LinearLayout.LayoutParams(-1, dp(1)));
         setContentView(root);
     }
 
@@ -90,6 +133,7 @@ public class MainActivity extends Activity {
         b.setText(label);
         b.setAllCaps(false);
         b.setTextSize(14);
+        b.setTypeface(null, 1);
         b.setTextColor(primary ? Color.WHITE : Color.rgb(31,90,67));
         b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(
             primary ? Color.rgb(31,90,67) : Color.rgb(237,246,242)));
@@ -157,7 +201,7 @@ public class MainActivity extends Activity {
             req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
             req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "turniqo-update.apk");
             DownloadManager dm = (DownloadManager)getSystemService(DOWNLOAD_SERVICE);
-            downloadId = dm.enqueue(req);
+            dm.enqueue(req);
             Toast.makeText(this, "Descargando actualización. Ábrela desde las notificaciones al terminar.", Toast.LENGTH_LONG).show();
             if (android.os.Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
                 Intent i = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:"+getPackageName()));
@@ -168,7 +212,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    @Override public void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); web.saveState(out); }
+    @Override public void onSaveInstanceState(Bundle out) { super.onSaveInstanceState(out); if (web != null) web.saveState(out); }
     @Override public void onBackPressed() {
         if (web != null && web.canGoBack()) web.goBack(); else super.onBackPressed();
     }
