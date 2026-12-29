@@ -641,6 +641,15 @@
     if (!savedTurn || !savedTurn.number || cleanCode(savedTurn.code) !== cleanCode(code)) {
       throw new Error('El servidor no confirmó los datos del turno. Actualiza los horarios e inténtalo nuevamente.');
     }
+    // No aceptar como confirmada una reserva cuyo horario devuelto no coincide
+    // con el que el cliente eligió. El servidor conserva la hora canónica.
+    if (scheduledAt) {
+      var requestedTime = Date.parse(scheduledAt);
+      var savedTime = Date.parse(savedTurn.scheduledAt || '');
+      if (!Number.isFinite(requestedTime) || !Number.isFinite(savedTime) || Math.abs(requestedTime - savedTime) >= 60000) {
+        throw new Error('El servidor no confirmó la hora seleccionada. Actualiza los horarios antes de volver a intentarlo.');
+      }
+    }
     return { state: state, turn: savedTurn };
   }
 
@@ -907,7 +916,7 @@
     }
     var duration = serviceInput.value ? serviceDuration(serviceInput.value) : 0;
     if (summaryService) summaryService.textContent = serviceInput.value
-      ? (serviceInput.value + (price ? ' (' + price + ' · ' + duration + ' min)' : ' (' + duration + ' min)') + (selectedSlot ? ' · ' + selectedSlot.day + ' ' + selectedSlot.label : ''))
+      ? (serviceInput.value + (price ? ' (' + price + ' · ' + duration + ' min)' : ' (' + duration + ' min)') + (selectedSlot ? ' · ' + selectedSlot.day + ' ' + selectedSlot.label : ' · Selecciona una hora'))
       : '—';
     updateStepState();
   }
@@ -1369,8 +1378,22 @@
     formError.textContent = '';
 
     try {
+      // Revalidar contra el servidor justo antes de crear la reserva. Esto evita
+      // confirmar con una selección antigua o con una hora que dejó de estar libre.
+      var freshSlots = await apiPostRaw({
+        action: 'slots', barberId: barberId, service: service, date: bookingSlot.date
+      });
+      var currentSlot = (freshSlots && Array.isArray(freshSlots.slots) ? freshSlots.slots : [])
+        .find(function (slot) { return slot && slot.iso === bookingSlot.iso; });
+      if (!currentSlot) {
+        selectedSlot = null;
+        if (slotError) slotError.textContent = 'Ese horario ya no está disponible. Selecciona una nueva hora antes de confirmar.';
+        loadSlots();
+        showStep(2);
+        return;
+      }
       var provisional = makeClientCode(barberId, getBarberState(barberId).lastNumber + 1);
-      var booking = await joinQueue(barberId, name, lastName, phone, service, provisional, bookingSlot.iso);
+      var booking = await joinQueue(barberId, name, lastName, phone, service, provisional, currentSlot.iso);
       var savedTurn = booking.turn;
       var myNumber = savedTurn.number;
       var myCode = savedTurn.code || provisional;
