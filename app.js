@@ -641,6 +641,15 @@
     if (!savedTurn || !savedTurn.number || cleanCode(savedTurn.code) !== cleanCode(code)) {
       throw new Error('El servidor no confirmó los datos del turno. Actualiza los horarios e inténtalo nuevamente.');
     }
+    // No aceptar como confirmada una reserva cuyo horario devuelto no coincide
+    // con el que el cliente eligió. El servidor conserva la hora canónica.
+    if (scheduledAt) {
+      var requestedTime = Date.parse(scheduledAt);
+      var savedTime = Date.parse(savedTurn.scheduledAt || '');
+      if (!Number.isFinite(requestedTime) || !Number.isFinite(savedTime) || Math.abs(requestedTime - savedTime) >= 60000) {
+        throw new Error('El servidor no confirmó la hora seleccionada. Actualiza los horarios antes de volver a intentarlo.');
+      }
+    }
     return { state: state, turn: savedTurn };
   }
 
