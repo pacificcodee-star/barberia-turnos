@@ -8,7 +8,6 @@
   var API_URL = '/api/queue';
   var STORAGE_KEY = 'barberia_turnos_v2';
   var MY_TURN_KEY = 'barberia_mi_turno_v2';
-  var PENDING_RENEWAL_KEY = 'barberia_renovacion_pendiente_v1';
   var POLL_MS = 5000;
 
   var CONFIG = {
@@ -79,7 +78,6 @@
   var btnCopyCode = document.getElementById('btn-copiar-codigo');
   var btnAnother = document.getElementById('btn-otro-turno');
   var btnCancelTurn = document.getElementById('btn-cancelar-turno');
-  var btnReassignTurn = document.getElementById('btn-reasignar-turno');
   var btnConfirmTurn = document.getElementById('btn-confirmar-turno');
   var confirmModal = document.getElementById('confirm-modal');
   var confirmTitle = document.getElementById('confirm-title');
@@ -726,32 +724,6 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  async function reassignMyTurn() {
-    var mine = getMyTurn();
-    if (!mine) return;
-    setBusy(btnReassignTurn, true);
-    // El turno anterior sigue activo hasta confirmar la nueva reserva.
-    savePendingRenewal({ code: mine.code, name: mine.name || '', lastName: mine.lastName || '', phone: mine.phone || '', provisionalCode: '' });
-    clearMyTurn();
-    form.reset();
-    clearServiceSelection();
-    selectedSlot = null;
-    selectedDate = '';
-    selectedBarberId = '';
-    barberSelect.value = '';
-    nameInput.value = mine.name || '';
-    lastNameInput.value = mine.lastName || '';
-    phoneInput.value = String(mine.phone || '').replace(/\D/g, '').replace(/^57(?=\d{10}$)/, '');
-    clearFieldErrors();
-    resetDataScroll();
-    closeConfirm();
-    render();
-    showStep(1, false);
-    await loadSlots();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    setBusy(btnReassignTurn, false);
-  }
-
   function showConfirmError(msg) {
     if (!confirmError) return;
     confirmError.textContent = msg;
@@ -1170,7 +1142,6 @@
     var inChairTurn = bs.currentNumber === mine.number &&
       (bs.currentStatus === 'atendiendo' || bs.currentStatus === 'acercandose');
     if (btnCancelTurn) btnCancelTurn.hidden = !activeTurn || inChairTurn;
-    if (btnReassignTurn) btnReassignTurn.hidden = !activeTurn || inChairTurn;
     if (btnConfirmTurn) btnConfirmTurn.hidden = !activeTurn || !waitingItem || waitingItem.confirmed === true || !waitingItem.confirmRequestedAt;
 
     if (bs.currentNumber === mine.number) {
@@ -1537,18 +1508,6 @@
       } catch (e) {
         if (formError) formError.textContent = e && e.message ? e.message : 'No se pudo confirmar la asistencia.';
       } finally { setBusy(btnConfirmTurn, false); }
-    });
-  }
-  if (btnReassignTurn) {
-    btnReassignTurn.addEventListener('click', function () {
-      var mine = getMyTurn();
-      if (!mine) return;
-      openConfirm({
-        title: '¿Renovar tu turno?',
-        message: 'Volverás a elegir barbero, servicio y horario. Tu turno actual seguirá activo hasta que confirmes la nueva reserva.',
-        confirmLabel: 'Sí, renovar',
-        onConfirm: reassignMyTurn
-      });
     });
   }
   if (confirmYes) confirmYes.addEventListener('click', function () { if (pendingConfirm) pendingConfirm(); });

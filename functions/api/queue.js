@@ -1091,10 +1091,6 @@ async function handleQueuePost(context) {
     const fullClientName = String(name + ' ' + lastName).trim();
     if (replacedTurn) {
       await recordTurn(env, { id: replaceCode, status: 'renovado', by: staff ? 'equipo' : 'cliente' });
-      await addStaffNotice(env, { type: 'renew', actor: staff ? 'equipo' : 'cliente', barberId,
-        number: replacedTurn.number, newNumber: nextNumber, code, client: fullClientName, service });
-      await recordStaffEvent(env, { type: 'renew', barberId, number: replacedTurn.number, newNumber: nextNumber,
-        code, name: fullClientName, service, notifyStaff: !staff, notifyClient: false });
     } else {
       await addStaffNotice(env, { type: 'join', actor: staff ? 'equipo' : 'cliente', barberId, number: nextNumber, code, client: fullClientName, service });
       await recordStaffEvent(env, { type: 'join', barberId, number: nextNumber, code, name: fullClientName, service, notifyStaff: !staff, notifyClient: false });
@@ -1201,10 +1197,10 @@ async function handleQueuePost(context) {
     const owner = state.barbers[barberId];
     const currentMatch = owner && cleanCode(owner.currentCode) === oldCode && owner.currentNumber > 0;
     // Ya es su turno cuando está en la silla (acercándose o siendo atendido).
-    // Si solo está confirmado y esperando, todavía puede cancelar o renovar.
+    // Si solo está confirmado y esperando, todavía puede cancelar.
     const inChair = currentMatch && (owner.currentStatus === 'atendiendo' || owner.currentStatus === 'acercandose');
     if (!staff && inChair) {
-      return json({ error: 'Ya es tu turno. Para cancelar o renovar, avisa al barbero.' }, 409);
+      return json({ error: 'Ya es tu turno. Para cancelar, avisa al barbero.' }, 409);
     }
 
     const found = removeTurn(state, barberId, oldCode);
@@ -1279,22 +1275,10 @@ async function handleQueuePost(context) {
       subs[newCode] = sub;
       await writeClientSubs(env, subs);
     }
-    await addStaffNotice(env, { type: 'renew', actor: staff ? 'equipo' : 'cliente', barberId, number: found.item.number, newNumber: nextNumber, code: newCode, client: renewClient, service: found.item.service || '' });
-    await recordStaffEvent(env, { type: 'renew', barberId, number: found.item.number, newNumber: nextNumber, code: newCode, name: renewClient, service: found.item.service || '', notifyStaff: !staff, notifyClient: false });
-    wakeNotifier(context, env);
-    const renewConfig = await readConfig(env);
-    const renewInstance = ((renewConfig.barbers || []).find((entry) => entry.id === barberId) || {}).whatsappInstance || '';
-    await sendWhatsApp(context, env, item.phone, turnJoinedMessage({
-      name: renewClient || item.name || 'Cliente',
-      number: nextNumber,
-      businessName: renewConfig.businessName,
-      service: item.service || '',
-      code: newCode,
-      duration: serviceDuration(item.service, item.duration),
-      notes: item.notes || '',
-      price: item.price || 0
-    }), { type: 'join', code: newCode, instance: renewInstance });
-    if (promoted) await notifyApproach(context, env, barberId, renewConfig, promoted);
+    if (promoted) {
+      const promotedConfig = await readConfig(env);
+      await notifyApproach(context, env, barberId, promotedConfig, promoted);
+    }
     return json({ state: state, number: nextNumber, code: newCode }, 200);
   }
 
