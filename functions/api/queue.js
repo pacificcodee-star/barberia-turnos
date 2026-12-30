@@ -364,26 +364,23 @@ function availableSlots(barber, duration, config, dateKey, additionalBusy) {
   const minutes = Math.max(5, toInt(duration) || 15);
   if (!schedule) return [];
   const busy = barberBusyRanges(barber, key, config).concat(Array.isArray(additionalBusy) ? additionalBusy : []);
-  // Cuando el barbero está disponible, el primer turno debe permitir 5 minutos de llegada.
-  const slotStep = minutes;
+  // El primer turno debe permitir 5 minutos de llegada y alinearse a
+  // intervalos de 5 minutos. La duración del servicio limita el cierre,
+  // pero no debe determinar el intervalo entre opciones: hacerlo omitía
+  // horarios válidos (por ejemplo, 10:15 para un servicio de 40 min que
+  // termina antes del cierre de las 11:00).
+  const slotStep = 5;
   const earliest = Math.max(schedule.open, Math.ceil(schedule.nowMinutes + 5));
-  // El primer turno parte del primer minuto válido, sin redondearlo
-  // a múltiplos de la duración contados desde la apertura.
-  const first = earliest;
+  const first = Math.ceil(earliest / slotStep) * slotStep;
   const slots = [];
-  let start = first;
-  while (start + minutes <= schedule.close) {
+  for (let start = first; start + minutes <= schedule.close; start += slotStep) {
     const end = start + minutes;
-    // Entre clientes se conserva únicamente 1 minuto después del servicio anterior.
-    const conflicts = busy.filter((range) => start < range.end && end > range.start);
-    if (conflicts.length) {
-      const busyUntil = Math.max(...conflicts.map((range) => range.end));
-      // El siguiente cliente se agenda un minuto después de finalizar el servicio ocupado.
-      start = Math.max(start + 1, busyUntil + 1);
-      continue;
-    }
+    // Los rangos ocupados se respetan por completo; el siguiente candidato
+    // se evalúa en la misma cuadrícula de 5 minutos, sin añadir un minuto
+    // artificial ni saltarse opciones posteriores que sí caben.
+    const conflicts = busy.some((range) => start < range.end && end > range.start);
+    if (conflicts) continue;
     slots.push({ minutes: start, label: timeLabel12(start), endLabel: timeLabel12(end), iso: businessIso(key, start) });
-    start += slotStep;
   }
   return slots;
 }
