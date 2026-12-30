@@ -263,7 +263,9 @@ function turnNoShowMessage(data) {
     'Registramos que no te presentaste al turno *#' + data.number + '*.\n' +
     'Si todavía necesitas el servicio, puedes reservar un nuevo turno desde nuestra página.\n\n' +
     messageFooter(data);
-}function turnApproachNextMessage(data) {
+}
+
+function turnApproachNextMessage(data) {
   return '💈 *TU TURNO ESTÁ PRÓXIMO*\n\n' +
     '🔔 ¡Hola, ' + (data.name || 'cliente') + '!\n\n' +
     'Ya puedes acercarte a *' + businessNameOf(data) + '*.\n' +
