@@ -1087,35 +1087,52 @@ async function handleQueuePost(context) {
     };
     barber.waiting.push(joinedItem);
     barber.waiting.sort((a, b) => (Date.parse(a.scheduledAt || '') || 0) - (Date.parse(b.scheduledAt || '') || 0) || ((a.number || 0) - (b.number || 0)));
+    // Persistir y verificar el horario en el estado principal antes de notificar.
     await writeState(env, state);
+    const persistedState = await readState(env);
+    const persistedBarber = persistedState.barbers && persistedState.barbers[barberId];
+    const persistedTurn = persistedBarber && (persistedBarber.waiting || []).find((item) => cleanCode(item.code) === code);
+    if (!persistedTurn || !persistedTurn.scheduledAt ||
+        Math.abs(Date.parse(persistedTurn.scheduledAt) - Date.parse(joinedItem.scheduledAt)) >= 60000) {
+      return json({ error: 'No se pudo verificar el guardado de la hora seleccionada. Vuelve a elegir el horario.' }, 500);
+    }
+
+    // La reserva ya está guardada. Los servicios externos y el historial no deben
+    // convertir una reserva válida en un error de confirmación para el cliente.
     const fullClientName = String(name + ' ' + lastName).trim();
     if (replacedTurn) {
-      await recordTurn(env, { id: replaceCode, status: 'renovado', by: staff ? 'equipo' : 'cliente' });
+      try { await recordTurn(env, { id: replaceCode, status: 'renovado', by: staff ? 'equipo' : 'cliente' }); }
+      catch (error) { console.error('JOIN_REPLACED_HISTORY_FAILED', replaceCode, error); }
     } else {
-      await addStaffNotice(env, { type: 'join', actor: staff ? 'equipo' : 'cliente', barberId, number: nextNumber, code, client: fullClientName, service });
-      await recordStaffEvent(env, { type: 'join', barberId, number: nextNumber, code, name: fullClientName, service, notifyStaff: !staff, notifyClient: false });
+      try {
+        await addStaffNotice(env, { type: 'join', actor: staff ? 'equipo' : 'cliente', barberId, number: nextNumber, code, client: fullClientName, service });
+      } catch (error) { console.error('JOIN_STAFF_NOTICE_FAILED', code, error); }
+      try {
+        await recordStaffEvent(env, { type: 'join', barberId, number: nextNumber, code, name: fullClientName, service, notifyStaff: !staff, notifyClient: false });
+      } catch (error) { console.error('JOIN_STAFF_EVENT_FAILED', code, error); }
     }
-    wakeNotifier(context, env);
+    try { wakeNotifier(context, env); }
+    catch (error) { console.error('JOIN_NOTIFIER_WAKE_FAILED', code, error); }
+
     const joinBarber = (config.barbers || []).find((item) => item.id === barberId) || {};
     const joinInstance = joinBarber.whatsappInstance || '';
-    await recordTurn(env, {
-      id: code, day: slotBusinessDate || state.businessDay, barberId, barberName: joinBarber.name || '',
-      number: nextNumber, code, client: String(name + ' ' + lastName).trim(), phone,
-      service, duration, price: turnPrice, scheduledAt: joinedItem.scheduledAt, status: 'pendiente', by: staff ? 'equipo' : 'cliente'
-    });
-    if (replacedTurn) {
+    try {
+      await recordTurn(env, {
+        id: code, day: slotBusinessDate || state.businessDay, barberId, barberName: joinBarber.name || '',
+        number: nextNumber, code, client: fullClientName, phone,
+        service, duration, price: turnPrice, scheduledAt: joinedItem.scheduledAt, status: 'pendiente', by: staff ? 'equipo' : 'cliente'
+      });
+    } catch (error) { console.error('JOIN_HISTORY_FAILED', code, error); }
+    try {
       await sendWhatsApp(context, env, phone, turnJoinedMessage({
         name: fullClientName, number: nextNumber, businessName: config.businessName, service, code,
         slot: slot ? slot.label : '', slotEnd: slot ? slot.endLabel : '', duration, notes: joinedItem.notes,
         price: turnPrice
       }), { type: 'join', code, instance: joinInstance });
-      if (replacedPromoted) await notifyApproach(context, env, replacedBarberId, config, replacedPromoted);
-    } else {
-      await sendWhatsApp(context, env, phone, turnJoinedMessage({
-        name: fullClientName, number: nextNumber, businessName: config.businessName, service, code,
-        slot: slot ? slot.label : '', slotEnd: slot ? slot.endLabel : '', duration, notes: joinedItem.notes,
-        price: turnPrice
-      }), { type: 'join', code, instance: joinInstance });
+    } catch (error) { console.error('JOIN_WHATSAPP_FAILED', code, error); }
+    if (replacedPromoted) {
+      try { await notifyApproach(context, env, replacedBarberId, config, replacedPromoted); }
+      catch (error) { console.error('JOIN_PROMOTED_NOTIFY_FAILED', code, error); }
     }
 
     return json(Object.assign({}, state, { turn: joinedItem }), 200);
