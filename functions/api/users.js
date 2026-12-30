@@ -26,7 +26,7 @@ function publicUser(u) {
 }
 
 function cleanModules(value) {
-  const allowed = ['turnos', 'indisponibilidad', 'whatsapp', 'reportes', 'fidelizacion'];
+  const allowed = ['turnos', 'indisponibilidad', 'clientes', 'fidelizacion', 'barberos', 'servicios', 'whatsapp', 'reportes', 'finanzas', 'auditoria', 'configuracion'];
   return Array.isArray(value) ? Array.from(new Set(value.filter((item) => allowed.includes(String(item))))) : allowed;
 }
 
