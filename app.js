@@ -8,6 +8,7 @@
   var API_URL = '/api/queue';
   var STORAGE_KEY = 'barberia_turnos_v2';
   var MY_TURN_KEY = 'barberia_mi_turno_v2';
+  var PENDING_RENEWAL_KEY = 'barberia_renovacion_pendiente_v1';
   var POLL_MS = 5000;
 
   var CONFIG = {
@@ -35,6 +36,7 @@
   var isSubmitting = false;
   var lastAnnouncedKey = '';
   var pendingConfirm = null;
+  var pendingRenewal = null;
   var attendedCleared = '';
 
   // DOM
@@ -213,6 +215,20 @@
     localStorage.removeItem(MY_TURN_KEY);
     window.dispatchEvent(new CustomEvent('barberia-turno', { detail: null }));
   }
+  function loadPendingRenewal() {
+    try {
+      var raw = localStorage.getItem(PENDING_RENEWAL_KEY);
+      if (!raw) return null;
+      var value = JSON.parse(raw);
+      return value && value.code && value.phone ? value : null;
+    } catch (e) { return null; }
+  }
+  function savePendingRenewal(value) {
+    pendingRenewal = value;
+    if (value) localStorage.setItem(PENDING_RENEWAL_KEY, JSON.stringify(value));
+    else localStorage.removeItem(PENDING_RENEWAL_KEY);
+  }
+  function clearPendingRenewal() { savePendingRenewal(null); }
 
   function setBusy(btn, busy) {
     if (!btn) return;
@@ -604,7 +620,7 @@
     var own = code || (mine && mine.code) || '';
     try { state = await apiGet(own); return state; } catch (e) { state = loadLocal(); return state; }
   }
-  async function joinQueue(barberId, name, lastName, phone, service, code, scheduledAt) {
+  async function joinQueue(barberId, name, lastName, phone, service, code, scheduledAt, replaceCode) {
     // El servidor confirma el guardado en KV y devuelve el turno exacto creado.
     // Nunca se inventa un turno local si el servidor no confirma la operación.
     var response = await apiPostRaw({
@@ -616,7 +632,8 @@
       service: service,
       duration: serviceDuration(service),
       code: code,
-      scheduledAt: scheduledAt || ''
+      scheduledAt: scheduledAt || '',
+      replaceCode: replaceCode || ''
     });
     state = normalizeState(response && response.state ? response.state : response);
     saveLocal(state);
@@ -713,49 +730,24 @@
     var mine = getMyTurn();
     if (!mine) return;
     setBusy(btnReassignTurn, true);
-    var newCode = makeClientCode(mine.barberId, getBarberState(mine.barberId).lastNumber + 1);
-    try {
-      var data = await apiPostRaw({
-        action: 'reassign', barberId: mine.barberId, code: mine.code, newCode: newCode, duration: serviceDuration(mine.service)
-      });
-      state = normalizeState(data.state || data);
-      saveLocal(state);
-      setMyTurn({
-        number: toInt(data.number), name: mine.name, lastName: mine.lastName,
-        phone: mine.phone, service: mine.service, duration: serviceDuration(mine.service), barberId: mine.barberId,
-        code: cleanCode(data.code) || newCode
-      });
-    } catch (e) {
-      if (e && e.status === 409) { closeConfirm(); showExpiredNotice(); setBusy(btnReassignTurn, false); return; }
-      if (e && e.status) { showConfirmError(e.message); setBusy(btnReassignTurn, false); return; }
-      var local = loadLocal();
-      var item = removeTurnFromState(local, mine.barberId, mine.code);
-      if (!item) {
-        showConfirmError('No se pudo mover el turno. Intenta de nuevo.');
-        setBusy(btnReassignTurn, false);
-        return;
-      }
-      var b = local.barbers[mine.barberId] || defaultBarberState();
-      var next = nextBarberNumber(local, b);
-      b.waiting.push({
-        number: next, name: item.name || mine.name, lastName: item.lastName || mine.lastName,
-        phone: item.phone || mine.phone, service: item.service || mine.service,
-        duration: item.duration || serviceDuration(item.service || mine.service),
-        code: newCode, joinedAt: new Date().toISOString()
-      });
-      local.barbers[mine.barberId] = b;
-      state = local;
-      saveLocal(local);
-      setMyTurn({
-        number: next, name: item.name || mine.name, lastName: item.lastName || mine.lastName,
-        phone: item.phone || mine.phone, service: item.service || mine.service,
-        duration: item.duration || serviceDuration(item.service || mine.service),
-        barberId: mine.barberId, code: newCode
-      });
-    }
+    // El turno anterior sigue activo hasta confirmar la nueva reserva.
+    savePendingRenewal({ code: mine.code, name: mine.name || '', lastName: mine.lastName || '', phone: mine.phone || '', provisionalCode: '' });
+    clearMyTurn();
+    form.reset();
+    clearServiceSelection();
+    selectedBarberId = '';
+    barberSelect.value = '';
+    nameInput.value = mine.name || '';
+    lastNameInput.value = mine.lastName || '';
+    phoneInput.value = String(mine.phone || '').replace(/\D/g, '').replace(/^57(?=\d{10}$)/, '');
+    clearFieldErrors();
+    resetDataScroll();
     closeConfirm();
-    setBusy(btnReassignTurn, false);
     render();
+    showStep(1, false);
+    await loadSlots();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setBusy(btnReassignTurn, false);
   }
 
   function showConfirmError(msg) {
@@ -1391,9 +1383,16 @@
         showStep(2);
         return;
       }
-      var provisional = makeClientCode(barberId, getBarberState(barberId).lastNumber + 1);
-      var booking = await joinQueue(barberId, name, lastName, phone, service, provisional, currentSlot.iso);
+      var provisional = pendingRenewal && pendingRenewal.provisionalCode
+        ? pendingRenewal.provisionalCode
+        : makeClientCode(barberId, getBarberState(barberId).lastNumber + 1);
+      if (pendingRenewal && !pendingRenewal.provisionalCode) {
+        pendingRenewal.provisionalCode = provisional;
+        savePendingRenewal(pendingRenewal);
+      }
+      var booking = await joinQueue(barberId, name, lastName, phone, service, provisional, currentSlot.iso, pendingRenewal ? pendingRenewal.code : '');
       var savedTurn = booking.turn;
+      clearPendingRenewal();
       var myNumber = savedTurn.number;
       var myCode = savedTurn.code || provisional;
       var myPhone = savedTurn.phone || phone;
@@ -1494,6 +1493,7 @@
   });
 
   function startAnotherTurn() {
+    clearPendingRenewal();
     var mine = getMyTurn();
     var keepBarber = mine ? mine.barberId : selectedBarberId;
     clearMyTurn();
@@ -1543,7 +1543,7 @@
       if (!mine) return;
       openConfirm({
         title: '¿Renovar tu turno?',
-        message: 'Tu turno actual se cancelará y quedarás al final de la fila con un número nuevo.',
+        message: 'Volverás a elegir barbero, servicio y horario. Tu turno actual seguirá activo hasta que confirmes la nueva reserva.',
         confirmLabel: 'Sí, renovar',
         onConfirm: reassignMyTurn
       });
@@ -1680,8 +1680,17 @@
 
   async function init() {
     await Promise.all([loadConfig(), loadUnavailability()]);
+    pendingRenewal = loadPendingRenewal();
     var mine = getMyTurn();
-    if (mine && mine.barberId && getBarber(mine.barberId)) {
+    if (pendingRenewal) {
+      nameInput.value = pendingRenewal.name || '';
+      lastNameInput.value = pendingRenewal.lastName || '';
+      phoneInput.value = String(pendingRenewal.phone || '').replace(/\D/g, '').replace(/^57(?=\d{10}$)/, '');
+      selectedBarberId = '';
+      barberSelect.value = '';
+      clearServiceSelection();
+      showStep(1, false);
+    } else if (mine && mine.barberId && getBarber(mine.barberId)) {
       selectedBarberId = mine.barberId;
     }
     await fetchState();
