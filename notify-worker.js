@@ -495,8 +495,9 @@ async function runWhatsAppOutbox(env) {
     if (!raw) continue;
     let pending;
     try { pending = JSON.parse(raw); } catch { await env.TURNOS_KV.delete(key.name); continue; }
-    const supportedTypes = ['join', 'thanks', 'confirm_request', 'approach', 'noshow', 'cancel', 'renew', 'called', 'barber_new_turn', 'loyalty_reward'];
-    if (!pending.to || !pending.message || (pending.meta && pending.meta.type && !supportedTypes.includes(String(pending.meta.type)))) { await env.TURNOS_KV.delete(key.name); continue; }
+    // La bandeja debe reintentar cualquier mensaje creado por notifyWhatsApp.
+    // No filtrar por tipo: los nuevos eventos también deben poder recuperarse.
+    if (!pending.to || !pending.message) { await env.TURNOS_KV.delete(key.name); continue; }
     if (pending.nextAt && Number(pending.nextAt) > now) continue;
     const at = Date.parse(pending.at || '');
     if (Number.isFinite(at) && now - at > 7 * 86400000) { await env.TURNOS_KV.delete(key.name); continue; }
