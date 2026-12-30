@@ -1592,7 +1592,7 @@ async function handleQueuePost(context) {
     wakeNotifier(context, env);
     const config = await readConfig(env);
     const barberMeta = (config.barbers || []).find((entry) => entry.id === barberId) || {};
-    const clientName = String((item.name || '') + ' ' + (item.lastName || '')).replace(/\\s+/g, ' ').trim();
+    const clientName = String((item.name || '') + ' ' + (item.lastName || '')).replace(/\s+/g, ' ').trim();
     await sendWhatsApp(context, env, item.phone, turnApproachMessage({
       name: clientName || 'cliente',
       businessName: config.businessName,
