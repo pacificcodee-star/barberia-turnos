@@ -216,7 +216,9 @@ function turnRenewedMessage(data) {
     (data.service ? '✂️ Servicio: *' + data.service + '*\n' : '') +
     '🔑 Código del turno: *' + (data.code || '') + '*\n\n' +
     messageFooter(data);
-}function turnApproachMessage(data) {
+}
+
+function turnApproachMessage(data) {
   return '💈 *ASISTENCIA CONFIRMADA*\n\n' +
     '¡Hola, ' + (data.name || 'cliente') + '!\n\n' +
     'Tu asistencia ha sido confirmada correctamente.\n\n' +
