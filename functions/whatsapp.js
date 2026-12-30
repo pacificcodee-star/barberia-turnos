@@ -207,9 +207,13 @@ function turnCancelledMessage(data) {
 
 function turnRenewedMessage(data) {
   return '💈 *TURNO RENOVADO*\n\n' +
-    '🔄 Hola, ' + (data.name || 'cliente') + '.\n\n' +
-    '✅ Tu turno fue renovado correctamente.\n' +
+    'Hola, ' + (data.name || 'cliente') + '.\n\n' +
+    'Tu nueva reserva quedó confirmada.\n' +
     '🔢 Nuevo número: *#' + data.newNumber + '*\n' +
+    (data.date ? '📅 Fecha: *' + data.date + '*\n' : '') +
+    (data.slot ? '🕒 Hora: *' + data.slot + (data.slotEnd ? ' - ' + data.slotEnd : '') + '*\n' : '') +
+    (data.barber ? '💈 Barbero: *' + data.barber + '*\n' : '') +
+    (data.service ? '✂️ Servicio: *' + data.service + '*\n' : '') +
     '🔑 Código del turno: *' + (data.code || '') + '*\n\n' +
     messageFooter(data);
 }
