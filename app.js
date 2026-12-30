@@ -1001,7 +1001,7 @@
       return;
     }
     if (slotHint) slotHint.textContent = 'Cargando horarios...';
-    apiPostRaw({ action: 'slots', barberId: selectedBarberId, service: serviceInput.value, duration: serviceDuration(serviceInput.value), date: selectedDate })
+    apiPostRaw({ action: 'slots', barberId: selectedBarberId, service: serviceInput.value, duration: serviceDuration(serviceInput.value), date: selectedDate, replaceCode: pendingRenewal ? pendingRenewal.code : '' })
       .then(function (data) {
         if (requestId !== slotRequest) return;
         // La API devuelve la fecha operativa; después de medianoche puede
