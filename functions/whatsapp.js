@@ -258,10 +258,10 @@ function turnCalledMessage(data) {
 }
 
 function turnNoShowMessage(data) {
-  return '💈 *TURNO NO ASISTIDO*\n\n' +
-    '⚠️ Hola, ' + (data.name || 'cliente') + '.\n\n' +
-    'Tu turno *#' + data.number + '* no pudo ser atendido porque no se confirmó a tiempo.\n' +
-    'Puedes sacar uno nuevo cuando quieras.\n\n' +
+  return '💈 *TURNO MARCADO COMO NO ASISTIDO*\n\n' +
+    'Hola, ' + (data.name || 'cliente') + '.\n\n' +
+    'Registramos que no te presentaste al turno *#' + data.number + '*.\n' +
+    'Si todavía necesitas el servicio, puedes reservar un nuevo turno desde nuestra página.\n\n' +
     messageFooter(data);
 }
 

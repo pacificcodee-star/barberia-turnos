@@ -424,8 +424,7 @@ function specialPercent(config, date) {
 }
 
 async function sendWhatsApp(context, env, to, message, meta) {
-  const type = meta && meta.type;
-  if (!['join', 'thanks', 'approach'].includes(type) || !to || !message) return;
+  if (!to || !message) return { ok: false, reason: 'empty' };
   const task = notifyWhatsApp(env, to, message, meta);
   if (context && typeof context.waitUntil === 'function') { context.waitUntil(task); return; }
   await task;
@@ -1591,6 +1590,18 @@ async function handleQueuePost(context) {
     item.confirmedAt = new Date().toISOString();
     await writeState(env, state);
     wakeNotifier(context, env);
+    const config = await readConfig(env);
+    const barberMeta = (config.barbers || []).find((entry) => entry.id === barberId) || {};
+    const clientName = String((item.name || '') + ' ' + (item.lastName || '')).replace(/\s+/g, ' ').trim();
+    await sendWhatsApp(context, env, item.phone, turnApproachMessage({
+      name: clientName || 'cliente',
+      businessName: config.businessName,
+      address: config.address,
+      barber: barberMeta.name || '',
+      service: item.service || '',
+      number: item.number,
+      code
+    }), { type: 'approach', code, instance: barberMeta.whatsappInstance || '' });
     return json(state, 200);
   }
 
@@ -1639,10 +1650,12 @@ async function handleQueuePost(context) {
         const barberState = ensureBarber(state, barberId);
         barberState.servedCount = Math.max(0, toInt(barberState.servedCount) - 1);
       }
+      const wasAlreadyNoShow = String(record.status || '').toLowerCase() === 'no_asistio';
       await recordTurn(env, { id: code, code, barberId, status: 'no_asistio', by: 'equipo' });
       const barberMeta = (config.barbers || []).find((entry) => entry.id === barberId) || {};
-      if (record.phone) {
-        await sendWhatsApp(context, env, record.phone, turnNoShowMessage({
+      const clientPhone = record.phone || record.clientPhone || '';
+      if (!wasAlreadyNoShow && clientPhone) {
+        await sendWhatsApp(context, env, clientPhone, turnNoShowMessage({
           name: record.client || 'cliente', number: record.number, businessName: config.businessName
         }), { type: 'noshow', code, instance: barberMeta.whatsappInstance || '' });
       }
