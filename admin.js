@@ -1290,7 +1290,9 @@
       var code=String(item.code||item.id||'').trim().toUpperCase();
       if(code&&seen[code])return;
       var raw=String(item.status||'').toLowerCase();
-      if(raw==='eliminado')return;
+      // Los turnos renovados se conservan en el historial, pero no deben
+      // volver a mostrarse en el panel operativo de Turnos del barbero.
+      if(raw==='eliminado'||raw==='renovado')return;
       var status=raw==='finalizado'||raw==='done'?'done'
         :raw==='cancelado'||raw==='cancelada'||raw==='cancelled'?'cancelled'
         :raw==='no_asistio'||raw==='noshow'?'noshow'
