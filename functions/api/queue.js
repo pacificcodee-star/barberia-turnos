@@ -364,23 +364,28 @@ function availableSlots(barber, duration, config, dateKey, additionalBusy) {
   const minutes = Math.max(5, toInt(duration) || 15);
   if (!schedule) return [];
   const busy = barberBusyRanges(barber, key, config).concat(Array.isArray(additionalBusy) ? additionalBusy : []);
-  // El primer turno debe permitir 5 minutos de llegada y alinearse a
-  // intervalos de 5 minutos. La duración del servicio limita el cierre,
-  // pero no debe determinar el intervalo entre opciones: hacerlo omitía
-  // horarios válidos (por ejemplo, 10:15 para un servicio de 40 min que
-  // termina antes del cierre de las 11:00).
-  const slotStep = 5;
-  const earliest = Math.max(schedule.open, Math.ceil(schedule.nowMinutes + 5));
-  const first = Math.ceil(earliest / slotStep) * slotStep;
+  // Cada opción avanza según la duración del servicio seleccionado.
+  // Si el barbero está libre ahora, se exige una anticipación de 5 minutos.
+  // Si está atendiendo un servicio que cubre el momento actual, el siguiente
+  // turno puede comenzar 1 minuto después de que ese servicio termine.
+  const now = schedule.nowMinutes;
+  const active = busy.filter((range) => range.start <= now && range.end > now);
+  const earliest = active.length
+    ? Math.max(schedule.open, Math.max(...active.map((range) => range.end)) + 1)
+    : Math.max(schedule.open, Math.ceil(now + 5));
   const slots = [];
-  for (let start = first; start + minutes <= schedule.close; start += slotStep) {
+  let start = earliest;
+  while (start + minutes <= schedule.close) {
     const end = start + minutes;
-    // Los rangos ocupados se respetan por completo; el siguiente candidato
-    // se evalúa en la misma cuadrícula de 5 minutos, sin añadir un minuto
-    // artificial ni saltarse opciones posteriores que sí caben.
-    const conflicts = busy.some((range) => start < range.end && end > range.start);
-    if (conflicts) continue;
+    const conflicts = busy.filter((range) => start < range.end && end > range.start);
+    if (conflicts.length) {
+      // Mantener un minuto entre servicios ya reservados y el siguiente.
+      const busyUntil = Math.max(...conflicts.map((range) => range.end));
+      start = Math.max(start + 1, busyUntil + 1);
+      continue;
+    }
     slots.push({ minutes: start, label: timeLabel12(start), endLabel: timeLabel12(end), iso: businessIso(key, start) });
+    start += minutes;
   }
   return slots;
 }
