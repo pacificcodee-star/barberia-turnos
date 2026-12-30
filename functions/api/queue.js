@@ -306,10 +306,11 @@ function minutesOnBusinessDate(timestamp, dateKey, config) {
   return null;
 }
 
-function barberBusyRanges(barber, dateKey, config) {
+function barberBusyRanges(barber, dateKey, config, excludedCode) {
   const ranges = [];
   if (!barber) return ranges;
-  if (barber.currentNumber > 0) {
+  const excluded = cleanCode(excludedCode);
+  if (barber.currentNumber > 0 && (!excluded || cleanCode(barber.currentCode) !== excluded)) {
     // La hora real solo reemplaza la reservada cuando el servicio ya está
     // marcado como atendiendo. Llamar/promover un turno no inicia su duración.
     const started = barber.currentStatus === 'atendiendo'
@@ -323,6 +324,7 @@ function barberBusyRanges(barber, dateKey, config) {
     if (start !== null) ranges.push({ start, end: start + serviceDuration(barber.currentService, barber.currentDuration, config) });
   }
   (barber.waiting || []).forEach((item) => {
+    if (excluded && cleanCode(item.code) === excluded) return;
     const at = Date.parse(item.scheduledAt || '');
     if (!Number.isFinite(at)) return;
     const start = minutesOnBusinessDate(at, dateKey, config);
@@ -341,13 +343,14 @@ function barberBusyRanges(barber, dateKey, config) {
 }
 
 /** Horarios libres de una fecha para un barbero y una duración. */
-async function historyBusyRanges(env, barberId, dateKey, config) {
+async function historyBusyRanges(env, barberId, dateKey, config, excludedCode) {
   // El historial es una segunda fuente de reservas: evita que una cita desaparezca
   // del calendario si la cola se lee desde una réplica KV todavía desactualizada.
   const inactive = new Set(['cancelado', 'cancelada', 'renovado', 'finalizado']);
   const history = await readHistory(env);
+  const excluded = cleanCode(excludedCode);
   return history.filter((item) => {
-    if (!item || item.barberId !== barberId || !item.scheduledAt || inactive.has(String(item.status || '').toLowerCase())) return false;
+    if (!item || (excluded && cleanCode(item.code || item.id) === excluded) || item.barberId !== barberId || !item.scheduledAt || inactive.has(String(item.status || '').toLowerCase())) return false;
     const at = Date.parse(item.scheduledAt);
     return Number.isFinite(at) && businessDateForTimestamp(config, at) === String(dateKey);
   }).map((item) => {
@@ -358,12 +361,12 @@ async function historyBusyRanges(env, barberId, dateKey, config) {
   }).filter((range) => range && Number.isFinite(range.start) && Number.isFinite(range.end));
 }
 
-function availableSlots(barber, duration, config, dateKey, additionalBusy) {
+function availableSlots(barber, duration, config, dateKey, additionalBusy, excludedCode) {
   const key = String(dateKey || businessParts().dateKey);
   const schedule = scheduleForDate(config, key);
   const minutes = Math.max(5, toInt(duration) || 15);
   if (!schedule) return [];
-  const busy = barberBusyRanges(barber, key, config).concat(Array.isArray(additionalBusy) ? additionalBusy : []);
+  const busy = barberBusyRanges(barber, key, config, excludedCode).concat(Array.isArray(additionalBusy) ? additionalBusy : []);
   // Cada opción avanza según la duración del servicio seleccionado.
   // Si el barbero está libre ahora, se exige una anticipación de 5 minutos.
   // Si está atendiendo un servicio que cubre el momento actual, el siguiente
@@ -886,8 +889,9 @@ async function handleQueuePost(context) {
     const date = businessDateForTimestamp(config, Date.now());
     const requestedDate = /^\d{4}-\d{2}-\d{2}$/.test(String(body.date || '')) ? String(body.date) : calendarToday;
     if (requestedDate !== calendarToday && requestedDate !== date) return json({ error: 'Solo puedes sacar turnos para hoy.' }, 400);
-    const historicalBusy = await historyBusyRanges(env, barberId, date, config);
-    const slots = availableSlots(barber, duration, config, date, historicalBusy);
+    const replaceCode = cleanCode(body.replaceCode);
+    const historicalBusy = await historyBusyRanges(env, barberId, date, config, replaceCode);
+    const slots = availableSlots(barber, duration, config, date, historicalBusy, replaceCode);
     const day = businessParts(new Date(date + 'T12:00:00-05:00')).day;
     const schedule = scheduleForDate(config, date);
     const blocks = (await readUnavailability(env)).entries.filter((entry) => {
@@ -993,16 +997,16 @@ async function handleQueuePost(context) {
         const startMinutes = minutesOnBusinessDate(requestedAt, slotBusinessDate, config);
         const endMinutes = startMinutes === null ? null : startMinutes + duration;
         // La validación del panel aplica el mismo horario extendido y la misma disponibilidad.
-        const historicalBusy = await historyBusyRanges(env, barberId, slotBusinessDate, config);
-        const clash = barberBusyRanges(barber, slotBusinessDate, config).concat(historicalBusy)
+        const historicalBusy = await historyBusyRanges(env, barberId, slotBusinessDate, config, body.replaceCode);
+        const clash = barberBusyRanges(barber, slotBusinessDate, config, body.replaceCode).concat(historicalBusy)
           .some((range) => startMinutes !== null && startMinutes < range.end && endMinutes > range.start);
         if (!schedule || startMinutes === null || startMinutes < schedule.open || endMinutes > schedule.close ||
             (slotBusinessDate === businessParts().dateKey && requestedAt < Date.now() - 60000) || clash)
           return json({ error: 'Esa hora no está disponible para el barbero o queda fuera del horario del negocio.' }, 409);
         slot = { minutes: startMinutes, label: timeLabel12(startMinutes), endLabel: timeLabel12(endMinutes), iso: new Date(requestedAt).toISOString() };
       } else {
-        const historicalBusy = await historyBusyRanges(env, barberId, slotBusinessDate, config);
-        slot = availableSlots(barber, duration, config, slotBusinessDate, historicalBusy)
+        const historicalBusy = await historyBusyRanges(env, barberId, slotBusinessDate, config, body.replaceCode);
+        slot = availableSlots(barber, duration, config, slotBusinessDate, historicalBusy, body.replaceCode)
           .find((item) => Math.abs(Date.parse(item.iso) - requestedAt) < 60000) || null;
       }
       if (!slot) return json({ error: 'Esa hora ya no está disponible. Elige otra hora.' }, 400);
