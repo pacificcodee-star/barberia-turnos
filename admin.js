@@ -1102,6 +1102,34 @@
     return String(hour).padStart(2, '0') + ':' + match[2];
   }
 
+  function updateScheduleLiveStatus() {
+    var status = $('schedule-live-status');
+    if (!status) return;
+    var schedule = readScheduleForm();
+    var now = businessParts(new Date());
+    var today = schedule.days.filter(function (day) { return Number(day.day) === now.day; })[0];
+    var openMinutes = today ? timeToMinutes(today.open) : 540;
+    var closeMinutes = today ? timeToMinutes(today.close) : 1200;
+    var isClosed = !today || today.closed || !today.open || !today.close || openMinutes === closeMinutes;
+    var isOpen = false;
+    if (!isClosed) {
+      isOpen = openMinutes < closeMinutes
+        ? now.minutes >= openMinutes && now.minutes < closeMinutes
+        : now.minutes >= openMinutes || now.minutes < closeMinutes;
+    }
+    status.classList.toggle('is-open', isOpen);
+    status.classList.toggle('is-closed', !isOpen);
+    if (isClosed) {
+      status.textContent = 'Cerrado hoy · El negocio no atiende este día.';
+    } else if (isOpen) {
+      status.textContent = 'Abierto ahora · Horario de hoy: ' + today.open + ' a ' + today.close + '.';
+    } else if (now.minutes < openMinutes) {
+      status.textContent = 'Cerrado ahora · Abre hoy a las ' + today.open + '.';
+    } else {
+      status.textContent = 'Cerrado ahora · El horario de hoy terminó a las ' + today.close + '.';
+    }
+  }
+
   function renderScheduleForm() {
     var wrap = $('schedule-days');
     if (!wrap) return;
@@ -1165,7 +1193,11 @@
         });
         row.classList.toggle('is-closed', closed.checked);
       }
-      closed.addEventListener('change', applyClosed);
+      closed.addEventListener('change', function () { applyClosed(); updateScheduleLiveStatus(); });
+      [openField.input, openField.period, closeField.input, closeField.period].forEach(function (control) {
+        control.addEventListener('input', updateScheduleLiveStatus);
+        control.addEventListener('change', updateScheduleLiveStatus);
+      });
       applyClosed();
 
       row.appendChild(name);
@@ -1174,6 +1206,7 @@
       row.appendChild(closedLabel);
       wrap.appendChild(row);
     });
+    updateScheduleLiveStatus();
   }
 
   function readScheduleForm(containerId) {
