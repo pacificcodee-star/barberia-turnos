@@ -1087,15 +1087,11 @@ async function handleQueuePost(context) {
     };
     barber.waiting.push(joinedItem);
     barber.waiting.sort((a, b) => (Date.parse(a.scheduledAt || '') || 0) - (Date.parse(b.scheduledAt || '') || 0) || ((a.number || 0) - (b.number || 0)));
-    // Persistir y verificar el horario en el estado principal antes de notificar.
+    // La escritura confirmada por KV es el punto de persistencia.
+    // No hacer una lectura inmediata: Cloudflare KV es eventualmente consistente
+    // y puede devolver brevemente una versión anterior aunque el put haya terminado.
+    // El turno que acabamos de construir es la respuesta canónica de esta operación.
     await writeState(env, state);
-    const persistedState = await readState(env);
-    const persistedBarber = persistedState.barbers && persistedState.barbers[barberId];
-    const persistedTurn = persistedBarber && (persistedBarber.waiting || []).find((item) => cleanCode(item.code) === code);
-    if (!persistedTurn || !persistedTurn.scheduledAt ||
-        Math.abs(Date.parse(persistedTurn.scheduledAt) - Date.parse(joinedItem.scheduledAt)) >= 60000) {
-      return json({ error: 'No se pudo verificar el guardado de la hora seleccionada. Vuelve a elegir el horario.' }, 500);
-    }
 
     // La reserva ya está guardada. Los servicios externos y el historial no deben
     // convertir una reserva válida en un error de confirmación para el cliente.
