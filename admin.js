@@ -338,6 +338,7 @@
     return configBarbers().filter(function (b) { return b && b.active !== false; });
   }
 
+  function allBarberModules() { return ['turnos', 'indisponibilidad', 'clientes', 'fidelizacion', 'barberos', 'servicios', 'whatsapp', 'reportes', 'finanzas', 'auditoria', 'configuracion']; }
   function defaultBarberModules() { return ['turnos', 'indisponibilidad', 'whatsapp', 'reportes', 'fidelizacion']; }
   function setBarberModuleChecks(modules) {
     var selected = Array.isArray(modules) ? modules : defaultBarberModules();
@@ -2589,7 +2590,7 @@
     for (var j = 0; j < barberSections.length; j++) barberSections[j].hidden = business;
     if (!business) document.querySelectorAll('.dash-nav-item[data-module]').forEach(function (item) {
       var key = item.getAttribute('data-module');
-      if (defaultBarberModules().indexOf(key) >= 0) item.hidden = !barberHasModule(key);
+      if (allBarberModules().indexOf(key) >= 0) item.hidden = !barberHasModule(key);
     });
     var navSections = document.querySelectorAll('.dash-nav-section');
     for (var k = 0; k < navSections.length; k++) {
@@ -2613,7 +2614,7 @@
       var role = sections[i].getAttribute('data-role');
       var panelName = sections[i].getAttribute('data-module-panel');
       var allowed = !role || (role === 'business' && business) || (role === 'barber' && !business);
-      if (!business && defaultBarberModules().indexOf(panelName) >= 0 && !barberHasModule(panelName)) allowed = false;
+      if (!business && allBarberModules().indexOf(panelName) >= 0) allowed = barberHasModule(panelName);
       sections[i].hidden = panelName !== name || !allowed;
     }
   }
@@ -2633,8 +2634,7 @@
   }
 
   function setModule(name) {
-    if (!isBusiness() && ['barberos', 'servicios', 'configuracion', 'clientes', 'finanzas', 'auditoria'].indexOf(name) >= 0) name = 'inicio';
-    if (!isBusiness() && defaultBarberModules().indexOf(name) >= 0 && !barberHasModule(name)) name = 'inicio';
+    if (!isBusiness() && allBarberModules().indexOf(name) >= 0 && !barberHasModule(name)) name = 'inicio';
     applyModuleVisibility(name);
     var navs = document.querySelectorAll('.dash-nav-item');
     for (var j = 0; j < navs.length; j++) {
