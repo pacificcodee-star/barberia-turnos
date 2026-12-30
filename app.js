@@ -1128,7 +1128,7 @@
       if (bs.waiting[i].number === mine.number) { waitingIndex = i; waitingItem = bs.waiting[i]; break; }
     }
     var activeTurn = waitingIndex >= 0 || bs.currentNumber === mine.number;
-    // Solo se bloquea cuando ya es su turno en la silla; confirmado y esperando todavía puede cancelar o renovar.
+    // Solo se bloquea cuando ya es su turno en la silla.
     var inChairTurn = bs.currentNumber === mine.number &&
       (bs.currentStatus === 'atendiendo' || bs.currentStatus === 'acercandose');
     if (btnCancelTurn) btnCancelTurn.hidden = !activeTurn || inChairTurn;
