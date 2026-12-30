@@ -495,19 +495,19 @@ async function runWhatsAppOutbox(env) {
     if (!raw) continue;
     let pending;
     try { pending = JSON.parse(raw); } catch { await env.TURNOS_KV.delete(key.name); continue; }
-    if (!pending.to || !pending.message || !['join', 'thanks', 'confirm_request', 'approach', 'noshow'].includes(String(pending.meta && pending.meta.type || ''))) { await env.TURNOS_KV.delete(key.name); continue; }
+    const supportedTypes = ['join', 'thanks', 'confirm_request', 'approach', 'noshow', 'cancel', 'renew', 'called', 'barber_new_turn', 'loyalty_reward'];
+    if (!pending.to || !pending.message || (pending.meta && pending.meta.type && !supportedTypes.includes(String(pending.meta.type)))) { await env.TURNOS_KV.delete(key.name); continue; }
     if (pending.nextAt && Number(pending.nextAt) > now) continue;
     const at = Date.parse(pending.at || '');
-    if (Number.isFinite(at) && now - at > 86400000) { await env.TURNOS_KV.delete(key.name); continue; }
+    if (Number.isFinite(at) && now - at > 7 * 86400000) { await env.TURNOS_KV.delete(key.name); continue; }
 
     const result = await sendWhatsApp(env, pending.to, pending.message, { instance: pending.meta && pending.meta.instance });
     if (result.ok) { await env.TURNOS_KV.delete(key.name); continue; }
 
     pending.attempts = (Number(pending.attempts) || 0) + 1;
-    pending.nextAt = now + Math.min(600, 30 * pending.attempts) * 1000;
+    pending.nextAt = now + Math.min(3600, 30 * Math.pow(2, Math.min(pending.attempts - 1, 7))) * 1000;
     pending.lastError = String(result.reason || result.status || 'error');
-    if (pending.attempts >= 10) await env.TURNOS_KV.delete(key.name);
-    else await env.TURNOS_KV.put(key.name, JSON.stringify(pending));
+    await env.TURNOS_KV.put(key.name, JSON.stringify(pending));
   }
 }
 
