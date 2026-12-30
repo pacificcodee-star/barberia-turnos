@@ -1108,11 +1108,11 @@ async function handleQueuePost(context) {
       service, duration, price: turnPrice, scheduledAt: joinedItem.scheduledAt, status: 'pendiente', by: staff ? 'equipo' : 'cliente'
     });
     if (replacedTurn) {
-      await sendWhatsApp(context, env, phone, turnRenewedMessage({
-        name: fullClientName, newNumber: nextNumber, code, businessName: config.businessName,
-        barber: joinBarber.name || '', service, slot: slot ? slot.label : '',
-        slotEnd: slot ? slot.endLabel : '', date: slotBusinessDate || ''
-      }), { type: 'renew', code, instance: joinInstance });
+      await sendWhatsApp(context, env, phone, turnJoinedMessage({
+        name: fullClientName, number: nextNumber, businessName: config.businessName, service, code,
+        slot: slot ? slot.label : '', slotEnd: slot ? slot.endLabel : '', duration, notes: joinedItem.notes,
+        price: turnPrice
+      }), { type: 'join', code, instance: joinInstance });
       if (replacedPromoted) await notifyApproach(context, env, replacedBarberId, config, replacedPromoted);
     } else {
       await sendWhatsApp(context, env, phone, turnJoinedMessage({
@@ -1122,21 +1122,6 @@ async function handleQueuePost(context) {
       }), { type: 'join', code, instance: joinInstance });
     }
 
-    // El aviso especial de "NUEVO TURNO REGISTRADO" al WhatsApp del barbero
-    // se envía únicamente cuando el turno nace de una renovación.
-    // Las reservas normales conservan su flujo habitual de confirmación al cliente.
-    if (replacedTurn && joinBarber.whatsapp) {
-      await sendWhatsApp(context, env, joinBarber.whatsapp, turnBarberNewTurnMessage({
-        name: fullClientName,
-        number: nextNumber,
-        businessName: config.businessName,
-        service,
-        code,
-        slot: slot ? slot.label : '',
-        pendingCount: barber.waiting.length,
-        currentNumber: barber.currentNumber || 0
-      }), { type: 'barber_new_turn', code, instance: joinInstance });
-    }
     return json(Object.assign({}, state, { turn: joinedItem }), 200);
   }
 
@@ -1299,19 +1284,16 @@ async function handleQueuePost(context) {
     wakeNotifier(context, env);
     const renewConfig = await readConfig(env);
     const renewInstance = ((renewConfig.barbers || []).find((entry) => entry.id === barberId) || {}).whatsappInstance || '';
-    await sendWhatsApp(context, env, item.phone, turnRenewedMessage({ name: item.name || 'Cliente', newNumber: nextNumber, code: newCode, businessName: renewConfig.businessName }), { type: 'renew', code: newCode, instance: renewInstance });
-    const renewBarber = (renewConfig.barbers || []).find((entry) => entry.id === barberId) || {};
-    if (renewBarber.whatsapp) {
-      await sendWhatsApp(context, env, renewBarber.whatsapp, turnBarberNewTurnMessage({
-        name: renewClient,
-        number: nextNumber,
-        businessName: renewConfig.businessName,
-        service: item.service || '',
-        code: newCode,
-        pendingCount: barber.waiting.length,
-        currentNumber: barber.currentNumber || 0
-      }), { type: 'barber_new_turn', code: newCode, instance: renewInstance });
-    }
+    await sendWhatsApp(context, env, item.phone, turnJoinedMessage({
+      name: renewClient || item.name || 'Cliente',
+      number: nextNumber,
+      businessName: renewConfig.businessName,
+      service: item.service || '',
+      code: newCode,
+      duration: serviceDuration(item.service, item.duration),
+      notes: item.notes || '',
+      price: item.price || 0
+    }), { type: 'join', code: newCode, instance: renewInstance });
     if (promoted) await notifyApproach(context, env, barberId, renewConfig, promoted);
     return json({ state: state, number: nextNumber, code: newCode }, 200);
   }
