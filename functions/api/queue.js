@@ -1728,7 +1728,7 @@ async function handleQueuePost(context) {
     }
 
     const closeConfig = await readConfig(env);
-    const closeClient = String((item.name || '') + ' ' + (item.lastName || '')).replace(/\\s+/g, ' ').trim();
+    const closeClient = [item.name, item.lastName].filter(Boolean).join(' ').trim();
     let closeThanks = null;
     let finalPrice = 0;
 
