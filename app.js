@@ -354,12 +354,11 @@
     if (open === close) return true;
     if (close < open) close += 1440;
 
-    // Debe existir un horario al menos 1 minuto desde ahora y el servicio
-    // completo debe terminar antes o exactamente a la hora de cierre.
+    // Debe existir al menos un inicio posible y el servicio completo debe
+    // terminar antes o exactamente a la hora de cierre. La API aplica el mismo
+    // margen de llegada de 5 minutos al generar los horarios.
     var minutes = Math.max(5, Number(duration) || 15);
-    var earliest = Math.max(open, Math.ceil(nowMinutes + 1));
-    // La validación del cliente debe coincidir con la API: no redondear
-    // el primer horario a múltiplos de la duración desde la apertura.
+    var earliest = Math.max(open, Math.ceil(nowMinutes + 5));
     return earliest + minutes > close;
   }
 
