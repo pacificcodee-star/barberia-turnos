@@ -424,8 +424,7 @@ function specialPercent(config, date) {
 }
 
 async function sendWhatsApp(context, env, to, message, meta) {
-  const type = meta && meta.type;
-  if (!['join', 'thanks', 'approach'].includes(type) || !to || !message) return;
+  if (!to || !message) return { ok: false, reason: 'empty' };
   const task = notifyWhatsApp(env, to, message, meta);
   if (context && typeof context.waitUntil === 'function') { context.waitUntil(task); return; }
   await task;
