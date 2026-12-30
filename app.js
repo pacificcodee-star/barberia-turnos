@@ -35,7 +35,6 @@
   var isSubmitting = false;
   var lastAnnouncedKey = '';
   var pendingConfirm = null;
-  var pendingRenewal = null;
   var attendedCleared = '';
 
   // DOM
@@ -213,21 +212,6 @@
     localStorage.removeItem(MY_TURN_KEY);
     window.dispatchEvent(new CustomEvent('barberia-turno', { detail: null }));
   }
-  function loadPendingRenewal() {
-    try {
-      var raw = localStorage.getItem(PENDING_RENEWAL_KEY);
-      if (!raw) return null;
-      var value = JSON.parse(raw);
-      return value && value.code && value.phone ? value : null;
-    } catch (e) { return null; }
-  }
-  function savePendingRenewal(value) {
-    pendingRenewal = value;
-    if (value) localStorage.setItem(PENDING_RENEWAL_KEY, JSON.stringify(value));
-    else localStorage.removeItem(PENDING_RENEWAL_KEY);
-  }
-  function clearPendingRenewal() { savePendingRenewal(null); }
-
   function setBusy(btn, busy) {
     if (!btn) return;
     if (busy) { btn.setAttribute('aria-busy', 'true'); btn.disabled = true; }
@@ -973,7 +957,7 @@
       return;
     }
     if (slotHint) slotHint.textContent = 'Cargando horarios...';
-    apiPostRaw({ action: 'slots', barberId: selectedBarberId, service: serviceInput.value, duration: serviceDuration(serviceInput.value), date: selectedDate, replaceCode: pendingRenewal ? pendingRenewal.code : '' })
+    apiPostRaw({ action: 'slots', barberId: selectedBarberId, service: serviceInput.value, duration: serviceDuration(serviceInput.value), date: selectedDate,  })
       .then(function (data) {
         if (requestId !== slotRequest) return;
         // La API devuelve la fecha operativa; después de medianoche puede
@@ -1369,16 +1353,9 @@
       }
       // Usar siempre la fecha ISO canónica devuelta por el servidor.
       bookingSlot.iso = currentSlot.iso;
-      var provisional = pendingRenewal && pendingRenewal.provisionalCode
-        ? pendingRenewal.provisionalCode
-        : makeClientCode(barberId, getBarberState(barberId).lastNumber + 1);
-      if (pendingRenewal && !pendingRenewal.provisionalCode) {
-        pendingRenewal.provisionalCode = provisional;
-        savePendingRenewal(pendingRenewal);
-      }
-      var booking = await joinQueue(barberId, name, lastName, phone, service, provisional, currentSlot.iso, pendingRenewal ? pendingRenewal.code : '');
+      var provisional = makeClientCode(barberId, getBarberState(barberId).lastNumber + 1);
+      var booking = await joinQueue(barberId, name, lastName, phone, service, provisional, currentSlot.iso);
       var savedTurn = booking.turn;
-      clearPendingRenewal();
       var myNumber = savedTurn.number;
       var myCode = savedTurn.code || provisional;
       var myPhone = savedTurn.phone || phone;
@@ -1479,7 +1456,6 @@
   });
 
   function startAnotherTurn() {
-    clearPendingRenewal();
     var mine = getMyTurn();
     var keepBarber = mine ? mine.barberId : selectedBarberId;
     clearMyTurn();
@@ -1654,19 +1630,8 @@
 
   async function init() {
     await Promise.all([loadConfig(), loadUnavailability()]);
-    pendingRenewal = loadPendingRenewal();
     var mine = getMyTurn();
-    if (pendingRenewal) {
-      nameInput.value = pendingRenewal.name || '';
-      lastNameInput.value = pendingRenewal.lastName || '';
-      phoneInput.value = String(pendingRenewal.phone || '').replace(/\D/g, '').replace(/^57(?=\d{10}$)/, '');
-      selectedBarberId = '';
-      barberSelect.value = '';
-      clearServiceSelection();
-      selectedSlot = null;
-      selectedDate = '';
-      showStep(1, false);
-    } else if (mine && mine.barberId && getBarber(mine.barberId)) {
+    if (mine && mine.barberId && getBarber(mine.barberId)) {
       selectedBarberId = mine.barberId;
     }
     await fetchState();
