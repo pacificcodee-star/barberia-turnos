@@ -1026,6 +1026,37 @@ async function handleQueuePost(context) {
       });
       if (blocked) return json({ error: 'Ese horario no está disponible para este barbero. Elige otra hora.' }, 409);
     }
+    const replaceCode = cleanCode(body.replaceCode);
+    let replacedTurn = null;
+    let replacedBarberId = '';
+    let replacedPromoted = null;
+    if (replaceCode) {
+      let oldOwner = null;
+      let oldItem = null;
+      for (const [ownerId, owner] of Object.entries(state.barbers || {})) {
+        const waitingItem = (owner.waiting || []).find((entry) => cleanCode(entry.code) === replaceCode);
+        if (waitingItem) { oldOwner = owner; oldItem = waitingItem; replacedBarberId = ownerId; break; }
+        if (cleanCode(owner.currentCode) === replaceCode && owner.currentNumber > 0) {
+          oldOwner = owner;
+          oldItem = { number: owner.currentNumber, name: owner.currentName, lastName: owner.currentLastName,
+            phone: owner.currentPhone, service: owner.currentService, duration: owner.currentDuration,
+            code: owner.currentCode, scheduledAt: owner.currentScheduledAt || '' };
+          replacedBarberId = ownerId;
+          break;
+        }
+      }
+      if (!oldOwner || !oldItem) return json({ error: 'No encontramos el turno anterior. Actualiza la página e inténtalo de nuevo.' }, 409);
+      if (cleanPhone(oldItem.phone) !== phone) return json({ error: 'Los datos del cliente no coinciden con el turno que intentas renovar.' }, 403);
+      if (oldOwner.currentNumber > 0 && cleanCode(oldOwner.currentCode) === replaceCode &&
+          (oldOwner.currentStatus === 'atendiendo' || oldOwner.currentStatus === 'acercandose')) {
+        return json({ error: 'Tu turno ya está siendo atendido. No se puede renovar.' }, 409);
+      }
+      const removed = removeTurn(state, replacedBarberId, replaceCode);
+      if (!removed) return json({ error: 'No se pudo liberar el turno anterior. Inténtalo nuevamente.' }, 409);
+      replacedTurn = removed.item;
+      replacedPromoted = promoteConfirmed(state.barbers[replacedBarberId]);
+    }
+
     const reservedNumber = await reserveTurnNumber(context, env, barberId, state.businessDay, barber.lastNumber);
     const nextNumber = reservedNumber || nextBarberNumber(state, barber);
     if (reservedNumber) {
@@ -1053,8 +1084,17 @@ async function handleQueuePost(context) {
     barber.waiting.push(joinedItem);
     barber.waiting.sort((a, b) => (Date.parse(a.scheduledAt || '') || 0) - (Date.parse(b.scheduledAt || '') || 0) || ((a.number || 0) - (b.number || 0)));
     await writeState(env, state);
-    await addStaffNotice(env, { type: 'join', actor: staff ? 'equipo' : 'cliente', barberId, number: nextNumber, code, client: String(name + ' ' + lastName).trim(), service });
-    await recordStaffEvent(env, { type: 'join', barberId, number: nextNumber, code, name: String(name + ' ' + lastName).trim(), service, notifyStaff: !staff, notifyClient: false });
+    const fullClientName = String(name + ' ' + lastName).trim();
+    if (replacedTurn) {
+      await recordTurn(env, { id: replaceCode, status: 'renovado', by: staff ? 'equipo' : 'cliente' });
+      await addStaffNotice(env, { type: 'renew', actor: staff ? 'equipo' : 'cliente', barberId,
+        number: replacedTurn.number, newNumber: nextNumber, code, client: fullClientName, service });
+      await recordStaffEvent(env, { type: 'renew', barberId, number: replacedTurn.number, newNumber: nextNumber,
+        code, name: fullClientName, service, notifyStaff: !staff, notifyClient: false });
+    } else {
+      await addStaffNotice(env, { type: 'join', actor: staff ? 'equipo' : 'cliente', barberId, number: nextNumber, code, client: fullClientName, service });
+      await recordStaffEvent(env, { type: 'join', barberId, number: nextNumber, code, name: fullClientName, service, notifyStaff: !staff, notifyClient: false });
+    }
     wakeNotifier(context, env);
     const joinBarber = (config.barbers || []).find((item) => item.id === barberId) || {};
     const joinInstance = joinBarber.whatsappInstance || '';
@@ -1063,12 +1103,20 @@ async function handleQueuePost(context) {
       number: nextNumber, code, client: String(name + ' ' + lastName).trim(), phone,
       service, duration, price: turnPrice, scheduledAt: joinedItem.scheduledAt, status: 'pendiente', by: staff ? 'equipo' : 'cliente'
     });
-    const fullClientName = String(name + ' ' + lastName).trim();
-    await sendWhatsApp(context, env, phone, turnJoinedMessage({
-      name: fullClientName, number: nextNumber, businessName: config.businessName, service, code,
-      slot: slot ? slot.label : '', slotEnd: slot ? slot.endLabel : '', duration, notes: joinedItem.notes,
-      price: turnPrice
-    }), { type: 'join', code, instance: joinInstance });
+    if (replacedTurn) {
+      await sendWhatsApp(context, env, phone, turnRenewedMessage({
+        name: fullClientName, newNumber: nextNumber, code, businessName: config.businessName,
+        barber: joinBarber.name || '', service, slot: slot ? slot.label : '',
+        slotEnd: slot ? slot.endLabel : '', date: slotBusinessDate || ''
+      }), { type: 'renew', code, instance: joinInstance });
+      if (replacedPromoted) await notifyApproach(context, env, replacedBarberId, config, replacedPromoted);
+    } else {
+      await sendWhatsApp(context, env, phone, turnJoinedMessage({
+        name: fullClientName, number: nextNumber, businessName: config.businessName, service, code,
+        slot: slot ? slot.label : '', slotEnd: slot ? slot.endLabel : '', duration, notes: joinedItem.notes,
+        price: turnPrice
+      }), { type: 'join', code, instance: joinInstance });
+    }
 
     // Notifica al WhatsApp configurado para este barbero cada nueva reserva.
     if (joinBarber.whatsapp) {
