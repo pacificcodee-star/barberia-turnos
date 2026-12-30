@@ -1275,7 +1275,10 @@ async function handleQueuePost(context) {
       subs[newCode] = sub;
       await writeClientSubs(env, subs);
     }
-    if (promoted) await notifyApproach(context, env, barberId, renewConfig, promoted);
+    if (promoted) {
+      const promotedConfig = await readConfig(env);
+      await notifyApproach(context, env, barberId, promotedConfig, promoted);
+    }
     return json({ state: state, number: nextNumber, code: newCode }, 200);
   }
 
