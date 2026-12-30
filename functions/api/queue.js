@@ -1700,7 +1700,8 @@ async function handleQueuePost(context) {
     return json(state, 200);
   }
 
-  // Cierre manual de un turno en espera: el barbero indica si el cliente asistió o no.
+  // Cierre manual de un turno en espera: primero se persiste el estado y la venta.
+  // Las tareas auxiliares (historial, avisos y WhatsApp) nunca deben impedir el cierre.
   if (action === 'close') {
     if (!barberId) return json({ error: 'Falta el barbero.' }, 400);
     if (!(await requireAuth(body, env))) return json({ error: 'Inicia sesión para registrar la asistencia del cliente.' }, 401);
@@ -1709,18 +1710,31 @@ async function handleQueuePost(context) {
     const attended = body.attended === true || body.attended === 'true' || body.attended === 1 || body.attended === '1';
     const barber = ensureBarber(state, barberId);
     const index = (barber.waiting || []).findIndex((turn) => cleanCode(turn.code) === code);
-    if (index < 0) return json({ error: 'No encontramos ese turno en espera.' }, 404);
+    if (index < 0) {
+      const existingSale = (state.sales || []).find((sale) => sale && cleanCode(sale.code) === code && sale.barberId === barberId);
+      const previousHistory = await readHistory(env).catch(() => []);
+      const previousRecord = previousHistory.find((turn) => cleanCode(turn.code || turn.id) === code && turn.barberId === barberId);
+      if ((attended && existingSale) || (!attended && previousRecord && previousRecord.status === 'no_asistio')) {
+        return json(state, 200);
+      }
+      return json({ error: 'No encontramos ese turno en espera. Actualiza el panel.' }, 404);
+    }
+
     const item = barber.waiting.splice(index, 1)[0];
-    if (!attended && item.scheduledAt && !barber.noShowBlocks.some((block) => cleanCode(block.code) === cleanCode(item.code))) {
+    if (!Array.isArray(barber.noShowBlocks)) barber.noShowBlocks = [];
+    if (!attended && item.scheduledAt && !barber.noShowBlocks.some((block) => cleanCode(block.code) === code)) {
       barber.noShowBlocks.push({ code: item.code, scheduledAt: item.scheduledAt, service: item.service, duration: item.duration });
       barber.noShowBlocks = barber.noShowBlocks.slice(-1000);
     }
+
     const closeConfig = await readConfig(env);
-    const closeClient = String((item.name || '') + ' ' + (item.lastName || '')).trim();
+    const closeClient = [item.name, item.lastName].filter(Boolean).join(' ').trim();
     let closeThanks = null;
+    let finalPrice = 0;
+
     if (attended) {
       const priced = (closeConfig.services || []).find((entry) => entry.name === item.service);
-      const history = await readHistory(env);
+      const history = await readHistory(env).catch(() => []);
       const historyRecord = history.find((turn) => cleanCode(turn.code || turn.id) === code && turn.barberId === barberId);
       const existingSale = (state.sales || []).find((sale) => sale && cleanCode(sale.code) === code && sale.barberId === barberId);
       const bookedPrice = toInt(item.price) || toInt(historyRecord && historyRecord.price);
@@ -1728,7 +1742,7 @@ async function handleQueuePost(context) {
       const priceDate = scheduledDate
         ? new Date(scheduledDate)
         : new Date(String((historyRecord && historyRecord.day) || businessParts().dateKey) + 'T12:00:00-05:00');
-      const finalPrice = existingSale
+      finalPrice = existingSale
         ? toInt(existingSale.price)
         : (bookedPrice || (priced ? Math.round(toInt(priced.price) * (1 + specialPercent(closeConfig, priceDate) / 100)) : 0));
       const barberMeta = (closeConfig.barbers || []).find((entry) => entry.id === barberId) || {};
@@ -1749,26 +1763,45 @@ async function handleQueuePost(context) {
         });
         state.sales = state.sales.slice(0, 5000);
       }
-      if (item.code) {
-        await recordTurn(env, { id: item.code, code: item.code, barberId, status: 'finalizado', price: finalPrice, by: 'equipo' });
-        await maybeSendLoyaltyReward(env, item.code, closeConfig);
-      }
-      await addStaffNotice(env, { type: 'done', actor: 'equipo', barberId, number: item.number, code: item.code, client: closeClient, service: item.service || '', price: finalPrice });
-    } else {
-      if (item.code) await recordTurn(env, { id: item.code, status: 'no_asistio', by: 'equipo' });
-      await addStaffNotice(env, { type: 'noshow', actor: 'equipo', barberId, number: item.number, code: item.code, client: closeClient, phone: item.phone || '', service: item.service || '' });
     }
+
+    // Punto de confirmación: la cola y, si asistió, la venta quedan guardadas antes
+    // de ejecutar integraciones que pueden fallar de forma independiente.
     await writeState(env, state);
+
+    if (attended) {
+      if (item.code) {
+        try {
+          await recordTurn(env, { id: item.code, code: item.code, barberId, status: 'finalizado', price: finalPrice, by: 'equipo' });
+          await maybeSendLoyaltyReward(env, item.code, closeConfig);
+        } catch {}
+      }
+      try {
+        await addStaffNotice(env, { type: 'done', actor: 'equipo', barberId, number: item.number, code: item.code, client: closeClient, service: item.service || '', price: finalPrice });
+      } catch {}
+    } else {
+      if (item.code) {
+        try { await recordTurn(env, { id: item.code, code: item.code, barberId, status: 'no_asistio', by: 'equipo' }); } catch {}
+      }
+      try {
+        await addStaffNotice(env, { type: 'noshow', actor: 'equipo', barberId, number: item.number, code: item.code, client: closeClient, phone: item.phone || '', service: item.service || '' });
+      } catch {}
+    }
+
     if (!attended && item.phone) {
       const barberMeta = (closeConfig.barbers || []).find((entry) => entry.id === barberId) || {};
-      await sendWhatsApp(context, env, item.phone, turnNoShowMessage({
-        name: closeClient || 'cliente', number: item.number, businessName: closeConfig.businessName
-      }), { type: 'noshow', code, instance: barberMeta.whatsappInstance || '' });
+      try {
+        await sendWhatsApp(context, env, item.phone, turnNoShowMessage({
+          name: closeClient || 'cliente', number: item.number, businessName: closeConfig.businessName
+        }), { type: 'noshow', code, instance: barberMeta.whatsappInstance || '' });
+      } catch {}
     }
     if (closeThanks && closeThanks.phone) {
-      await sendWhatsApp(context, env, closeThanks.phone, turnThanksMessage({ businessName: closeThanks.businessName, name: closeThanks.name }), { type: 'thanks', code, instance: closeThanks.instance });
+      try {
+        await sendWhatsApp(context, env, closeThanks.phone, turnThanksMessage({ businessName: closeThanks.businessName, name: closeThanks.name }), { type: 'thanks', code, instance: closeThanks.instance });
+      } catch {}
     }
-    wakeNotifier(context, env);
+    try { wakeNotifier(context, env); } catch {}
     return json(state, 200);
   }
 
