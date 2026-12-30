@@ -983,7 +983,10 @@
         }
         var slots = (data && data.slots) || [];
         if (!slots.length) {
+          selectedSlot = null;
           if (slotHint) slotHint.textContent = 'No quedan horarios disponibles para hoy con este barbero y servicio.';
+          renderSummary();
+          syncFormState();
           updateStepState();
           return;
         }
@@ -1013,7 +1016,10 @@
       })
       .catch(function () {
         if (requestId !== slotRequest) return;
-        if (slotHint) slotHint.textContent = 'No se pudieron cargar los horarios.';
+        selectedSlot = null;
+        if (slotHint) slotHint.textContent = 'No se pudieron cargar los horarios. Vuelve a intentarlo.';
+        renderSummary();
+        syncFormState();
         updateStepState();
       });
   }
@@ -1348,7 +1354,12 @@
         action: 'slots', barberId: barberId, service: service, date: bookingSlot.date
       });
       var currentSlot = (freshSlots && Array.isArray(freshSlots.slots) ? freshSlots.slots : [])
-        .find(function (slot) { return slot && slot.iso === bookingSlot.iso; });
+        .find(function (slot) {
+          if (!slot || !slot.iso) return false;
+          var offeredAt = Date.parse(slot.iso);
+          var selectedAt = Date.parse(bookingSlot.iso);
+          return Number.isFinite(offeredAt) && Number.isFinite(selectedAt) && Math.abs(offeredAt - selectedAt) < 60000;
+        });
       if (!currentSlot) {
         selectedSlot = null;
         if (slotError) slotError.textContent = 'Ese horario ya no está disponible. Selecciona una nueva hora antes de confirmar.';
@@ -1356,6 +1367,8 @@
         showStep(2);
         return;
       }
+      // Usar siempre la fecha ISO canónica devuelta por el servidor.
+      bookingSlot.iso = currentSlot.iso;
       var provisional = pendingRenewal && pendingRenewal.provisionalCode
         ? pendingRenewal.provisionalCode
         : makeClientCode(barberId, getBarberState(barberId).lastNumber + 1);
