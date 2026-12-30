@@ -1122,8 +1122,10 @@ async function handleQueuePost(context) {
       }), { type: 'join', code, instance: joinInstance });
     }
 
-    // Notifica al WhatsApp configurado para este barbero cada nueva reserva.
-    if (joinBarber.whatsapp) {
+    // El aviso especial de "NUEVO TURNO REGISTRADO" al WhatsApp del barbero
+    // se envía únicamente cuando el turno nace de una renovación.
+    // Las reservas normales conservan su flujo habitual de confirmación al cliente.
+    if (replacedTurn && joinBarber.whatsapp) {
       await sendWhatsApp(context, env, joinBarber.whatsapp, turnBarberNewTurnMessage({
         name: fullClientName,
         number: nextNumber,
