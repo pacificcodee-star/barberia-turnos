@@ -1300,6 +1300,18 @@ async function handleQueuePost(context) {
     const renewConfig = await readConfig(env);
     const renewInstance = ((renewConfig.barbers || []).find((entry) => entry.id === barberId) || {}).whatsappInstance || '';
     await sendWhatsApp(context, env, item.phone, turnRenewedMessage({ name: item.name || 'Cliente', newNumber: nextNumber, code: newCode, businessName: renewConfig.businessName }), { type: 'renew', code: newCode, instance: renewInstance });
+    const renewBarber = (renewConfig.barbers || []).find((entry) => entry.id === barberId) || {};
+    if (renewBarber.whatsapp) {
+      await sendWhatsApp(context, env, renewBarber.whatsapp, turnBarberNewTurnMessage({
+        name: renewClient,
+        number: nextNumber,
+        businessName: renewConfig.businessName,
+        service: item.service || '',
+        code: newCode,
+        pendingCount: barber.waiting.length,
+        currentNumber: barber.currentNumber || 0
+      }), { type: 'barber_new_turn', code: newCode, instance: renewInstance });
+    }
     if (promoted) await notifyApproach(context, env, barberId, renewConfig, promoted);
     return json({ state: state, number: nextNumber, code: newCode }, 200);
   }
