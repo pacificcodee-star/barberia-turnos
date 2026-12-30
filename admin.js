@@ -2604,7 +2604,7 @@
     setText('dash-user-role', business ? 'Negocio' : 'Barbero');
     setText('dash-user-initial', (currentUser().name || currentUser().username || 'T').charAt(0).toUpperCase());
 
-    if (!business && ['barberos', 'servicios', 'configuracion'].indexOf(currentModule) >= 0) setModule('inicio');
+    if (!business && allBarberModules().indexOf(currentModule) >= 0 && !barberHasModule(currentModule)) setModule('inicio');
   }
 
   function applyModuleVisibility(name) {
