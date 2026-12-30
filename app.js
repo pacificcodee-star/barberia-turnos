@@ -735,6 +735,8 @@
     clearMyTurn();
     form.reset();
     clearServiceSelection();
+    selectedSlot = null;
+    selectedDate = '';
     selectedBarberId = '';
     barberSelect.value = '';
     nameInput.value = mine.name || '';
@@ -1689,6 +1691,8 @@
       selectedBarberId = '';
       barberSelect.value = '';
       clearServiceSelection();
+      selectedSlot = null;
+      selectedDate = '';
       showStep(1, false);
     } else if (mine && mine.barberId && getBarber(mine.barberId)) {
       selectedBarberId = mine.barberId;
