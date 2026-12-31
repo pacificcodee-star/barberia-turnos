@@ -1446,6 +1446,21 @@
     else dialog.setAttribute('open','');
     var nameField=$('turn-create-name');if(nameField)nameField.focus();
   }
+  function openTurnCreateDialog(dayKey,time){
+    dayKey=dayKey||dateKey(new Date());
+    if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(dayKey))dayKey=dateKey(new Date());
+    time=/^\\d{2}:\\d{2}$/.test(String(time||''))?time:'09:00';
+    var iso=new Date(dayKey+'T'+time+':00-05:00').toISOString();
+    turnCreateAt=iso;
+    $('turn-create-scheduled-at').value=iso;
+    $('turn-create-date').value=dayKey;
+    $('turn-create-time').value=time;
+    setText('turn-create-slot-label','Selecciona la fecha y hora de la cita.');
+    var dialog=$('turn-create-dialog');
+    if(!dialog){setText('turns-error','No se encontró la ventana para agendar el turno.');return;}
+    if(typeof dialog.showModal==='function'){if(!dialog.open)dialog.showModal();}
+    else dialog.setAttribute('open','');
+  }
   function renderTurnCalendar(rows){
     var cal=$('turn-calendar');if(!cal)return;cal.innerHTML='';
     var startKey=weekStartKey(selectedTurnDate),days=[];
@@ -3333,11 +3348,8 @@
     });
     $('turn-create-close').addEventListener('click',function(){var d=$('turn-create-dialog');if(d&&d.open)d.close();});
     $('turns-add-date').addEventListener('click',function(){
-      var day=selectedTurnDate||dateKey(new Date()),date=dateFromKey(day),schedule=scheduleDay(date.getUTCDay())||{},open=timeToMinutes(schedule.open||'09:00'),close=timeToMinutes(schedule.close||'20:00');
-      var minute=open,now=new Date();
-      if(day===dateKey(now)){var parts=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'America/Bogota'}).formatToParts(now);var current=Number(parts.filter(function(x){return x.type==='hour';})[0].value)*60+Number(parts.filter(function(x){return x.type==='minute';})[0].value);minute=Math.max(open,Math.ceil(current/15)*15);}
-      if(schedule.closed||minute>=close){setText('turns-error','No hay horario disponible para agendar en esta fecha.');return;}
-      openTurnCreateAt(day,minute);
+      var day=selectedTurnDate||dateKey(new Date()),date=dateFromKey(day),schedule=scheduleDay(date.getUTCDay())||{};
+      openTurnCreateDialog(day,schedule.open||'09:00');
     });
     $('turns-today').addEventListener('click',function(){selectedTurnDate=dateKey(new Date());renderTurnos();});
     $('turns-go-date-btn').addEventListener('click',function(){
