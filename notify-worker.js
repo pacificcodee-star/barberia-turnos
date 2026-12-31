@@ -397,6 +397,7 @@ async function runAutoDone(env) {
     barber.currentService = '';
     barber.currentDuration = 0;
     barber.currentStartedAt = '';
+    barber.currentScheduledAt = '';
     barber.currentCode = '';
     barber.currentConfirmed = false;
     barber.currentStatus = '';
@@ -597,6 +598,7 @@ async function runAutoAttend(env) {
     barber.currentService = first.service || '';
     barber.currentDuration = Number(first.duration) || 15;
     barber.currentStartedAt = '';
+    barber.currentScheduledAt = first.scheduledAt || '';
     barber.currentCode = first.code || '';
     barber.currentConfirmed = first.confirmed === true;
     barber.currentStatus = 'acercandose';
