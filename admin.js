@@ -2877,7 +2877,7 @@
       } finally {
         pollInFlight = false;
       }
-    }, currentModule === 'turnos' ? TURNOS_LIVE_POLL_MS : POLL_MS);
+    }, TURNOS_LIVE_POLL_MS);
     if (liveTickTimer) window.clearInterval(liveTickTimer);
     liveTickTimer = window.setInterval(updateLiveTurnProgress, 1000);
   }
