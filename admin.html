@@ -653,17 +653,22 @@
               <input type="hidden" id="turn-create-scheduled-at" value="">
               <p class="dash-note" id="turn-create-slot-label">Selecciona la fecha y hora de la cita.</p>
               <div class="dash-form-grid">
+                <div class="field" id="turn-create-barber-field">
+                  <label class="field-label" for="turn-create-barber">Barbero</label>
+                  <select class="input" id="turn-create-barber"></select>
+                </div>
+                <div class="field">
+                  <label class="field-label" for="turn-create-service">Servicio</label>
+                  <select class="input" id="turn-create-service"></select>
+                </div>
                 <div class="field">
                   <label class="field-label" for="turn-create-date">Fecha de la cita</label>
                   <input class="input" id="turn-create-date" type="date" required>
                 </div>
                 <div class="field">
-                  <label class="field-label" for="turn-create-time">Hora de la cita</label>
-                  <input class="input" id="turn-create-time" type="time" required>
-                </div>
-                <div class="field" id="turn-create-barber-field">
-                  <label class="field-label" for="turn-create-barber">Barbero</label>
-                  <select class="input" id="turn-create-barber"></select>
+                  <label class="field-label" for="turn-create-time">Hora disponible</label>
+                  <select class="input" id="turn-create-time" required><option value="">Selecciona barbero, servicio y fecha</option></select>
+                  <small class="field-hint" id="turn-create-time-hint">Las horas ocupadas no aparecerán.</small>
                 </div>
                 <div class="field">
                   <label class="field-label" for="turn-create-name">Cliente</label>
@@ -677,12 +682,7 @@
                   <label class="field-label" for="turn-create-phone">WhatsApp <span class="field-optional">Opcional</span></label>
                   <input class="input" id="turn-create-phone" type="tel" maxlength="20" inputmode="tel" placeholder="300 000 0000">
                 </div>
-                <div class="field">
-                  <label class="field-label" for="turn-create-service">Servicio</label>
-                  <select class="input" id="turn-create-service"></select>
-                </div>
-              </div>
-              <button type="submit" class="btn btn-gold" id="turn-create-save"><span class="btn-label">Dar turno</span></button>
+              </div>              <button type="submit" class="btn btn-gold" id="turn-create-save"><span class="btn-label">Agendar turno</span></button>
             </form>
           </div>
         </article>

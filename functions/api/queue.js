@@ -879,16 +879,18 @@ async function handleQueuePost(context) {
   // Horarios disponibles para una cita (público).
   if (action === 'slots') {
     if (!barberId) return json({ error: 'Selecciona un barbero.' }, 400);
+    const staff = body.token ? await requireAuth(body, env) : false;
     const config = await readConfig(env);
     const service = cleanService(body.service);
     const configuredService = (config.services || []).find((item) => item && item.name === service) || {};
-    // La duración oficial siempre sale de la configuración del negocio, no del navegador.
     const duration = serviceDuration(service, configuredService.duration, config);
     const barber = state.barbers[barberId] || null;
     const calendarToday = businessParts().dateKey;
-    const date = businessDateForTimestamp(config, Date.now());
+    const currentBusinessDate = businessDateForTimestamp(config, Date.now());
     const requestedDate = /^\d{4}-\d{2}-\d{2}$/.test(String(body.date || '')) ? String(body.date) : calendarToday;
-    if (requestedDate !== calendarToday && requestedDate !== date) return json({ error: 'Solo puedes sacar turnos para hoy.' }, 400);
+    if (!staff && requestedDate !== calendarToday && requestedDate !== currentBusinessDate) return json({ error: 'Solo puedes sacar turnos para hoy.' }, 400);
+    if (staff && requestedDate < calendarToday) return json({ error: 'Esa fecha ya pasó. Elige otra.' }, 400);
+    const date = staff ? requestedDate : currentBusinessDate;
     const replaceCode = cleanCode(body.replaceCode);
     const historicalBusy = await historyBusyRanges(env, barberId, date, config, replaceCode);
     const slots = availableSlots(barber, duration, config, date, historicalBusy, replaceCode);
