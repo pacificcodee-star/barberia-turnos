@@ -639,18 +639,28 @@
           </div>
         </section>
 
-        <article class="dash-card dash-card-split turns-create-legacy" hidden>
+        <dialog class="turn-create-dialog" id="turn-create-dialog" aria-labelledby="turn-create-title">
+        <article class="dash-card dash-card-split turn-create-card">
           <div class="dash-card-head">
+            <button type="button" class="turn-detail-close" id="turn-create-close" aria-label="Cerrar">×</button>
             <div class="dash-card-heading">
               <span class="head-icon" aria-hidden="true"><svg viewBox="0 0 20 20" width="16" height="16" fill="none"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
-              <h2 class="dash-card-title">Dar turno</h2>
+              <h2 class="dash-card-title" id="turn-create-title">Agendar turno</h2>
             </div>
           </div>
           <div class="dash-card-body">
             <form id="turn-create-form" class="dash-form" novalidate>
               <input type="hidden" id="turn-create-scheduled-at" value="">
-              <p class="dash-note" id="turn-create-slot-label">Selecciona un espacio libre en el calendario para definir la fecha y hora.</p>
+              <p class="dash-note" id="turn-create-slot-label">Selecciona la fecha y hora de la cita.</p>
               <div class="dash-form-grid">
+                <div class="field">
+                  <label class="field-label" for="turn-create-date">Fecha de la cita</label>
+                  <input class="input" id="turn-create-date" type="date" required>
+                </div>
+                <div class="field">
+                  <label class="field-label" for="turn-create-time">Hora de la cita</label>
+                  <input class="input" id="turn-create-time" type="time" required>
+                </div>
                 <div class="field" id="turn-create-barber-field">
                   <label class="field-label" for="turn-create-barber">Barbero</label>
                   <select class="input" id="turn-create-barber"></select>
@@ -676,6 +686,7 @@
             </form>
           </div>
         </article>
+        </dialog>
         <dialog class="turn-detail-dialog" id="turn-detail-dialog" aria-labelledby="turn-detail-title">
           <h2 id="turn-detail-title" class="visually-hidden">Detalle del turno</h2>
           <button type="button" class="turn-detail-close" id="turn-detail-close" aria-label="Cerrar">×</button>
