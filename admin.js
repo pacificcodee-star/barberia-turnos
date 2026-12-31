@@ -1429,7 +1429,7 @@
   }
   function openTurnCreateAt(dayKey,minutes){
     dayKey=dayKey||dateKey(new Date());
-    if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(dayKey))dayKey=dateKey(new Date());
+    if(String(dayKey).length!==10)dayKey=dateKey(new Date());
     minutes=Number.isFinite(Number(minutes))?Number(minutes):540;
     var hh=Math.floor(minutes/60),mm=minutes%60,time=(hh<10?'0':'')+hh+':'+(mm<10?'0':'')+mm;
     var iso=new Date(dayKey+'T'+time+':00-05:00').toISOString(),weekday=dateFromKey(dayKey).getUTCDay();
@@ -1449,7 +1449,7 @@
   function openTurnCreateDialog(dayKey,time){
     dayKey=dayKey||dateKey(new Date());
     if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(dayKey))dayKey=dateKey(new Date());
-    time=/^\\d{2}:\\d{2}$/.test(String(time||''))?time:'09:00';
+    time=(String(time||'').length===5&&String(time).charAt(2)===':')?String(time):'09:00';
     var iso=new Date(dayKey+'T'+time+':00-05:00').toISOString();
     turnCreateAt=iso;
     $('turn-create-scheduled-at').value=iso;
