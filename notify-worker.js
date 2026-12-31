@@ -345,8 +345,8 @@ async function runAutoDone(env) {
     // reservado termina en scheduledAt + duración. Si ya inició la atención,
     // se respeta el inicio real para no cerrar antes de tiempo.
     const started = Date.parse(barber.currentStartedAt || barber.currentScheduledAt || '');
-    const service = (config.services || []).find((item) => item.name === barber.currentService);
-    const duration = (Number(barber.currentDuration) || (service && Number(service.duration)) || 15) * 60000;
+    const configuredService = (config.services || []).find((item) => item.name === barber.currentService);
+    const duration = (Number(barber.currentDuration) || (configuredService && Number(configuredService.duration)) || 15) * 60000;
     if (!Number.isFinite(started) || now - started < duration) continue;
 
     const service = (config.services || []).find((item) => item.name === barber.currentService);
