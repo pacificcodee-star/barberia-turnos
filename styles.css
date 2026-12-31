@@ -3391,3 +3391,14 @@ html:has(.dash-body)::-webkit-scrollbar-button { display: none; width: 0; height
 .schedule-live-status{display:block;margin:12px 0 16px;padding:11px 14px;border-radius:12px;font-size:13px;font-weight:700;border:1px solid transparent}
 .schedule-live-status.is-open{color:#166534;background:#ecfdf3;border-color:#bbf7d0}
 .schedule-live-status.is-closed{color:#991b1b;background:#fef2f2;border-color:#fecaca}
+
+
+/* Ventana emergente para agendar turnos en fechas futuras */
+.turn-create-dialog{width:min(620px,calc(100% - 28px));max-width:620px;max-height:calc(100dvh - 28px);overflow:auto;padding:0;border:1px solid var(--color-border);border-radius:18px;background:var(--color-surface);color:var(--color-fg);box-shadow:0 24px 70px rgba(0,0,0,.28)}
+.turn-create-dialog::backdrop{background:rgba(15,23,42,.56);backdrop-filter:blur(3px)}
+.turn-create-card{position:relative;margin:0;border:0;box-shadow:none}
+.turn-create-card .dash-card-head{padding-right:54px}
+.turn-create-card .turn-detail-close{position:absolute;right:14px;top:12px}
+.turn-create-card .dash-card-body{padding-top:10px}
+.turn-create-card .dash-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:560px){.turn-create-dialog{width:calc(100% - 18px);max-height:calc(100dvh - 18px);border-radius:14px}.turn-create-card .dash-card-body{padding:16px}.turn-create-card .dash-form-grid{grid-template-columns:1fr}}

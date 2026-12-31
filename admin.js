@@ -1428,16 +1428,38 @@
     if(typeof d.showModal==='function')d.showModal();else d.setAttribute('open','');
   }
   function openTurnCreateAt(dayKey,minutes){
+    dayKey=dayKey||dateKey(new Date());
+    if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(dayKey))dayKey=dateKey(new Date());
+    minutes=Number.isFinite(Number(minutes))?Number(minutes):540;
     var hh=Math.floor(minutes/60),mm=minutes%60,time=(hh<10?'0':'')+hh+':'+(mm<10?'0':'')+mm;
     var iso=new Date(dayKey+'T'+time+':00-05:00').toISOString(),weekday=dateFromKey(dayKey).getUTCDay();
     var ds=config.schedule&&Array.isArray(config.schedule.days)?config.schedule.days.filter(function(x){return Number(x.day)===weekday;})[0]:null;
     var op=String(ds&&ds.open||'07:00').split(':'),cl=String(ds&&ds.close||'22:00').split(':');
-    if(!ds||ds.closed||minutes<Number(op[0])*60+Number(op[1])||minutes>=Number(cl[0])*60+Number(cl[1])){setText('turns-error','Ese espacio está fuera del horario de atención.');return;}
+    if(ds&&(ds.closed||minutes<Number(op[0])*60+Number(op[1])||minutes>=Number(cl[0])*60+Number(cl[1]))){setText('turns-error','Ese espacio está fuera del horario de atención.');return;}
     if(Date.parse(iso)<Date.now()-60000){setText('turns-error','No puedes agendar una hora que ya pasó.');return;}
     turnCreateAt=iso;$('turn-create-scheduled-at').value=iso;
     setText('turn-create-slot-label','Nueva cita: '+new Intl.DateTimeFormat('es-CO',{weekday:'long',day:'numeric',month:'long',year:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/Bogota'}).format(new Date(iso)));
-    var card=document.querySelector('.turns-create-legacy');if(card){card.hidden=false;card.scrollIntoView({behavior:'smooth',block:'center'});}
-    $('turn-create-name').focus();
+    $('turn-create-date').value=dayKey;$('turn-create-time').value=time;
+    var dialog=$('turn-create-dialog');
+    if(!dialog){setText('turns-error','No se encontró la ventana para agendar el turno.');return;}
+    if(typeof dialog.showModal==='function'){if(!dialog.open)dialog.showModal();}
+    else dialog.setAttribute('open','');
+    var nameField=$('turn-create-name');if(nameField)nameField.focus();
+  }
+  function openTurnCreateDialog(dayKey,time){
+    dayKey=dayKey||dateKey(new Date());
+    if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(dayKey))dayKey=dateKey(new Date());
+    time=/^\\d{2}:\\d{2}$/.test(String(time||''))?time:'09:00';
+    var iso=new Date(dayKey+'T'+time+':00-05:00').toISOString();
+    turnCreateAt=iso;
+    $('turn-create-scheduled-at').value=iso;
+    $('turn-create-date').value=dayKey;
+    $('turn-create-time').value=time;
+    setText('turn-create-slot-label','Selecciona la fecha y hora de la cita.');
+    var dialog=$('turn-create-dialog');
+    if(!dialog){setText('turns-error','No se encontró la ventana para agendar el turno.');return;}
+    if(typeof dialog.showModal==='function'){if(!dialog.open)dialog.showModal();}
+    else dialog.setAttribute('open','');
   }
   function renderTurnCalendar(rows){
     var cal=$('turn-calendar');if(!cal)return;cal.innerHTML='';
@@ -3277,8 +3299,14 @@
       var barberId = $('turn-create-barber').value;
       var name = $('turn-create-name').value.trim();
       var service = $('turn-create-service').value;
+      var scheduledDate = $('turn-create-date').value;
+      var scheduledTime = $('turn-create-time').value;
       if (!barberId || !name || !service) {
         setText('turns-error', 'Completa barbero, cliente y servicio.');
+        return;
+      }
+      if (!scheduledDate || !scheduledTime) {
+        setText('turns-error', 'Selecciona la fecha y la hora del turno.');
         return;
       }
       var btn = $('turn-create-save');
@@ -3297,21 +3325,31 @@
         $('turn-create-form').reset();
         $('turn-create-scheduled-at').value = '';
         turnCreateAt = '';
-        setText('turn-create-slot-label', 'Selecciona un espacio libre en el calendario para definir la fecha y hora.');
-        var createCard = document.querySelector('.turns-create-legacy');
-        if (createCard) createCard.hidden = true;
+        setText('turn-create-slot-label', 'Selecciona la fecha y hora de la cita.');
+        var createDialog = $('turn-create-dialog');
+        if (createDialog && createDialog.open) createDialog.close();
         renderAll();
         toast('Cita agendada correctamente.');
       } catch (err) {
         setText('turns-error', err.message || 'No se pudo agregar el turno.');
       } finally { setBusy(btn, false); }
     });
+    $('turn-create-date').addEventListener('change',function(){
+      var date=this.value,time=$('turn-create-time').value;
+      if(!date||!time)return;
+      turnCreateAt=new Date(date+'T'+time+':00-05:00').toISOString();$('turn-create-scheduled-at').value=turnCreateAt;
+      setText('turn-create-slot-label','Nueva cita: '+new Intl.DateTimeFormat('es-CO',{weekday:'long',day:'numeric',month:'long',year:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/Bogota'}).format(new Date(turnCreateAt)));
+    });
+    $('turn-create-time').addEventListener('change',function(){
+      var date=$('turn-create-date').value,time=this.value;
+      if(!date||!time)return;
+      turnCreateAt=new Date(date+'T'+time+':00-05:00').toISOString();$('turn-create-scheduled-at').value=turnCreateAt;
+      setText('turn-create-slot-label','Nueva cita: '+new Intl.DateTimeFormat('es-CO',{weekday:'long',day:'numeric',month:'long',year:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/Bogota'}).format(new Date(turnCreateAt)));
+    });
+    $('turn-create-close').addEventListener('click',function(){var d=$('turn-create-dialog');if(d&&d.open)d.close();});
     $('turns-add-date').addEventListener('click',function(){
-      var date=dateFromKey(selectedTurnDate),schedule=scheduleDay(date.getUTCDay())||{},open=timeToMinutes(schedule.open||'07:00'),close=timeToMinutes(schedule.close||'22:00');
-      var minute=open,now=new Date();
-      if(selectedTurnDate===dateKey(now)){var parts=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'America/Bogota'}).formatToParts(now);var current=Number(parts.filter(function(x){return x.type==='hour';})[0].value)*60+Number(parts.filter(function(x){return x.type==='minute';})[0].value);minute=Math.max(open,Math.ceil(current/15)*15);}
-      if(schedule.closed||minute>=close){setText('turns-error','No hay horario disponible para agendar en esta fecha.');return;}
-      openTurnCreateAt(selectedTurnDate,minute);
+      var day=selectedTurnDate||dateKey(new Date()),date=dateFromKey(day),schedule=scheduleDay(date.getUTCDay())||{};
+      openTurnCreateDialog(day,schedule.open||'09:00');
     });
     $('turns-today').addEventListener('click',function(){selectedTurnDate=dateKey(new Date());renderTurnos();});
     $('turns-go-date-btn').addEventListener('click',function(){
