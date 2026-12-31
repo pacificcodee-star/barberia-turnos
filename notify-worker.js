@@ -309,7 +309,7 @@ async function runApproachTimeout(env) {
   const now = Date.now();
   let changed = false;
   for (const [barberId, barber] of Object.entries(state.barbers || {})) {
-    if (!barber || barber.currentNumber <= 0 || barber.currentStatus !== 'acercandose') continue;
+    if (!barber || barber.currentNumber <= 0 || barber.currentStatus !== 'acercandose' || barber.currentConfirmed === true) continue;
     const at = Date.parse(barber.approachAt || '');
     if (!Number.isFinite(at) || now - at < 10 * 60000) continue;
     barber.currentStatus = 'atendiendo';
@@ -339,9 +339,14 @@ async function runAutoDone(env) {
   let changed = false;
 
   for (const [barberId, barber] of Object.entries(state.barbers || {})) {
-    if (!barber || barber.currentNumber <= 0 || barber.currentStatus !== 'atendiendo') continue;
-    const started = Date.parse(barber.currentStartedAt || '');
-    const duration = (Number(barber.currentDuration) || 15) * 60000;
+    if (!barber || barber.currentNumber <= 0 ||
+        (barber.currentStatus !== 'atendiendo' && !(barber.currentStatus === 'acercandose' && barber.currentConfirmed === true))) continue;
+    // Si el cliente confirmó y el turno aún está en acercamiento, el bloque
+    // reservado termina en scheduledAt + duración. Si ya inició la atención,
+    // se respeta el inicio real para no cerrar antes de tiempo.
+    const started = Date.parse(barber.currentStartedAt || barber.currentScheduledAt || '');
+    const configuredService = (config.services || []).find((item) => item.name === barber.currentService);
+    const duration = (Number(barber.currentDuration) || (configuredService && Number(configuredService.duration)) || 15) * 60000;
     if (!Number.isFinite(started) || now - started < duration) continue;
 
     const service = (config.services || []).find((item) => item.name === barber.currentService);
@@ -392,6 +397,7 @@ async function runAutoDone(env) {
     barber.currentService = '';
     barber.currentDuration = 0;
     barber.currentStartedAt = '';
+    barber.currentScheduledAt = '';
     barber.currentCode = '';
     barber.currentConfirmed = false;
     barber.currentStatus = '';
@@ -592,6 +598,7 @@ async function runAutoAttend(env) {
     barber.currentService = first.service || '';
     barber.currentDuration = Number(first.duration) || 15;
     barber.currentStartedAt = '';
+    barber.currentScheduledAt = first.scheduledAt || '';
     barber.currentCode = first.code || '';
     barber.currentConfirmed = first.confirmed === true;
     barber.currentStatus = 'acercandose';
