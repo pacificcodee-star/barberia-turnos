@@ -1428,17 +1428,23 @@
     if(typeof d.showModal==='function')d.showModal();else d.setAttribute('open','');
   }
   function openTurnCreateAt(dayKey,minutes){
+    dayKey=dayKey||dateKey(new Date());
+    if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(dayKey))dayKey=dateKey(new Date());
+    minutes=Number.isFinite(Number(minutes))?Number(minutes):540;
     var hh=Math.floor(minutes/60),mm=minutes%60,time=(hh<10?'0':'')+hh+':'+(mm<10?'0':'')+mm;
     var iso=new Date(dayKey+'T'+time+':00-05:00').toISOString(),weekday=dateFromKey(dayKey).getUTCDay();
     var ds=config.schedule&&Array.isArray(config.schedule.days)?config.schedule.days.filter(function(x){return Number(x.day)===weekday;})[0]:null;
     var op=String(ds&&ds.open||'07:00').split(':'),cl=String(ds&&ds.close||'22:00').split(':');
-    if(!ds||ds.closed||minutes<Number(op[0])*60+Number(op[1])||minutes>=Number(cl[0])*60+Number(cl[1])){setText('turns-error','Ese espacio está fuera del horario de atención.');return;}
+    if(ds&&(ds.closed||minutes<Number(op[0])*60+Number(op[1])||minutes>=Number(cl[0])*60+Number(cl[1]))){setText('turns-error','Ese espacio está fuera del horario de atención.');return;}
     if(Date.parse(iso)<Date.now()-60000){setText('turns-error','No puedes agendar una hora que ya pasó.');return;}
     turnCreateAt=iso;$('turn-create-scheduled-at').value=iso;
     setText('turn-create-slot-label','Nueva cita: '+new Intl.DateTimeFormat('es-CO',{weekday:'long',day:'numeric',month:'long',year:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/Bogota'}).format(new Date(iso)));
     $('turn-create-date').value=dayKey;$('turn-create-time').value=time;
-    var dialog=$('turn-create-dialog');if(dialog&&typeof dialog.showModal==='function'&&!dialog.open)dialog.showModal();else if(dialog)dialog.setAttribute('open','');
-    $('turn-create-name').focus();
+    var dialog=$('turn-create-dialog');
+    if(!dialog){setText('turns-error','No se encontró la ventana para agendar el turno.');return;}
+    if(typeof dialog.showModal==='function'){if(!dialog.open)dialog.showModal();}
+    else dialog.setAttribute('open','');
+    var nameField=$('turn-create-name');if(nameField)nameField.focus();
   }
   function renderTurnCalendar(rows){
     var cal=$('turn-calendar');if(!cal)return;cal.innerHTML='';
@@ -3327,11 +3333,11 @@
     });
     $('turn-create-close').addEventListener('click',function(){var d=$('turn-create-dialog');if(d&&d.open)d.close();});
     $('turns-add-date').addEventListener('click',function(){
-      var date=dateFromKey(selectedTurnDate),schedule=scheduleDay(date.getUTCDay())||{},open=timeToMinutes(schedule.open||'07:00'),close=timeToMinutes(schedule.close||'22:00');
+      var day=selectedTurnDate||dateKey(new Date()),date=dateFromKey(day),schedule=scheduleDay(date.getUTCDay())||{},open=timeToMinutes(schedule.open||'09:00'),close=timeToMinutes(schedule.close||'20:00');
       var minute=open,now=new Date();
-      if(selectedTurnDate===dateKey(now)){var parts=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'America/Bogota'}).formatToParts(now);var current=Number(parts.filter(function(x){return x.type==='hour';})[0].value)*60+Number(parts.filter(function(x){return x.type==='minute';})[0].value);minute=Math.max(open,Math.ceil(current/15)*15);}
+      if(day===dateKey(now)){var parts=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'America/Bogota'}).formatToParts(now);var current=Number(parts.filter(function(x){return x.type==='hour';})[0].value)*60+Number(parts.filter(function(x){return x.type==='minute';})[0].value);minute=Math.max(open,Math.ceil(current/15)*15);}
       if(schedule.closed||minute>=close){setText('turns-error','No hay horario disponible para agendar en esta fecha.');return;}
-      openTurnCreateAt(selectedTurnDate,minute);
+      openTurnCreateAt(day,minute);
     });
     $('turns-today').addEventListener('click',function(){selectedTurnDate=dateKey(new Date());renderTurnos();});
     $('turns-go-date-btn').addEventListener('click',function(){
