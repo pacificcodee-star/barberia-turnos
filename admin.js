@@ -1436,7 +1436,8 @@
     if(Date.parse(iso)<Date.now()-60000){setText('turns-error','No puedes agendar una hora que ya pasó.');return;}
     turnCreateAt=iso;$('turn-create-scheduled-at').value=iso;
     setText('turn-create-slot-label','Nueva cita: '+new Intl.DateTimeFormat('es-CO',{weekday:'long',day:'numeric',month:'long',year:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/Bogota'}).format(new Date(iso)));
-    var card=document.querySelector('.turns-create-legacy');if(card){card.hidden=false;card.scrollIntoView({behavior:'smooth',block:'center'});}
+    $('turn-create-date').value=dayKey;$('turn-create-time').value=time;
+    var dialog=$('turn-create-dialog');if(dialog&&typeof dialog.showModal==='function'&&!dialog.open)dialog.showModal();else if(dialog)dialog.setAttribute('open','');
     $('turn-create-name').focus();
   }
   function renderTurnCalendar(rows){
@@ -3298,14 +3299,27 @@
         $('turn-create-scheduled-at').value = '';
         turnCreateAt = '';
         setText('turn-create-slot-label', 'Selecciona un espacio libre en el calendario para definir la fecha y hora.');
-        var createCard = document.querySelector('.turns-create-legacy');
-        if (createCard) createCard.hidden = true;
+        var createDialog = $('turn-create-dialog');
+        if (createDialog && createDialog.open) createDialog.close();
         renderAll();
         toast('Cita agendada correctamente.');
       } catch (err) {
         setText('turns-error', err.message || 'No se pudo agregar el turno.');
       } finally { setBusy(btn, false); }
     });
+    $('turn-create-date').addEventListener('change',function(){
+      var date=this.value,time=$('turn-create-time').value;
+      if(!date||!time)return;
+      turnCreateAt=new Date(date+'T'+time+':00-05:00').toISOString();$('turn-create-scheduled-at').value=turnCreateAt;
+      setText('turn-create-slot-label','Nueva cita: '+new Intl.DateTimeFormat('es-CO',{weekday:'long',day:'numeric',month:'long',year:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/Bogota'}).format(new Date(turnCreateAt)));
+    });
+    $('turn-create-time').addEventListener('change',function(){
+      var date=$('turn-create-date').value,time=this.value;
+      if(!date||!time)return;
+      turnCreateAt=new Date(date+'T'+time+':00-05:00').toISOString();$('turn-create-scheduled-at').value=turnCreateAt;
+      setText('turn-create-slot-label','Nueva cita: '+new Intl.DateTimeFormat('es-CO',{weekday:'long',day:'numeric',month:'long',year:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/Bogota'}).format(new Date(turnCreateAt)));
+    });
+    $('turn-create-close').addEventListener('click',function(){var d=$('turn-create-dialog');if(d&&d.open)d.close();});
     $('turns-add-date').addEventListener('click',function(){
       var date=dateFromKey(selectedTurnDate),schedule=scheduleDay(date.getUTCDay())||{},open=timeToMinutes(schedule.open||'07:00'),close=timeToMinutes(schedule.close||'22:00');
       var minute=open,now=new Date();
