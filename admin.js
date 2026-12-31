@@ -14,6 +14,9 @@
   var STAFF_NOTIFY_URL = '/api/staff-notifications';
   var SESSION_KEY = 'turniqo_admin_session_v1';
   var POLL_MS = 5000;
+  var TURNOS_LIVE_POLL_MS = 2000;
+  var liveTickTimer = null;
+  var pollInFlight = false;
 
   var session = null;
   var config = { businessName: 'Turniqo', barbers: [], services: [], schedule: { open: '09:00', close: '20:00', closedDays: [] } };
@@ -1282,7 +1285,7 @@
         if(currentAt)add({kind:'current',status:'confirmed',statusLabel:approaching?'Confirmada · llamada':'Confirmada · atendiendo',
           barberId:b.id,barberName:b.name,number:bs.currentNumber,name:String(bs.currentName+' '+(bs.currentLastName||'')).trim()||'Cliente',
           phone:bs.currentPhone||'',service:bs.currentService||'Servicio por definir',duration:bs.currentDuration||0,
-          code:bs.currentCode||'',currentStatus:bs.currentStatus||'',at:currentAt,barberWhatsapp:b.whatsapp||''});
+          code:bs.currentCode||'',currentStatus:bs.currentStatus||'',startedAt:bs.currentStartedAt||'',at:currentAt,barberWhatsapp:b.whatsapp||''});
       }
       bs.waiting.forEach(function(item,index){
         if(!item.scheduledAt)return;
@@ -1541,6 +1544,15 @@
         var sub=document.createElement('span');sub.className='cal-event-sub';sub.textContent=(r.service||'Servicio por definir')+(isBusiness()&&r.barberName?' · '+r.barberName:'');
         var status=document.createElement('span');status.className='cal-event-status';status.textContent=r.status==='waiting'?'Pendiente':r.status==='confirmed'?'Confirmada':r.status==='done'?'Atendida':r.status==='noshow'?'No asistió':'Cancelada';
         card.append(range,client,sub,status);
+        if(r.kind==='current'&&r.status==='confirmed'){
+          var progressStart=Date.parse(r.startedAt||r.at),progressDuration=Math.max(1,serviceDuration(r.service,r.duration))*60000;
+          var progressPercent=Number.isFinite(progressStart)?Math.max(0,Math.min(100,((Date.now()-progressStart)/progressDuration)*100)):0;
+          var progress=document.createElement('div');progress.className='cal-live-progress';progress.setAttribute('role','progressbar');progress.setAttribute('aria-label','Tiempo transcurrido de la atención');progress.setAttribute('aria-valuemin','0');progress.setAttribute('aria-valuemax','100');progress.setAttribute('aria-valuenow',String(Math.round(progressPercent)));
+          progress.dataset.startedAt=String(Number.isFinite(progressStart)?progressStart:0);progress.dataset.durationMs=String(progressDuration);
+          progress.style.cssText='height:5px;margin-top:5px;border-radius:99px;background:rgba(20,30,45,.14);overflow:hidden;width:100%;';
+          var progressFill=document.createElement('span');progressFill.className='cal-live-progress-fill';progressFill.style.cssText='display:block;height:100%;width:'+progressPercent+'%;border-radius:inherit;background:#16a34a;transition:width .8s linear;';
+          progress.appendChild(progressFill);card.appendChild(progress);
+        }
         if(isBusiness()&&r.barberName){var initial=document.createElement('span');initial.className='cal-event-barber';initial.textContent=r.barberName.trim().charAt(0).toUpperCase();card.appendChild(initial);}
         events.appendChild(card);
       });
@@ -2821,26 +2833,59 @@
     }
   }
 
+  function updateLiveTurnProgress() {
+    if (document.hidden || currentModule !== 'turnos') return;
+    var now = Date.now();
+    document.querySelectorAll('.cal-live-progress').forEach(function (bar) {
+      var startedAt = Number(bar.dataset.startedAt), durationMs = Number(bar.dataset.durationMs);
+      if (!startedAt || !durationMs) return;
+      var percent = Math.max(0, Math.min(100, ((now - startedAt) / durationMs) * 100));
+      var fill = bar.querySelector('.cal-live-progress-fill');
+      if (fill) fill.style.width = percent + '%';
+      bar.setAttribute('aria-valuenow', String(Math.round(percent)));
+    });
+    var today = document.querySelector('.cal-col.is-today'), line = today && today.querySelector('.cal-now');
+    if (line) {
+      var nowParts = businessParts(new Date()), slots = today.querySelector('.cal-slots');
+      if (slots) {
+        var start = Number(slots.dataset.start), px = Number(slots.dataset.px);
+        if (Number.isFinite(start) && Number.isFinite(px)) line.style.top = ((nowParts.minutes - start) * px) + 'px';
+      }
+      var label = line.querySelector('span');
+      if (label) label.textContent = String(Math.floor(nowParts.minutes / 60)).padStart(2, '0') + ':' + String(nowParts.minutes % 60).padStart(2, '0');
+    }
+  }
+
   function startPolling() {
     stopPolling();
     pollTimer = window.setInterval(async function () {
-      if (document.hidden) return;
+      if (document.hidden || pollInFlight) return;
+      pollInFlight = true;
       try {
-        var fetched = await Promise.all([
+        var tasks = [
           request(QUEUE_URL, { headers: authHeaders() }),
           request(STAFF_NOTIFY_URL, { headers: authHeaders() }).catch(function () { return null; })
-        ]);
+        ];
+        if (currentModule === 'turnos') tasks.push(request('/api/turn-history', { headers: authHeaders() }).catch(function () { return null; }));
+        var fetched = await Promise.all(tasks);
         state = normalizeState(fetched[0]);
         if (fetched[1]) applyStaffNotices(fetched[1]);
+        if (fetched[2] && Array.isArray(fetched[2].turns)) turnHistory = fetched[2].turns;
         renderDynamic();
       } catch (e) {
         if (e && e.status === 401) showLogin('Tu sesión terminó. Ingresa de nuevo.');
+      } finally {
+        pollInFlight = false;
       }
-    }, POLL_MS);
+    }, TURNOS_LIVE_POLL_MS);
+    if (liveTickTimer) window.clearInterval(liveTickTimer);
+    liveTickTimer = window.setInterval(updateLiveTurnProgress, 1000);
   }
 
   function stopPolling() {
     if (pollTimer) { window.clearInterval(pollTimer); pollTimer = null; }
+    if (liveTickTimer) { window.clearInterval(liveTickTimer); liveTickTimer = null; }
+    pollInFlight = false;
   }
 
   function configPayload(overrides) {
