@@ -1448,7 +1448,7 @@
   }
   function openTurnCreateDialog(dayKey,time){
     dayKey=dayKey||dateKey(new Date());
-    if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(dayKey))dayKey=dateKey(new Date());
+    if(String(dayKey).length!==10)dayKey=dateKey(new Date());
     time=(String(time||'').length===5&&String(time).charAt(2)===':')?String(time):'09:00';
     var iso=new Date(dayKey+'T'+time+':00-05:00').toISOString();
     turnCreateAt=iso;
