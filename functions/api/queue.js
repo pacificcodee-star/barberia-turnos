@@ -795,15 +795,131 @@ async function requireAuth(body, env) {
   return true;
 }
 
+
+/**
+ * Finaliza automáticamente turnos con asistencia confirmada cuando termina
+ * el bloque reservado (hora programada + duración). Es idempotente: nunca
+ * duplica ventas y solo procesa turnos confirmados.
+ */
+async function autoCompleteConfirmedTurns(env, state) {
+  const config = await readConfig(env);
+  const history = await readHistory(env);
+  const now = Date.now();
+  let changed = false;
+  const completed = [];
+
+  async function finish(barberId, barber, item) {
+    const code = cleanCode(item.code);
+    if (!code) return;
+    const prior = history.find((entry) =>
+      cleanCode(entry.code || entry.id) === code && entry.barberId === barberId
+    );
+    const service = (config.services || []).find((entry) => entry.name === item.service);
+    const scheduledAt = Date.parse(item.scheduledAt || (prior && prior.scheduledAt) || '');
+    const priceDate = Number.isFinite(scheduledAt) ? new Date(scheduledAt) : new Date();
+    const price = toInt(item.price) || toInt(prior && prior.price) ||
+      (service ? Math.round(toInt(service.price) * (1 + specialPercent(config, priceDate) / 100)) : 0);
+    const existing = (state.sales || []).find((sale) =>
+      cleanCode(sale.code) === code && sale.barberId === barberId
+    );
+    if (!existing) {
+      if (!Array.isArray(state.sales)) state.sales = [];
+      const barberMeta = (config.barbers || []).find((entry) => entry.id === barberId) || {};
+      state.sales.unshift({
+        id: 's_auto_' + code,
+        barberId,
+        barberName: barberMeta.name || prior && prior.barberName || barberId,
+        service: item.service || '',
+        price,
+        duration: serviceDuration(item.service, item.duration, config),
+        number: toInt(item.number),
+        code,
+        client: String(item.client || item.name || 'Cliente').trim(),
+        at: new Date().toISOString()
+      });
+      state.sales = state.sales.slice(0, 5000);
+      barber.servedCount = toInt(barber.servedCount) + 1;
+    }
+    await recordTurn(env, {
+      id: code, code, barberId, status: 'finalizado', price, by: 'sistema'
+    });
+    completed.push({ barberId, number: toInt(item.number), code, client: item.client || item.name || 'Cliente', service: item.service || '', price });
+    changed = true;
+  }
+
+  for (const [barberId, barber] of Object.entries(state.barbers || {})) {
+    if (!barber) continue;
+    const waiting = Array.isArray(barber.waiting) ? barber.waiting : [];
+    for (let index = waiting.length - 1; index >= 0; index--) {
+      const item = waiting[index];
+      if (!item || item.confirmed !== true) continue;
+      const scheduled = Date.parse(item.scheduledAt || '');
+      const duration = serviceDuration(item.service, item.duration, config);
+      if (!Number.isFinite(scheduled) || now < scheduled + duration * 60000) continue;
+      waiting.splice(index, 1);
+      await finish(barberId, barber, {
+        number: item.number, code: item.code, name: item.name,
+        client: [item.name, item.lastName].filter(Boolean).join(' '),
+        service: item.service, duration: item.duration, price: item.price,
+        scheduledAt: item.scheduledAt
+      });
+    }
+
+    if (toInt(barber.currentNumber) > 0 &&
+        (barber.currentStatus === 'acercandose' || barber.currentStatus === 'atendiendo')) {
+      const scheduled = Date.parse(barber.currentScheduledAt || '');
+      const duration = serviceDuration(barber.currentService, barber.currentDuration, config);
+      const started = Date.parse(barber.currentStartedAt || '');
+      const dueFrom = Number.isFinite(started) ? Math.max(scheduled || started, started) : scheduled;
+      if (Number.isFinite(dueFrom) && now >= dueFrom + duration * 60000) {
+        await finish(barberId, barber, {
+          number: barber.currentNumber, code: barber.currentCode,
+          client: [barber.currentName, barber.currentLastName].filter(Boolean).join(' '),
+          service: barber.currentService, duration: barber.currentDuration,
+          phone: barber.currentPhone, scheduledAt: barber.currentScheduledAt
+        });
+        barber.currentNumber = 0;
+        barber.currentName = '';
+        barber.currentLastName = '';
+        barber.currentPhone = '';
+        barber.currentService = '';
+        barber.currentDuration = 0;
+        barber.currentStartedAt = '';
+        barber.currentScheduledAt = '';
+        barber.currentCode = '';
+        barber.currentStatus = '';
+        barber.approachAt = '';
+      }
+    }
+  }
+
+  if (changed) {
+    await writeState(env, state);
+    for (const item of completed) {
+      try { await addStaffNotice(env, Object.assign({ type: 'done', actor: 'sistema' }, item)); } catch {}
+      try { await maybeSendLoyaltyReward(env, item.code, config); } catch {}
+    }
+  }
+  return changed;
+}
+
 export async function onRequestGet(context) {
   const { request, env } = context;
   if (!env.TURNOS_KV) return json({ error: 'Falta el binding TURNOS_KV.' }, 500);
-  const state = await readState(env);
   const session = await staffSession(tokenFrom(request), env);
+  let state;
   if (session) {
     if (session.role === 'barbero' && !session.barberId) return json({ error: 'La cuenta de barbero no tiene un perfil asignado.' }, 403);
+    const lock = await acquireQueueLock(env);
+    try {
+      state = await readState(env);
+      await autoCompleteConfirmedTurns(env, state);
+    } finally {
+      await releaseQueueLock(env, lock);
+    }
     return json(scopeQueuePayload(state, session), 200);
   }
+  state = await readState(env);
 
   // Vista pública: sin ventas, teléfonos ni códigos de otros clientes.
   const code = cleanCode(new URL(request.url).searchParams.get('code'));
