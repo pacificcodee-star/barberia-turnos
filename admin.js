@@ -3278,8 +3278,14 @@
       var barberId = $('turn-create-barber').value;
       var name = $('turn-create-name').value.trim();
       var service = $('turn-create-service').value;
+      var scheduledDate = $('turn-create-date').value;
+      var scheduledTime = $('turn-create-time').value;
       if (!barberId || !name || !service) {
         setText('turns-error', 'Completa barbero, cliente y servicio.');
+        return;
+      }
+      if (!scheduledDate || !scheduledTime) {
+        setText('turns-error', 'Selecciona la fecha y la hora del turno.');
         return;
       }
       var btn = $('turn-create-save');
@@ -3298,7 +3304,7 @@
         $('turn-create-form').reset();
         $('turn-create-scheduled-at').value = '';
         turnCreateAt = '';
-        setText('turn-create-slot-label', 'Selecciona un espacio libre en el calendario para definir la fecha y hora.');
+        setText('turn-create-slot-label', 'Selecciona la fecha y hora de la cita.');
         var createDialog = $('turn-create-dialog');
         if (createDialog && createDialog.open) createDialog.close();
         renderAll();
