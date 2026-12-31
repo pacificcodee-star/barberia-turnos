@@ -887,7 +887,7 @@ async function handleQueuePost(context) {
     const barber = state.barbers[barberId] || null;
     const calendarToday = businessParts().dateKey;
     const currentBusinessDate = businessDateForTimestamp(config, Date.now());
-    const requestedDate = /^\\d{4}-\\d{2}-\\d{2}$/.test(String(body.date || '')) ? String(body.date) : calendarToday;
+    const requestedDate = /^\d{4}-\d{2}-\d{2}$/.test(String(body.date || '')) ? String(body.date) : calendarToday;
     if (!staff && requestedDate !== calendarToday && requestedDate !== currentBusinessDate) return json({ error: 'Solo puedes sacar turnos para hoy.' }, 400);
     if (staff && requestedDate < calendarToday) return json({ error: 'Esa fecha ya pasó. Elige otra.' }, 400);
     const date = staff ? requestedDate : currentBusinessDate;
