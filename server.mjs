@@ -89,7 +89,11 @@ const env = {
   WHATSAPP_PHONE_NUMBER_ID: process.env.WHATSAPP_PHONE_NUMBER_ID || '',
   WHATSAPP_WEBHOOK_SECRET: process.env.WHATSAPP_WEBHOOK_SECRET || '',
   NOTIFY_SECRET: process.env.NOTIFY_SECRET || '',
-  NOTIFY_WAKE_URL: process.env.NOTIFY_WAKE_URL || ''
+  NOTIFY_WAKE_URL: process.env.NOTIFY_WAKE_URL || '',
+  SUPER_ROOT_USERNAME: process.env.SUPER_ROOT_USERNAME || '',
+  SUPER_ROOT_PASSWORD_HASH: process.env.SUPER_ROOT_PASSWORD_HASH || '',
+  SUPER_ROOT_PASSWORD_SALT: process.env.SUPER_ROOT_PASSWORD_SALT || '',
+  SUPER_ROOT_SECRET: process.env.SUPER_ROOT_SECRET || ''
 };
 
 // ---------------------------------------------------------------------------
@@ -105,6 +109,7 @@ async function load(route, file, methods) {
   });
 }
 await load('/api/auth', 'auth.js', ['POST']);
+await load('/api/super-root', 'super-root.js', ['GET', 'POST']);
 await load('/api/password-reset', 'password-reset.js', ['POST']);
 await load('/api/config', 'config.js', ['GET', 'POST']);
 await load('/api/users', 'users.js', ['GET', 'POST', 'PUT', 'DELETE']);
@@ -143,6 +148,7 @@ const PAGES = {
   '/': 'index.html',
   '/index.html': 'index.html',
   '/acceso': 'admin.html',
+  '/super-root': 'super-root.html',
   '/admin': 'admin.html',
   '/turno': 'turno.html',
   '/turno.html': 'turno.html'
