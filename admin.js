@@ -3240,14 +3240,31 @@
 
 
   var membershipData = { packages: [], memberships: [] };
+  function membershipDate(value) {
+    if (!value) return '—';
+    var date = new Date(value);
+    if (!Number.isFinite(date.getTime())) return '—';
+    return new Intl.DateTimeFormat('es-CO', {
+      timeZone: 'America/Bogota', day: '2-digit', month: '2-digit',
+      year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true
+    }).format(date);
+  }
   async function renderMemberships() {
     if (!isBusiness()) return;
     try {
       membershipData = await request('/api/memberships', { headers: authHeaders() });
       $('mp-service').innerHTML = (config.services || []).map(function(s){return '<option value="'+escapeHtml(s.name)+'">'+escapeHtml(s.name)+'</option>';}).join('');
       $('mm-package').innerHTML = membershipData.packages.filter(function(p){return p.active!==false;}).map(function(p){return '<option value="'+escapeHtml(p.id)+'">'+escapeHtml(p.name)+' · '+p.total+' servicios</option>';}).join('');
-      $('membership-package-list').innerHTML = '<table class="dash-table"><thead><tr><th>Paquete</th><th>Servicios</th><th>Precio</th></tr></thead><tbody>'+membershipData.packages.map(function(p){return '<tr><td>'+escapeHtml(p.name)+'</td><td>'+p.total+'</td><td>'+escapeHtml(money(p.price))+'</td></tr>';}).join('')+'</tbody></table>';
-      $('membership-client-list').innerHTML = '<table class="dash-table"><thead><tr><th>Cliente</th><th>Celular</th><th>Paquete</th><th>Restantes</th></tr></thead><tbody>'+membershipData.memberships.map(function(m){return '<tr><td>'+escapeHtml(m.firstName+' '+m.lastName)+'</td><td>'+escapeHtml(m.phone)+'</td><td>'+escapeHtml(m.packageName)+'</td><td>'+m.remaining+'/'+m.total+'</td></tr>';}).join('')+'</tbody></table>';
+      $('membership-package-list').innerHTML = '<table class="dash-table"><thead><tr><th>Paquete</th><th>Servicio incluido</th><th>Servicios</th><th>Precio</th><th>Estado</th></tr></thead><tbody>'+membershipData.packages.map(function(p){
+        var services=(p.services||[]).map(function(s){return escapeHtml(s.service);}).join(', ');
+        return '<tr><td>'+escapeHtml(p.name)+'</td><td>'+services+'</td><td>'+p.total+'</td><td>'+escapeHtml(money(p.price))+'</td><td>'+(p.active===false?'Inactivo':'Activo')+'</td></tr>';
+      }).join('')+'</tbody></table>';
+      $('membership-client-list').innerHTML = '<table class="dash-table"><thead><tr><th>Cliente</th><th>Celular</th><th>Paquete</th><th>Servicios usados</th><th>Disponibles</th><th>Último consumo</th><th>Tarjeta</th><th>Historial</th></tr></thead><tbody>'+membershipData.memberships.map(function(m){
+        var movements=Array.isArray(m.movements)?m.movements.slice().sort(function(a,b){return String(b.at||'').localeCompare(String(a.at||''));}):[];
+        var history=movements.length?'<details><summary>'+movements.length+' consumo(s)</summary><ul>'+movements.map(function(x){return '<li>'+escapeHtml(x.service||'Servicio')+' · '+escapeHtml(membershipDate(x.at))+' · Turno '+escapeHtml(x.turnCode||'—')+'</li>';}).join('')+'</ul></details>':'Sin consumos';
+        var card='/api/membership-card?id='+encodeURIComponent(m.id);
+        return '<tr><td>'+escapeHtml(m.firstName+' '+m.lastName)+'</td><td>'+escapeHtml(m.phone)+'</td><td>'+escapeHtml(m.packageName)+'</td><td>'+Number(m.used||0)+'</td><td><strong>'+Number(m.remaining||0)+'/'+Number(m.total||0)+'</strong></td><td>'+escapeHtml(movements.length?membershipDate(movements[0].at):'Sin uso')+'</td><td><a href="'+card+'" target="_blank" rel="noopener">Ver tarjeta</a></td><td>'+history+'</td></tr>';
+      }).join('')+'</tbody></table>';
       $('membership-barber-toggles').innerHTML = '<table class="dash-table"><thead><tr><th>Barbero</th><th>Módulo de membresías</th></tr></thead><tbody>'+(config.barbers||[]).map(function(b){return '<tr><td>'+escapeHtml(b.name)+'</td><td><label><input type="checkbox" data-membership-barber="'+escapeHtml(b.id)+'" '+(b.membershipsEnabled?'checked':'')+'> Habilitado</label></td></tr>';}).join('')+'</tbody></table>';
     } catch(err) { showGlobalError(err.message || 'No se pudo cargar el módulo de membresías.'); }
   }
