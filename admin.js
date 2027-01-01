@@ -2705,6 +2705,7 @@
       clientes: ['Clientes', 'Directorio', 'Consulta visitas, servicios y gasto acumulado.'],
       finanzas: ['Finanzas', 'Balance', 'Controla ingresos, gastos y resultado del negocio.'],
       fidelizacion: ['Fidelización', 'Clientes frecuentes', 'Reconoce y administra los puntos de tus clientes.'],
+      paquetes: ['Paquetes y membresías', 'Servicios prepagados', 'Administra paquetes y tarjetas de servicios de tus clientes.'],
       auditoria: ['Auditoría', 'Actividad', 'Consulta los movimientos y cambios registrados en el sistema.']
     };
     var info = titles[name] || titles.inicio;
@@ -2735,6 +2736,7 @@
       heads[h].appendChild(headText);
     }
     currentModule = name;
+    if (name === 'paquetes') renderMemberships();
     if (name === 'turnos') lastTurnFocus = '';
     if (name !== 'barberos') closeBarberForm();
     ['barber-error', 'service-error', 'config-error'].forEach(function (id) {
@@ -3236,6 +3238,43 @@
     }
   }
 
+
+  var membershipData = { packages: [], memberships: [] };
+  async function renderMemberships() {
+    if (!isBusiness()) return;
+    try {
+      membershipData = await request('/api/memberships', { headers: authHeaders() });
+      $('mp-service').innerHTML = (config.services || []).map(function(s){return '<option value="'+escapeHtml(s.name)+'">'+escapeHtml(s.name)+'</option>';}).join('');
+      $('mm-package').innerHTML = membershipData.packages.filter(function(p){return p.active!==false;}).map(function(p){return '<option value="'+escapeHtml(p.id)+'">'+escapeHtml(p.name)+' · '+p.total+' servicios</option>';}).join('');
+      $('membership-package-list').innerHTML = '<table class="dash-table"><thead><tr><th>Paquete</th><th>Servicios</th><th>Precio</th></tr></thead><tbody>'+membershipData.packages.map(function(p){return '<tr><td>'+escapeHtml(p.name)+'</td><td>'+p.total+'</td><td>'+escapeHtml(money(p.price))+'</td></tr>';}).join('')+'</tbody></table>';
+      $('membership-client-list').innerHTML = '<table class="dash-table"><thead><tr><th>Cliente</th><th>Celular</th><th>Paquete</th><th>Restantes</th></tr></thead><tbody>'+membershipData.memberships.map(function(m){return '<tr><td>'+escapeHtml(m.firstName+' '+m.lastName)+'</td><td>'+escapeHtml(m.phone)+'</td><td>'+escapeHtml(m.packageName)+'</td><td>'+m.remaining+'/'+m.total+'</td></tr>';}).join('')+'</tbody></table>';
+      $('membership-barber-toggles').innerHTML = '<table class="dash-table"><thead><tr><th>Barbero</th><th>Módulo de membresías</th></tr></thead><tbody>'+(config.barbers||[]).map(function(b){return '<tr><td>'+escapeHtml(b.name)+'</td><td><label><input type="checkbox" data-membership-barber="'+escapeHtml(b.id)+'" '+(b.membershipsEnabled?'checked':'')+'> Habilitado</label></td></tr>';}).join('')+'</tbody></table>';
+    } catch(err) { showGlobalError(err.message || 'No se pudo cargar el módulo de membresías.'); }
+  }
+  function bindMembershipEvents() {
+    $('membership-package-form').addEventListener('submit', async function(e){
+      e.preventDefault(); setText('mp-error',''); var btn=$('mp-save'); setBusy(btn,true);
+      try { var qty=toInt($('mp-quantity').value);
+        await request('/api/memberships',{method:'POST',headers:authHeaders(),body:{action:'package-save',package:{name:$('mp-name').value,description:$('mp-description').value,total:qty,price:toInt($('mp-price').value),services:[{service:$('mp-service').value,quantity:qty}]}}});
+        this.reset(); $('mp-quantity').value='5'; await renderMemberships(); toast('Paquete creado.');
+      } catch(err){setText('mp-error',err.message||'No se pudo crear el paquete.');} finally{setBusy(btn,false);}
+    });
+    $('membership-sale-form').addEventListener('submit',async function(e){
+      e.preventDefault(); setText('mm-error',''); var btn=$('mm-save'); setBusy(btn,true);
+      try { await request('/api/memberships',{method:'POST',headers:authHeaders(),body:{action:'membership-create',packageId:$('mm-package').value,firstName:$('mm-first').value,lastName:$('mm-last').value,phone:$('mm-phone').value}});
+        this.reset(); await renderMemberships(); toast('Membresía registrada.');
+      } catch(err){setText('mm-error',err.message||'No se pudo registrar la membresía.');} finally{setBusy(btn,false);}
+    });
+    $('membership-barber-toggles').addEventListener('change',async function(e){
+      var input=e.target.closest('input[data-membership-barber]'); if(!input)return;
+      var barberId=input.getAttribute('data-membership-barber');
+      var next=(config.barbers||[]).map(function(b){return b.id===barberId?Object.assign({},b,{membershipsEnabled:input.checked}):b;});
+      input.disabled=true;
+      try { await saveConfig(configPayload({barbers:next})); toast('Permiso de membresías actualizado.'); }
+      catch(err){input.checked=!input.checked;showGlobalError(err.message||'No se pudo actualizar el permiso.');}
+      finally{input.disabled=false;}
+    });
+  }
   function bindEvents() {
     $('login-forgot-link').addEventListener('click', function () {
       setText('recovery-error', '');
@@ -4126,6 +4165,7 @@
         window.history.replaceState(window.history.state, '', accessUrl.pathname + accessUrl.search + accessUrl.hash);
       }
     } catch (e) {}
+    bindMembershipEvents();
     bindEvents();
     try {
       var recoveryUrl = new URL(window.location.href);
