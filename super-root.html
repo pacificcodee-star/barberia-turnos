@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#102b25"><title>Turniqo · Super Root</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/super-root.css">
+</head>
+<body>
+<div id="login-view" class="login-shell">
+  <div class="login-brand"><div class="brand-mark">T</div><div><strong>TURNIQO</strong><span>CONTROL DE PLATAFORMA</span></div></div>
+  <section class="login-card">
+    <div class="eyebrow">ACCESO RESTRINGIDO</div><h1>Super Root</h1><p>Administra los negocios y el ecosistema Turniqo desde un único lugar.</p>
+    <form id="login-form">
+      <label>Usuario<input id="login-username" autocomplete="username" required placeholder="Usuario Super Root"></label>
+      <label>Contraseña<input id="login-password" type="password" autocomplete="current-password" required placeholder="Tu contraseña"></label>
+      <button class="btn btn-primary full" type="submit">Entrar al panel <span>→</span></button>
+      <div id="login-error" class="form-error" role="alert"></div>
+    </form>
+    <div class="secure-note"><span>◆</span> Área privada · Sesión protegida</div>
+  </section>
+  <div class="login-footer">Turniqo · Plataforma de gestión para negocios de belleza</div>
+</div>
+<div id="app-view" class="app-shell" hidden>
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand"><div class="brand-mark">T</div><div><strong>TURNIQO</strong><span>SUPER ROOT</span></div></div>
+    <div class="workspace-label">PLATAFORMA</div>
+    <nav class="side-nav">
+      <button class="nav-item active" data-page="overview"><span class="nav-icon">▦</span>Dashboard</button>
+      <button class="nav-item" data-page="businesses"><span class="nav-icon">▣</span>Negocios</button>
+      <button class="nav-item" data-page="plans"><span class="nav-icon">◇</span>Planes</button>
+      <button class="nav-item" data-page="modules"><span class="nav-icon">▤</span>Módulos</button>
+    </nav>
+    <div class="sidebar-bottom"><div class="admin-avatar">SR</div><div class="admin-meta"><strong>Super Root</strong><span>Propietario de Turniqo</span></div><button id="logout-btn" class="logout-btn" title="Cerrar sesión">↗</button></div>
+  </aside>
+  <main class="main-area">
+    <header class="topbar"><button id="menu-toggle" class="menu-toggle" aria-label="Abrir menú">☰</button><div><div class="breadcrumb">Turniqo <span>/</span> <b id="breadcrumb-current">Dashboard</b></div><div class="top-title" id="top-title">Panel general</div></div><div class="topbar-right"><span class="status-dot"></span><span>Plataforma operativa</span><div class="top-avatar">SR</div></div></header>
+    <div class="page-content">
+      <section class="page-view active" id="page-overview">
+        <div class="welcome-row"><div><div class="eyebrow">VISTA GENERAL</div><h1>Tu plataforma, en un solo lugar.</h1><p>Controla el crecimiento y la operación de los negocios registrados en Turniqo.</p></div><button class="btn btn-primary" data-open-create>＋ Registrar negocio</button></div>
+        <div class="stats-grid">
+          <article class="stat-card"><div class="stat-icon mint">▣</div><span>Negocios registrados</span><strong id="stat-total">—</strong><small>En toda la plataforma</small></article>
+          <article class="stat-card"><div class="stat-icon green">✓</div><span>Negocios activos</span><strong id="stat-active">—</strong><small>Con cuenta habilitada</small></article>
+          <article class="stat-card"><div class="stat-icon amber">Ⅱ</div><span>Negocios suspendidos</span><strong id="stat-suspended">—</strong><small>Acceso deshabilitado</small></article>
+          <article class="stat-card"><div class="stat-icon violet">◇</div><span>Planes disponibles</span><strong id="stat-plans">—</strong><small>Planes configurados</small></article>
+        </div>
+        <div class="content-grid"><section class="panel-card"><div class="panel-heading"><div><h2>Negocios recientes</h2><p>Últimos establecimientos registrados</p></div><button class="text-action" data-go-businesses>Ver todos →</button></div><div id="recent-businesses" class="table-wrap"></div></section><section class="panel-card plan-summary"><div class="panel-heading"><div><h2>Planes de Turniqo</h2><p>Modelo de suscripción</p></div></div><div id="overview-plans"></div></section></div>
+      </section>
+      <section class="page-view" id="page-businesses">
+        <div class="welcome-row"><div><div class="eyebrow">DIRECTORIO SAAS</div><h1>Negocios</h1><p>Registra y administra los establecimientos que utilizan Turniqo.</p></div><button class="btn btn-primary" data-open-create>＋ Registrar negocio</button></div>
+        <section class="panel-card"><div class="toolbar"><div class="search-box">⌕ <input id="business-search" placeholder="Buscar negocio, propietario o correo"></div><select id="business-filter"><option value="all">Todos los estados</option><option value="active">Activos</option><option value="suspended">Suspendidos</option></select></div><div id="business-table" class="table-wrap"></div></section>
+      </section>
+      <section class="page-view" id="page-plans">
+        <div class="welcome-row"><div><div class="eyebrow">SUSCRIPCIONES</div><h1>Planes</h1><p>Planes iniciales disponibles para negocios de belleza.</p></div></div><div id="plans-grid" class="plans-grid"></div>
+      </section>
+      <section class="page-view" id="page-modules">
+        <div class="welcome-row"><div><div class="eyebrow">FUNCIONALIDADES</div><h1>Módulos</h1><p>Catálogo de capacidades que pueden incluir los planes de Turniqo.</p></div></div><div id="modules-grid" class="modules-grid"></div>
+      </section>
+    </div>
+  </main>
+</div>
+<div id="business-modal" class="modal-backdrop" hidden>
+  <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-heading"><div><div class="eyebrow">NUEVO REGISTRO</div><h2 id="modal-title">Registrar negocio</h2><p>Completa la información principal del establecimiento.</p></div><button id="modal-close" class="icon-button" aria-label="Cerrar">×</button></div>
+    <form id="business-form" class="business-form">
+      <div class="form-section-title">Información del negocio</div>
+      <label>Nombre comercial *<input name="name" required maxlength="100" placeholder="Ej. Urban Afro Styles"></label>
+      <label>Tipo de negocio *<select name="type" required><option value="">Seleccionar actividad</option><option value="barberia">Barbería</option><option value="peluqueria">Peluquería</option><option value="unas">Salón de uñas</option><option value="spa">Spa</option><option value="estetica">Centro estético</option><option value="maquillaje">Estudio de maquillaje</option><option value="belleza-mixto">Centro de belleza (varios servicios)</option></select></label>
+      <div class="form-section-title">Propietario o administrador</div>
+      <label>Nombre completo *<input name="ownerName" required maxlength="100" placeholder="Nombre del responsable"></label>
+      <div class="form-row"><label>Correo electrónico *<input name="email" type="email" required maxlength="140" placeholder="correo@negocio.com"></label><label>Teléfono<input name="phone" type="tel" maxlength="35" placeholder="+57 300 000 0000"></label></div>
+      <div class="form-section-title">Plan de Turniqo</div>
+      <label>Plan asignado *<select name="planId" id="create-plan" required></select></label>
+      <div class="modal-footnote">El registro crea la ficha del negocio en el directorio SaaS. La creación de su acceso privado y la migración/aislamiento de datos se implementarán en la siguiente etapa.</div>
+      <div class="modal-actions"><button type="button" class="btn btn-light" id="modal-cancel">Cancelar</button><button type="submit" class="btn btn-primary" id="save-business">Guardar negocio</button></div>
+      <div id="business-error" class="form-error" role="alert"></div>
+    </form>
+  </section>
+</div>
+<div id="toast" class="toast" role="status"></div>
+<script src="/super-root.js" defer></script>
+</body></html>
