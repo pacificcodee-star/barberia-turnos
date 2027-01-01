@@ -1594,10 +1594,13 @@ async function handleQueuePost(context) {
         number: barber.currentNumber,
         code: barber.currentCode,
         client: String(barber.currentName + ' ' + barber.currentLastName).replace(/\s+/g, ' ').trim(),
+        firstName: barber.currentName,
+        lastName: barber.currentLastName,
+        phone: barber.currentPhone,
         service: barber.currentService,
         price: finalPrice
       };
-      thanks = { phone: barber.currentPhone, name: doneNotice.client, code: doneNotice.code, businessName: config.businessName, instance: membershipBarber.whatsappInstance || '' };
+      thanks = { phone: barber.currentPhone, name: doneNotice.client, code: doneNotice.code, businessName: config.businessName, instance: (barberMeta && barberMeta.whatsappInstance) || '' };
       barber.servedCount += 1;
       barber.currentNumber = 0;
       barber.currentName = '';
@@ -1811,6 +1814,22 @@ async function handleQueuePost(context) {
     // Punto de confirmación: la cola y, si asistió, la venta quedan guardadas antes
     // de ejecutar integraciones que pueden fallar de forma independiente.
     await writeState(env, state);
+
+    if (attended && item.code) {
+      try {
+        const membership = await consumeForFinishedTurn(env, {
+          code: item.code, firstName: item.name, lastName: item.lastName,
+          phone: item.phone, service: item.service
+        }, barberId, (closeConfig.barbers || []).some(entry => entry.id === barberId && entry.membershipsEnabled === true));
+        if (membership) {
+          const membershipBarber = (closeConfig.barbers || []).find(entry => entry.id === barberId) || {};
+          const cardUrl = String(env.APP_URL || 'https://turniqo.site').replace(/\\/+$/, '') + '/api/membership-card?id=' + encodeURIComponent(membership.id);
+          const caption = 'Tu tarjeta ' + membership.packageName + ': ' + membership.remaining + ' de ' + membership.total + ' servicios disponibles. ¡Gracias por tu visita!';
+          const sent = await sendWhatsAppMedia(env, membership.phone, cardUrl, caption, { instance: membershipBarber.whatsappInstance || '' });
+          if (!sent.ok) await notifyWhatsApp(env, membership.phone, caption + '\\n' + cardUrl, { type: 'membership_card_fallback', barberId, instance: membershipBarber.whatsappInstance || '' });
+        }
+      } catch (error) { console.error('MEMBERSHIP_CONSUME_FAILED', item.code, error); }
+    }
 
     if (attended) {
       if (item.code) {
