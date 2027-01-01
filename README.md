@@ -176,3 +176,37 @@ Barberos, servicios, precios, duraciones y datos del negocio se editan desde el 
 El login incluye **¿Olvidaste tu contraseña?**. El negocio registra el correo de recuperación en la ficha del barbero. El enlace es de un solo uso y vence en 30 minutos; la nueva contraseña debe tener al menos 8 caracteres. La API solo permite cambiar cuentas con rol `barbero`, nunca `root` ni `negocio`.
 
 Para activar el envío, configura en el entorno del contenedor `BREVO_API_KEY`, `BREVO_SENDER_EMAIL` (remitente verificado en Brevo) y `BREVO_SENDER_NAME`. El ejemplo está en `deploy/hostinger/.env.example`. No guardes la API key en GitHub. `APP_URL` debe apuntar al dominio público del sitio para construir el enlace.
+
+
+## Super Root (primera etapa SaaS)
+
+- **Panel:** `/super-root` (independiente del panel del negocio en `/acceso`).
+- **API privada:** `/api/super-root`; exige una sesión firmada con un secreto exclusivo y rol `super_root`.
+- **Datos aislados:** `saas_businesses_v1`, `saas_plans_v1` y `saas_modules_v1`. No modifica las claves actuales de turnos, clientes, usuarios ni configuración de la barbería.
+- **Funciones de esta etapa:** dashboard, catálogo inicial de planes y módulos, registro de negocios de belleza, búsqueda, filtro, suspensión y reactivación.
+- **Límite de alcance:** el registro crea la ficha SaaS del negocio. Todavía no crea credenciales del administrador, espacio de datos separado, sucursales ni conexiones WhatsApp. Esas funciones requieren completar el aislamiento multi-tenant antes de habilitar accesos reales.
+
+### Configurar el acceso Super Root
+
+Define estas variables en el entorno privado del servidor (no las publiques en Git):
+
+- `SUPER_ROOT_USERNAME`: usuario de acceso.
+- `SUPER_ROOT_PASSWORD_SALT`: salt aleatorio en hexadecimal (mínimo 16 bytes).
+- `SUPER_ROOT_PASSWORD_HASH`: hash PBKDF2-SHA-256 de la contraseña, con 310000 iteraciones y 32 bytes.
+- `SUPER_ROOT_SECRET`: secreto aleatorio independiente para firmar sesiones.
+
+Ejemplo para generar salt, hash y secreto en una terminal Bash. La contraseña se solicita sin mostrarla y no se guarda en el repositorio:
+
+```bash
+read -r -p "Usuario Super Root: " SUPER_ROOT_USERNAME
+read -r -s -p "Contraseña Super Root: " SUPER_ROOT_PASSWORD; echo
+SUPER_ROOT_PASSWORD_SALT="$(openssl rand -hex 16)"
+SUPER_ROOT_PASSWORD_HASH="$(SUPER_ROOT_PASSWORD="$SUPER_ROOT_PASSWORD" SUPER_ROOT_PASSWORD_SALT="$SUPER_ROOT_PASSWORD_SALT" node --input-type=module -e 'import {pbkdf2Sync} from "node:crypto"; process.stdout.write(pbkdf2Sync(process.env.SUPER_ROOT_PASSWORD, Buffer.from(process.env.SUPER_ROOT_PASSWORD_SALT,"hex"), 310000, 32, "sha256").toString("hex"))')"
+SUPER_ROOT_SECRET="$(openssl rand -hex 32)"
+unset SUPER_ROOT_PASSWORD
+printf '\nSUPER_ROOT_USERNAME=%s\nSUPER_ROOT_PASSWORD_SALT=%s\nSUPER_ROOT_PASSWORD_HASH=%s\nSUPER_ROOT_SECRET=%s\n' "$SUPER_ROOT_USERNAME" "$SUPER_ROOT_PASSWORD_SALT" "$SUPER_ROOT_PASSWORD_HASH" "$SUPER_ROOT_SECRET"
+```
+
+Copia los cuatro valores generados al archivo de entorno privado del servicio y reinicia el contenedor. Configura las mismas variables como secretos del entorno si se despliega en Cloudflare Pages. No reutilices `AUTH_SECRET` ni la contraseña del panel del negocio.
+
+**Importante:** esta primera etapa no debe considerarse todavía un SaaS multi-tenant listo para clientes. Antes de crear accesos de negocios, se debe implementar y probar el aislamiento de datos y permisos en todas las APIs, procesos automáticos y conexiones de WhatsApp.
