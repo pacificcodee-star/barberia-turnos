@@ -342,6 +342,7 @@
   }
 
   function defaultBarberModules() { return ['turnos', 'indisponibilidad', 'whatsapp', 'reportes', 'fidelizacion']; }
+  function allBarberModules() { return defaultBarberModules().concat(['paquetes']); }
   function setBarberModuleChecks(modules) {
     var selected = Array.isArray(modules) ? modules : defaultBarberModules();
     document.querySelectorAll('[data-barber-module]').forEach(function (input) { input.checked = selected.indexOf(input.getAttribute('data-barber-module')) >= 0; });
@@ -350,7 +351,8 @@
     return Array.prototype.slice.call(document.querySelectorAll('[data-barber-module]:checked')).map(function (input) { return input.getAttribute('data-barber-module'); });
   }
   function barberHasModule(name) {
-    var modules = currentUser().modules;
+    var barber = configBarbers().filter(function (item) { return item.id === currentUser().barberId; })[0];
+    var modules = barber && Array.isArray(barber.modules) ? barber.modules : currentUser().modules;
     return (Array.isArray(modules) ? modules : defaultBarberModules()).indexOf(name) >= 0;
   }
 
@@ -2584,6 +2586,7 @@
       if (name === 'clientes') { renderClients(); return; }
       if (name === 'finanzas') { renderFinance(); return; }
       if (name === 'fidelizacion') { renderLoyalty(); return; }
+      if (name === 'paquetes') return;
       if (name === 'auditoria') { renderAudit(); return; }
       renderKpis();
       renderChart();
@@ -2639,7 +2642,7 @@
     for (var j = 0; j < barberSections.length; j++) barberSections[j].hidden = business;
     if (!business) document.querySelectorAll('.dash-nav-item[data-module]').forEach(function (item) {
       var key = item.getAttribute('data-module');
-      if (defaultBarberModules().indexOf(key) >= 0) item.hidden = !barberHasModule(key);
+      if (allBarberModules().indexOf(key) >= 0) item.hidden = !barberHasModule(key);
     });
     var navSections = document.querySelectorAll('.dash-nav-section');
     for (var k = 0; k < navSections.length; k++) {
@@ -2663,7 +2666,7 @@
       var role = sections[i].getAttribute('data-role');
       var panelName = sections[i].getAttribute('data-module-panel');
       var allowed = !role || (role === 'business' && business) || (role === 'barber' && !business);
-      if (!business && defaultBarberModules().indexOf(panelName) >= 0 && !barberHasModule(panelName)) allowed = false;
+      if (!business && allBarberModules().indexOf(panelName) >= 0 && !barberHasModule(panelName)) allowed = false;
       sections[i].hidden = panelName !== name || !allowed;
     }
   }
@@ -2684,7 +2687,7 @@
 
   function setModule(name) {
     if (!isBusiness() && ['barberos', 'servicios', 'configuracion', 'clientes', 'finanzas', 'auditoria'].indexOf(name) >= 0) name = 'inicio';
-    if (!isBusiness() && defaultBarberModules().indexOf(name) >= 0 && !barberHasModule(name)) name = 'inicio';
+    if (!isBusiness() && allBarberModules().indexOf(name) >= 0 && !barberHasModule(name)) name = 'inicio';
     applyModuleVisibility(name);
     var navs = document.querySelectorAll('.dash-nav-item');
     for (var j = 0; j < navs.length; j++) {
@@ -2705,6 +2708,7 @@
       clientes: ['Clientes', 'Directorio', 'Consulta visitas, servicios y gasto acumulado.'],
       finanzas: ['Finanzas', 'Balance', 'Controla ingresos, gastos y resultado del negocio.'],
       fidelizacion: ['Fidelización', 'Clientes frecuentes', 'Reconoce y administra los puntos de tus clientes.'],
+      paquetes: ['Paquetes de servicios', 'Tarjetas prepagadas', 'Vende paquetes de servicios y controla sus consumos por cliente.'],
       auditoria: ['Auditoría', 'Actividad', 'Consulta los movimientos y cambios registrados en el sistema.']
     };
     var info = titles[name] || titles.inicio;
@@ -3091,7 +3095,7 @@
     setBarberPhoto(b.photo || '');
     $('barber-active').checked = b.active !== false;
     var access = userForBarber(id);
-    setBarberModuleChecks(access && Array.isArray(access.modules) ? access.modules : defaultBarberModules());
+    setBarberModuleChecks(Array.isArray(b.modules) ? b.modules : (access && Array.isArray(access.modules) ? access.modules : defaultBarberModules()));
     $('barber-username').value = access ? access.username : '';
     $('barber-password').value = '';
     $('barber-password').placeholder = access ? 'Dejar vacío para mantenerla' : 'Mínimo 6 caracteres';
@@ -3529,7 +3533,8 @@
         whatsapp: whatsapp,
         email: email,
         whatsappInstance: whatsappInstance,
-        active: $('barber-active').checked
+        active: $('barber-active').checked,
+        modules: barberModules
       };
       if (existing) next[next.indexOf(existing)] = barber;
       else next.push(barber);
