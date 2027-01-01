@@ -60,7 +60,7 @@ export async function onRequestPost(context) {
   if (!barber) return json({ error: 'Barbero no encontrado.' }, 404);
   const instance = barber.whatsappInstance || '';
   if (!instance) return json({ error: 'Este barbero no tiene una instancia de WhatsApp asignada.' }, 400);
-  if (!isEvolutionConfigured(env)) return json({ error: 'Falta configurar Evolution API en Cloudflare.' }, 503);
+  if (!isEvolutionConfigured(env)) return json({ error: 'Falta configurar Evolution API en el servidor.' }, 503);
 
   const action = String(body.action || 'connect');
   if (action === 'connect') {

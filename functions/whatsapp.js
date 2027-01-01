@@ -332,6 +332,14 @@ async function ensureInstance(env, instance) {
   return { ok: created.ok || created.status === 409, created: true, data: created.data };
 }
 
+async function deleteInstance(env, instance) {
+  if (!instance) return { ok: true, skipped: true };
+  // Cerrar sesión primero (best-effort); Evolution puede devolver error si ya estaba desconectada.
+  await evolutionRequest(env, 'DELETE', '/instance/logout/' + encodeURIComponent(instance));
+  const response = await evolutionRequest(env, 'DELETE', '/instance/delete/' + encodeURIComponent(instance));
+  return { ok: response.ok || response.status === 404, status: response.status, error: response.ok ? '' : evolutionError(response) };
+}
+
 async function instanceState(env, instance) {
   const response = await evolutionRequest(env, 'GET', '/instance/connectionState/' + encodeURIComponent(instance));
   if (!response.ok) return null;
@@ -383,6 +391,7 @@ export {
   isEvolutionConfigured,
   evolutionRequest,
   ensureInstance,
+  deleteInstance,
   instanceState,
   connectInstance,
   restartInstance,

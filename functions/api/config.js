@@ -1,6 +1,7 @@
 /** Cloudflare Pages Function: /api/config (lectura pública, escritura solo negocio). */
 import { verifyToken } from '../session.js';
 import { readConfig, writeConfig } from '../config-store.js';
+import { isEvolutionConfigured, ensureInstance, deleteInstance, setInstanceWebhook } from '../whatsapp.js';
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -11,6 +12,55 @@ function json(data, status = 200) {
       'Pragma': 'no-cache'
     }
   });
+}
+
+function webhookUrlFor(env, instance) {
+  const base = String(env.APP_URL || 'https://turniqo.site').replace(/\/+$/, '');
+  return base + '/api/whatsapp-webhook?instance=' + encodeURIComponent(instance);
+}
+
+/** Igual que nextWhatsAppInstance del panel: barberia_2, barberia_3, ... sin repetir. */
+function nextWhatsAppInstance(barbers, excludeId, used) {
+  for (let i = 2; i < 50; i++) {
+    const name = 'barberia_' + i;
+    if (!used.has(name) && !barbers.some((b) => String(b.id) !== String(excludeId) && String(b.whatsappInstance || '').toLowerCase() === name)) {
+      return name;
+    }
+  }
+  return '';
+}
+
+/** Crea/elimina instancias de Evolution para que haya exactamente una por barbero. */
+async function syncEvolutionInstances(env, previousBarbers, nextBarbers) {
+  if (!isEvolutionConfigured(env)) return;
+  const prevMap = new Map();
+  (previousBarbers || []).forEach((barber) => {
+    const instance = String(barber.whatsappInstance || '').trim().toLowerCase();
+    if (instance) prevMap.set(instance, String(barber.id));
+  });
+  const nextMap = new Map();
+  (nextBarbers || []).forEach((barber) => {
+    const instance = String(barber.whatsappInstance || '').trim().toLowerCase();
+    if (instance) nextMap.set(instance, String(barber.id));
+  });
+  const tasks = [];
+  // Instancias que ya no pertenecen a ningún barbero -> borrar
+  for (const [instance, owner] of prevMap.entries()) {
+    if (nextMap.get(instance) !== owner) {
+      tasks.push(deleteInstance(env, instance).catch(() => null));
+    }
+  }
+  // Instancias nuevas (barbero creado o instancia reasignada) -> crear y configurar webhook
+  for (const [instance, owner] of nextMap.entries()) {
+    if (prevMap.get(instance) !== owner) {
+      tasks.push(
+        ensureInstance(env, instance)
+          .then((res) => (res.ok ? setInstanceWebhook(env, instance, webhookUrlFor(env, instance)) : null))
+          .catch(() => null)
+      );
+    }
+  }
+  await Promise.allSettled(tasks);
 }
 
 export async function onRequestGet(context) {
@@ -63,6 +113,22 @@ export async function onRequestPost(context) {
   if (new Set(emails).size !== emails.length) {
     return json({ error: 'Cada barbero debe tener un correo de recuperación diferente.' }, 409);
   }
-  const config = await writeConfig(env, incoming);
+
+  // Cada barbero recibe una instancia única; nunca se comparten entre barberos.
+  const barbers = (Array.isArray(incoming.barbers) ? incoming.barbers : []).map((barber) => Object.assign({}, barber));
+  const used = new Set();
+  for (const barber of barbers) {
+    let instance = String(barber.whatsappInstance || '').trim().toLowerCase();
+    if (!instance || used.has(instance)) {
+      instance = nextWhatsAppInstance(barbers, barber.id, used);
+    }
+    barber.whatsappInstance = instance;
+    if (instance) used.add(instance);
+  }
+  const payload = Object.assign({}, incoming, { barbers });
+
+  const previous = await readConfig(env);
+  const config = await writeConfig(env, payload);
+  await syncEvolutionInstances(env, previous.barbers || [], config.barbers || []);
   return json(config, 200);
 }
