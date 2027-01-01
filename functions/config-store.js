@@ -49,6 +49,7 @@ function normalizeBarber(b) {
     whatsapp: String(b.whatsapp || '').replace(/\D/g, '').slice(0, 15),
     email: String(b.email || '').trim().toLowerCase().slice(0, 120),
     whatsappInstance: String(b.whatsappInstance || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40),
+    membershipsEnabled: b.membershipsEnabled === true,
     active: b.active !== false
   };
 }
