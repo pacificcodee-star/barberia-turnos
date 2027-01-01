@@ -72,9 +72,7 @@ async function authenticate(request,env) {
     return session;
   } catch { return null; }
 }
-async function login(request,env) {
-  let body; try { body=await request.json(); } catch { return json({error:'Solicitud inválida.'},400); }
-  if(!body || typeof body!=='object') return json({error:'Solicitud inválida.'},400);
+async function login(body,env) {
   const username=cleanText(body.username,60).toLowerCase();
   const password=String(body.password||'');
   const expectedUser=String(env.SUPER_ROOT_USERNAME||'').trim().toLowerCase();
@@ -109,7 +107,7 @@ export async function onRequestGet({request,env}) {
 export async function onRequestPost({request,env}) {
   let body; try { body=await request.json(); } catch { return json({error:'Solicitud inválida.'},400); }
   if(!body || typeof body!=='object') return json({error:'Solicitud inválida.'},400);
-  if(body.action==='login') return login(request,env);
+  if(body.action==='login') return login(body,env);
   const session=await authenticate(request,env);
   if(!session) return json({error:'No autorizado.'},401);
   const {businesses,plans,modules}=await seed(env.TURNOS_KV);
