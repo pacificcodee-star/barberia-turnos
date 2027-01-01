@@ -1621,9 +1621,9 @@ async function handleQueuePost(context) {
         try {
           const membership = await consumeForFinishedTurn(env, {
             code: doneNotice.code,
-            firstName: barber.currentName,
-            lastName: barber.currentLastName,
-            phone: thanks && thanks.phone,
+            firstName: doneNotice.firstName,
+            lastName: doneNotice.lastName,
+            phone: doneNotice.phone,
             service: doneNotice.service
           }, barberId, !!(barberMeta && barberMeta.membershipsEnabled));
           if (membership) {
