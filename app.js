@@ -1075,7 +1075,11 @@
     nameInput.disabled = !ready;
     lastNameInput.disabled = !ready;
     phoneInput.disabled = !ready;
-    submitBtn.disabled = isSubmitting;
+    var clientReady = ready &&
+      nameInput.value.trim().length >= 2 &&
+      lastNameInput.value.trim().length >= 2 &&
+      isValidCoPhone(cleanPhone(phoneInput.value));
+    submitBtn.disabled = isSubmitting || !clientReady;
   }
 
   function clearClientFields() {
@@ -1165,6 +1169,14 @@
     var section = document.getElementById(id);
     if (!section || section.hidden) return;
     var top = section.getBoundingClientRect().top + window.scrollY - 90;
+    window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+  }
+
+  // Al elegir servicio, bajar de una vez a la selección de hora.
+  function scrollToSlotCard() {
+    var card = document.querySelector('.slot-card');
+    if (!card) { scrollToStep('paso-servicio'); return; }
+    var top = card.getBoundingClientRect().top + window.scrollY - 90;
     window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
   }
 
@@ -1407,7 +1419,7 @@
       var btn = e.target.closest ? e.target.closest('.service-option') : null;
       if (!btn || btn.disabled) return;
       setService(btn.dataset.service || '');
-      scrollToStep('paso-servicio');
+      scrollToSlotCard();
     });
   }
 
@@ -1448,7 +1460,9 @@
     dataComplete = true;
     if (submitBtn) submitBtn.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
-  [nameInput, lastNameInput, phoneInput].forEach(function (el) { el.addEventListener('input', maybeScrollToSubmit); });
+  [nameInput, lastNameInput, phoneInput].forEach(function (el) {
+    el.addEventListener('input', function () { syncFormState(); maybeScrollToSubmit(); });
+  });
   barberSelect.addEventListener('change', function () {
     barberError.textContent = ''; barberSelect.removeAttribute('aria-invalid');
     if (barberSelect.value) selectBarber(barberSelect.value, false);
