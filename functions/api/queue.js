@@ -1636,11 +1636,11 @@ async function handleQueuePost(context) {
             const caption = 'Tu tarjeta ' + membership.packageName + ': ' + membership.remaining +
               ' de ' + membership.total + ' servicios disponibles. ¡Gracias por tu visita!';
             const sent = await sendWhatsAppMedia(env, membership.phone, cardUrl, caption, {
-              instance: (barberMeta && barberMeta.whatsappInstance) || ''
+              instance: membershipBarber.whatsappInstance || ''
             });
             if (!sent.ok) {
               await notifyWhatsApp(env, membership.phone, caption + '\\n' + cardUrl, {
-                type: 'membership_card_fallback', barberId, instance: (barberMeta && barberMeta.whatsappInstance) || ''
+                type: 'membership_card_fallback', barberId, instance: membershipBarber.whatsappInstance || ''
               });
             }
           }
