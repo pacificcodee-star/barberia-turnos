@@ -1597,7 +1597,7 @@ async function handleQueuePost(context) {
         service: barber.currentService,
         price: finalPrice
       };
-      thanks = { phone: barber.currentPhone, name: doneNotice.client, code: doneNotice.code, businessName: config.businessName, instance: (barberMeta && barberMeta.whatsappInstance) || '' };
+      thanks = { phone: barber.currentPhone, name: doneNotice.client, code: doneNotice.code, businessName: config.businessName, instance: membershipBarber.whatsappInstance || '' };
       barber.servedCount += 1;
       barber.currentNumber = 0;
       barber.currentName = '';
@@ -1625,8 +1625,9 @@ async function handleQueuePost(context) {
             lastName: doneNotice.lastName,
             phone: doneNotice.phone,
             service: doneNotice.service
-          }, barberId, !!(barberMeta && barberMeta.membershipsEnabled));
+          }, barberId, (config.barbers || []).some(item => item.id === barberId && item.membershipsEnabled === true));
           if (membership) {
+            const membershipBarber = (config.barbers || []).find(item => item.id === barberId) || {};
             const cardUrl = String(env.APP_URL || 'https://turniqo.site').replace(/\\/+$/, '') +
               '/api/membership-card?id=' + encodeURIComponent(membership.id);
             const caption = 'Tu tarjeta ' + membership.packageName + ': ' + membership.remaining +
