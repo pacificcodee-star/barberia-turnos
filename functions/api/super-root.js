@@ -117,7 +117,7 @@ export async function onRequestPost({request,env}) {
     const name=cleanText(body.name,100), ownerName=cleanText(body.ownerName,100);
     const email=cleanText(body.email,140).toLowerCase(), phone=cleanText(body.phone,35);
     const type=cleanText(body.type,40), planId=cleanText(body.planId,40);
-    if(!name || !ownerName || !email || !/^\S+@\S+\.\S+$/.test(email) || !type || !plans.some(p=>p.id===planId && p.active)) return json({error:'Completa los datos obligatorios y selecciona un plan activo.'},400);
+    if(!name || !ownerName || !email || !/^\S+@\S+\.\S+$/.test(email) || !['barberia','peluqueria','unas','spa','estetica','maquillaje','belleza-mixto'].includes(type) || !plans.some(p=>p.id===planId && p.active)) return json({error:'Completa los datos obligatorios y selecciona un plan activo.'},400);
     const slug=slugify(name);
     if(businesses.some(b=>b.slug===slug)) return json({error:'Ya existe un negocio con un nombre similar. Cambia el nombre comercial.'},409);
     if(businesses.some(b=>b.email===email)) return json({error:'Ese correo ya está registrado en otro negocio.'},409);
