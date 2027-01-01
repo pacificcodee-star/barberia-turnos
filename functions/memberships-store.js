@@ -38,7 +38,8 @@ async function consumeForFinishedTurn(env, turn, barberId, barberEnabled) {
   const first=clean(turn.firstName,50), last=clean(turn.lastName,50), phone=digits(turn.phone);
   if(!first||!last||phone.length!==10) return null;
   const all=await listMemberships(env);
-  const match=all.find(m=>m.status==='active' && m.remaining>0 && norm(m.firstName)===norm(first) && norm(m.lastName)===norm(last) && digits(m.phone)===phone && !(m.movements||[]).some(x=>x.turnCode===turn.code));
+  const availablePackages=new Set((await listPackages(env)).filter(p=>p.active!==false && (p.services||[]).some(s=>norm(s.service)===norm(turn.service))).map(p=>p.id));
+  const match=all.find(m=>m.status==='active' && m.remaining>0 && norm(m.firstName)===norm(first) && norm(m.lastName)===norm(last) && digits(m.phone)===phone && availablePackages.has(m.packageId) && !(m.movements||[]).some(x=>x.turnCode===turn.code));
   if(!match) return null;
   const at=new Date().toISOString();
   match.remaining=Math.max(0,Number(match.remaining)-1); match.used=Number(match.used||0)+1;
