@@ -14,6 +14,7 @@ import { businessParts } from '../business-time.js';
 import { readUnavailability } from '../unavailability-store.js';
 import { notifyWhatsApp, sendWhatsAppMedia, turnQrUrl, turnJoinedMessage, turnBarberNewTurnMessage, turnCancelledMessage, turnRenewedMessage, turnApproachMessage, turnApproachNextMessage, turnCalledMessage, turnNoShowMessage, turnThanksMessage, loyaltyRewardMessage } from '../whatsapp.js';
 import { addStaffEvent, readClientSubs, writeClientSubs, readStaffEvents, writeStaffEvents } from '../push-store.js';
+import { consumeForFinishedTurn } from '../memberships-store.js';
 
 
 const STATE_KEY = 'queue_state_v2';
@@ -1617,6 +1618,29 @@ async function handleQueuePost(context) {
       if (doneNotice.code) {
         await recordTurn(env, { id: doneNotice.code, status: 'finalizado', price: doneNotice.price, by: 'equipo' });
         await maybeSendLoyaltyReward(env, doneNotice.code, config);
+        try {
+          const membership = await consumeForFinishedTurn(env, {
+            code: doneNotice.code,
+            firstName: barber.currentName,
+            lastName: barber.currentLastName,
+            phone: thanks && thanks.phone,
+            service: doneNotice.service
+          }, barberId, !!(barberMeta && barberMeta.membershipsEnabled));
+          if (membership) {
+            const cardUrl = String(env.APP_URL || 'https://turniqo.site').replace(/\\/+$/, '') +
+              '/api/membership-card?id=' + encodeURIComponent(membership.id);
+            const caption = 'Tu tarjeta ' + membership.packageName + ': ' + membership.remaining +
+              ' de ' + membership.total + ' servicios disponibles. ¡Gracias por tu visita!';
+            const sent = await sendWhatsAppMedia(env, membership.phone, cardUrl, caption, {
+              instance: (barberMeta && barberMeta.whatsappInstance) || ''
+            });
+            if (!sent.ok) {
+              await notifyWhatsApp(env, membership.phone, caption + '\\n' + cardUrl, {
+                type: 'membership_card_fallback', barberId, instance: (barberMeta && barberMeta.whatsappInstance) || ''
+              });
+            }
+          }
+        } catch (error) { console.error('MEMBERSHIP_CONSUME_FAILED', doneNotice.code, error); }
       }
       await addStaffNotice(env, Object.assign({ type: 'done', actor: 'equipo', barberId }, doneNotice));
       wakeNotifier(context, env);
