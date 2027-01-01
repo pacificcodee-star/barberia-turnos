@@ -169,6 +169,10 @@
             <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><path d="m10 2.5 2.3 4.7 5.2.8-3.8 3.7.9 5.2-4.6-2.5-4.6 2.5.9-5.2-3.8-3.7 5.2-.8L10 2.5Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>
             <span>Fidelización</span>
           </button>
+          <button type="button" class="dash-nav-item" data-module="paquetes">
+            <svg viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><path d="m10 2.5 7 3.8v7.4l-7 3.8-7-3.8V6.3l7-3.8Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="m3.3 6.5 6.7 3.7 6.7-3.7M10 10.2v7" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+            <span>Paquetes</span>
+          </button>
         </div>
         <div class="dash-nav-section">
           <p class="dash-nav-title">Equipo y servicios</p>
@@ -532,6 +536,7 @@
                 <label class="dash-check"><input type="checkbox" data-barber-module="whatsapp" checked> <span>WhatsApp</span></label>
                 <label class="dash-check"><input type="checkbox" data-barber-module="reportes" checked> <span>Reportes</span></label>
                 <label class="dash-check"><input type="checkbox" data-barber-module="fidelizacion" checked> <span>Fidelización</span></label>
+                <label class="dash-check"><input type="checkbox" data-barber-module="paquetes"> <span>Paquetes de servicios</span></label>
               </div>
             </fieldset>
 
@@ -1112,6 +1117,22 @@
           </form>
           <p class="field-error" id="finance-error" role="alert"></p>
           <div class="dash-table-wrap"><table class="dash-table"><thead><tr><th>Fecha</th><th>Concepto</th><th>Categoría</th><th>Valor</th><th>Acción</th></tr></thead><tbody id="finance-expense-rows"><tr><td colspan="5" class="dash-empty-row">Cargando gastos...</td></tr></tbody></table></div><div class="dash-pager" id="finance-pager" aria-label="Páginas de gastos" hidden></div>
+        </article>
+      </section>
+
+      <section class="dash-module" id="module-paquetes" data-module-panel="paquetes" hidden>
+        <header class="module-head" data-module-head></header>
+        <article class="dash-card">
+          <div class="dash-card-head"><div><h2 class="dash-card-title">Tarjetas de servicios</h2><p class="dash-card-desc">Administra paquetes prepagados de servicios. Cada tarjeta tendrá un saldo de usos sin fecha de vencimiento y se actualizará cuando el turno del cliente quede finalizado.</p></div></div>
+          <div class="dash-report-summary">
+            <div><span>Modalidad</span><strong>Servicios prepagados</strong></div>
+            <div><span>Vigencia</span><strong>Sin vencimiento</strong></div>
+            <div><span>Consumo</span><strong>Al finalizar el turno</strong></div>
+          </div>
+          <div class="dash-card" style="padding:28px 16px;text-align:center">
+            <h3 class="dash-card-title">Preparado para configurar paquetes</h3>
+            <p class="dash-card-desc">La estructura inicial del módulo y los permisos por barbero ya están disponibles. El siguiente paso será crear paquetes, asociarlos a clientes y generar sus tarjetas digitales.</p>
+          </div>
         </article>
       </section>
 
