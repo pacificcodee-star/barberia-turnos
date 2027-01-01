@@ -74,15 +74,25 @@ async function authenticate(request,env) {
 }
 async function login(request,env) {
   let body; try { body=await request.json(); } catch { return json({error:'Solicitud inválida.'},400); }
+  if(!body || typeof body!=='object') return json({error:'Solicitud inválida.'},400);
   const username=cleanText(body.username,60).toLowerCase();
   const password=String(body.password||'');
   const expectedUser=String(env.SUPER_ROOT_USERNAME||'').trim().toLowerCase();
   const salt=hexToBytes(env.SUPER_ROOT_PASSWORD_SALT);
   const expectedHash=String(env.SUPER_ROOT_PASSWORD_HASH||'').toLowerCase();
   if(!expectedUser || !expectedHash || salt.length<16 || !env.SUPER_ROOT_SECRET) return json({error:'Super Root no está configurado en el servidor. Configura sus variables seguras.'},503);
-  if(!username || !password || username!==expectedUser) return json({error:'Credenciales incorrectas.'},401);
+  const sourceIp=request.headers.get('CF-Connecting-IP') || (request.headers.get('X-Forwarded-For') || '').split(',')[0].trim() || 'unknown';
+  const ipDigest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(sourceIp));
+  const rateKey='saas_super_root_login_'+bytesToHex(ipDigest);
+  const rate=await getJson(env.TURNOS_KV,rateKey,{count:0,startedAt:Date.now()});
+  if(rate.count>=5 && Date.now()-rate.startedAt<900000) return json({error:'Demasiados intentos. Espera 15 minutos e inténtalo de nuevo.'},429);
   const candidate=await passwordHash(password,salt);
-  if(!(await safeEqual(candidate,expectedHash))) return json({error:'Credenciales incorrectas.'},401);
+  if(!username || !password || username!==expectedUser || !(await safeEqual(candidate,expectedHash))) {
+    const next=rate.count && Date.now()-rate.startedAt<900000 ? {count:rate.count+1,startedAt:rate.startedAt} : {count:1,startedAt:Date.now()};
+    await env.TURNOS_KV.put(rateKey,JSON.stringify(next),{expirationTtl:900});
+    return json({error:'Credenciales incorrectas.'},401);
+  }
+  await env.TURNOS_KV.delete(rateKey);
   const now=Date.now(), expiresAt=now+SESSION_HOURS*60*60*1000;
   const token=await signSession({role:'super_root',iss:'turniqo-super-root',username,iat:now,exp:expiresAt},env.SUPER_ROOT_SECRET);
   return json({token,expiresAt,user:{username,role:'super_root'}});
@@ -93,11 +103,12 @@ export async function onRequestGet({request,env}) {
   if(!session) return json({error:'No autorizado.'},401);
   const {businesses,plans,modules}=await seed(env.TURNOS_KV);
   const active=businesses.filter(b=>b.status==='active').length;
-  return json({businesses,plans,modules,stats:{totalBusinesses:businesses.length,activeBusinesses:active,suspendedBusinesses:businesses.length-active,totalUsers:businesses.length}});
+  return json({businesses,plans,modules,stats:{totalBusinesses:businesses.length,activeBusinesses:active,suspendedBusinesses:businesses.length-active,totalUsers:0}});
 }
 
 export async function onRequestPost({request,env}) {
   let body; try { body=await request.json(); } catch { return json({error:'Solicitud inválida.'},400); }
+  if(!body || typeof body!=='object') return json({error:'Solicitud inválida.'},400);
   if(body.action==='login') return login(request,env);
   const session=await authenticate(request,env);
   if(!session) return json({error:'No autorizado.'},401);
@@ -109,6 +120,7 @@ export async function onRequestPost({request,env}) {
     if(!name || !ownerName || !email || !/^\S+@\S+\.\S+$/.test(email) || !type || !plans.some(p=>p.id===planId && p.active)) return json({error:'Completa los datos obligatorios y selecciona un plan activo.'},400);
     const slug=slugify(name);
     if(businesses.some(b=>b.slug===slug)) return json({error:'Ya existe un negocio con un nombre similar. Cambia el nombre comercial.'},409);
+    if(businesses.some(b=>b.email===email)) return json({error:'Ese correo ya está registrado en otro negocio.'},409);
     const plan=plans.find(p=>p.id===planId);
     const now=new Date().toISOString();
     const record={id:crypto.randomUUID(),slug,name,ownerName,email,phone,type,planId,planName:plan.name,status:'active',modulesEnabled:plan.modules.slice(),createdAt:now,updatedAt:now,createdBy:session.username,provisioningStatus:'registry_only'};
