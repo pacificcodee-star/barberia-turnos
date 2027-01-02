@@ -1,5 +1,5 @@
 /* Service worker: red primero (siempre actualizado), copia para offline y notificaciones push */
-const CACHE_NAME = 'turniqo-v159-membresia-cache';
+const CACHE_NAME = 'turniqo-v160-membresia-clientes-cache';
 const APP_SHELL = [
   '/',
   '/index.html',
