@@ -342,6 +342,7 @@
   }
 
   function defaultBarberModules() { return ['turnos', 'indisponibilidad', 'whatsapp', 'reportes', 'fidelizacion']; }
+  function allBarberModules() { return defaultBarberModules().concat(['membresia']); }
   function setBarberModuleChecks(modules) {
     var selected = Array.isArray(modules) ? modules : defaultBarberModules();
     document.querySelectorAll('[data-barber-module]').forEach(function (input) { input.checked = selected.indexOf(input.getAttribute('data-barber-module')) >= 0; });
@@ -350,6 +351,10 @@
     return Array.prototype.slice.call(document.querySelectorAll('[data-barber-module]:checked')).map(function (input) { return input.getAttribute('data-barber-module'); });
   }
   function barberHasModule(name) {
+    if (name === 'membresia') {
+      var barber = configBarbers().filter(function (item) { return item.id === currentUser().barberId; })[0];
+      return !!(barber && barber.membershipsEnabled === true);
+    }
     var modules = currentUser().modules;
     return (Array.isArray(modules) ? modules : defaultBarberModules()).indexOf(name) >= 0;
   }
@@ -2584,6 +2589,7 @@
       if (name === 'clientes') { renderClients(); return; }
       if (name === 'finanzas') { renderFinance(); return; }
       if (name === 'fidelizacion') { renderLoyalty(); return; }
+      if (name === 'membresia') return;
       if (name === 'auditoria') { renderAudit(); return; }
       renderKpis();
       renderChart();
@@ -2663,7 +2669,7 @@
       var role = sections[i].getAttribute('data-role');
       var panelName = sections[i].getAttribute('data-module-panel');
       var allowed = !role || (role === 'business' && business) || (role === 'barber' && !business);
-      if (!business && defaultBarberModules().indexOf(panelName) >= 0 && !barberHasModule(panelName)) allowed = false;
+      if (!business && allBarberModules().indexOf(panelName) >= 0 && !barberHasModule(panelName)) allowed = false;
       sections[i].hidden = panelName !== name || !allowed;
     }
   }
@@ -2705,6 +2711,7 @@
       clientes: ['Clientes', 'Directorio', 'Consulta visitas, servicios y gasto acumulado.'],
       finanzas: ['Finanzas', 'Balance', 'Controla ingresos, gastos y resultado del negocio.'],
       fidelizacion: ['Fidelización', 'Clientes frecuentes', 'Reconoce y administra los puntos de tus clientes.'],
+      membresia: ['Membresía', 'Tarjetas prepagadas', 'Administra las membresías de tus clientes y controla sus asistencias.'],
       paquetes: ['Paquetes y membresías', 'Servicios prepagados', 'Administra paquetes y tarjetas de servicios de tus clientes.'],
       auditoria: ['Auditoría', 'Actividad', 'Consulta los movimientos y cambios registrados en el sistema.']
     };
