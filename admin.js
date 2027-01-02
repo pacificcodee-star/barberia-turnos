@@ -2708,7 +2708,7 @@
       clientes: ['Clientes', 'Directorio', 'Consulta visitas, servicios y gasto acumulado.'],
       finanzas: ['Finanzas', 'Balance', 'Controla ingresos, gastos y resultado del negocio.'],
       fidelizacion: ['Fidelización', 'Clientes frecuentes', 'Reconoce y administra los puntos de tus clientes.'],
-      membresia: ['Membresía de servicios', 'Tarjetas prepagadas', 'Vende membresia de servicios y controla sus consumos por cliente.'],
+      membresia: ['Membresía', 'Tarjetas prepagadas', 'Administra las membresías de tus clientes y controla sus consumos.'],
       auditoria: ['Auditoría', 'Actividad', 'Consulta los movimientos y cambios registrados en el sistema.']
     };
     var info = titles[name] || titles.inicio;
