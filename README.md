@@ -178,6 +178,6 @@ El login incluye **¿Olvidaste tu contraseña?**. El negocio registra el correo 
 Para activar el envío, configura en el entorno del contenedor `BREVO_API_KEY`, `BREVO_SENDER_EMAIL` (remitente verificado en Brevo) y `BREVO_SENDER_NAME`. El ejemplo está en `deploy/hostinger/.env.example`. No guardes la API key en GitHub. `APP_URL` debe apuntar al dominio público del sitio para construir el enlace.
 
 
-## Paquetes y membresías
+## Membresía
 
-El módulo permite crear paquetes, registrar compras y habilitar su uso por barbero. El consumo se realiza al finalizar el turno cuando coinciden los datos del cliente.
+El módulo **Membresía** lista a todos los clientes que han sacado turno y permite buscar por número de celular para ver todos sus turnos y asignarles una membresía (servicio, cantidad y valor pagado) desde una ventana emergente. El permiso se activa por barbero en **Barberos → Módulos del barbero → Membresía**. El consumo se descuenta automáticamente al finalizar un turno cuando coinciden los datos del cliente y del servicio.

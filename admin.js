@@ -351,10 +351,6 @@
     return Array.prototype.slice.call(document.querySelectorAll('[data-barber-module]:checked')).map(function (input) { return input.getAttribute('data-barber-module'); });
   }
   function barberHasModule(name) {
-    if (name === 'membresia') {
-      var barber = configBarbers().filter(function (item) { return item.id === currentUser().barberId; })[0];
-      return !!(barber && barber.membershipsEnabled === true);
-    }
     var modules = currentUser().modules;
     return (Array.isArray(modules) ? modules : defaultBarberModules()).indexOf(name) >= 0;
   }
@@ -2713,7 +2709,6 @@
       finanzas: ['Finanzas', 'Balance', 'Controla ingresos, gastos y resultado del negocio.'],
       fidelizacion: ['Fidelización', 'Clientes frecuentes', 'Reconoce y administra los puntos de tus clientes.'],
       membresia: ['Membresía', 'Tarjetas prepagadas', 'Administra las membresías de tus clientes y controla sus asistencias.'],
-      paquetes: ['Paquetes y membresías', 'Servicios prepagados', 'Administra paquetes y tarjetas de servicios de tus clientes.'],
       auditoria: ['Auditoría', 'Actividad', 'Consulta los movimientos y cambios registrados en el sistema.']
     };
     var info = titles[name] || titles.inicio;
@@ -2744,7 +2739,6 @@
       heads[h].appendChild(headText);
     }
     currentModule = name;
-    if (name === 'paquetes') renderMemberships();
     if (name === 'turnos') lastTurnFocus = '';
     if (name !== 'barberos') closeBarberForm();
     if (name !== 'membresia') closeMembershipAssign();
@@ -3102,7 +3096,9 @@
     setBarberPhoto(b.photo || '');
     $('barber-active').checked = b.active !== false;
     var access = userForBarber(id);
-    setBarberModuleChecks(access && Array.isArray(access.modules) ? access.modules : defaultBarberModules());
+    var accessModules = access && Array.isArray(access.modules) ? access.modules.slice() : defaultBarberModules();
+    if (b.membershipsEnabled === true && accessModules.indexOf('membresia') < 0) accessModules.push('membresia');
+    setBarberModuleChecks(accessModules);
     $('barber-username').value = access ? access.username : '';
     $('barber-password').value = '';
     $('barber-password').placeholder = access ? 'Dejar vacío para mantenerla' : 'Mínimo 6 caracteres';
@@ -3248,7 +3244,7 @@
   }
 
 
-  var membershipData = { packages: [], memberships: [] };
+  var membershipData = { packages: [], memberships: [], turns: [] };
   function membershipDate(value) {
     if (!value) return '—';
     var date = new Date(value);
@@ -3257,25 +3253,6 @@
       timeZone: 'America/Bogota', day: '2-digit', month: '2-digit',
       year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true
     }).format(date);
-  }
-  async function renderMemberships() {
-    if (!isBusiness()) return;
-    try {
-      membershipData = await request('/api/memberships', { headers: authHeaders() });
-      $('mp-service').innerHTML = (config.services || []).map(function(s){return '<option value="'+escapeHtml(s.name)+'">'+escapeHtml(s.name)+'</option>';}).join('');
-      $('mm-package').innerHTML = membershipData.packages.filter(function(p){return p.active!==false;}).map(function(p){return '<option value="'+escapeHtml(p.id)+'">'+escapeHtml(p.name)+' · '+p.total+' servicios</option>';}).join('');
-      $('membership-package-list').innerHTML = '<table class="dash-table"><thead><tr><th>Paquete</th><th>Servicio incluido</th><th>Servicios</th><th>Precio</th><th>Estado</th></tr></thead><tbody>'+membershipData.packages.map(function(p){
-        var services=(p.services||[]).map(function(s){return escapeHtml(s.service);}).join(', ');
-        return '<tr><td>'+escapeHtml(p.name)+'</td><td>'+services+'</td><td>'+p.total+'</td><td>'+escapeHtml(money(p.price))+'</td><td>'+(p.active===false?'Inactivo':'Activo')+'</td></tr>';
-      }).join('')+'</tbody></table>';
-      $('membership-client-list').innerHTML = '<table class="dash-table"><thead><tr><th>Cliente</th><th>Celular</th><th>Paquete</th><th>Servicios usados</th><th>Disponibles</th><th>Último consumo</th><th>Tarjeta</th><th>Historial</th></tr></thead><tbody>'+membershipData.memberships.map(function(m){
-        var movements=Array.isArray(m.movements)?m.movements.slice().sort(function(a,b){return String(b.at||'').localeCompare(String(a.at||''));}):[];
-        var history=movements.length?'<details><summary>'+movements.length+' consumo(s)</summary><ul>'+movements.map(function(x){return '<li>'+escapeHtml(x.service||'Servicio')+' · '+escapeHtml(membershipDate(x.at))+' · Turno '+escapeHtml(x.turnCode||'—')+'</li>';}).join('')+'</ul></details>':'Sin consumos';
-        var card='/api/membership-card?id='+encodeURIComponent(m.id);
-        return '<tr><td>'+escapeHtml(m.firstName+' '+m.lastName)+'</td><td>'+escapeHtml(m.phone)+'</td><td>'+escapeHtml(m.packageName)+'</td><td>'+Number(m.used||0)+'</td><td><strong>'+Number(m.remaining||0)+'/'+Number(m.total||0)+'</strong></td><td>'+escapeHtml(movements.length?membershipDate(movements[0].at):'Sin uso')+'</td><td><a href="'+card+'" target="_blank" rel="noopener">Ver tarjeta</a></td><td>'+history+'</td></tr>';
-      }).join('')+'</tbody></table>';
-      $('membership-barber-toggles').innerHTML = '<table class="dash-table"><thead><tr><th>Barbero</th><th>Módulo de membresías</th></tr></thead><tbody>'+(config.barbers||[]).map(function(b){return '<tr><td>'+escapeHtml(b.name)+'</td><td><label><input type="checkbox" data-membership-barber="'+escapeHtml(b.id)+'" '+(b.membershipsEnabled?'checked':'')+'> Habilitado</label></td></tr>';}).join('')+'</tbody></table>';
-    } catch(err) { showGlobalError(err.message || 'No se pudo cargar el módulo de membresías.'); }
   }
   function membershipPhoneDigits(value) { return String(value || '').replace(/\D/g, ''); }
   function splitMembershipName(value) {
@@ -3397,28 +3374,6 @@
         toast('Membresía asignada.');
       } catch (err) { setText('ma-error', err.message || 'No se pudo asignar la membresía.'); }
       finally { setBusy(btn, false); }
-    });
-    $('membership-package-form').addEventListener('submit', async function(e){
-      e.preventDefault(); setText('mp-error',''); var btn=$('mp-save'); setBusy(btn,true);
-      try { var qty=toInt($('mp-quantity').value);
-        await request('/api/memberships',{method:'POST',headers:authHeaders(),body:{action:'package-save',package:{name:$('mp-name').value,description:$('mp-description').value,total:qty,price:toInt($('mp-price').value),services:[{service:$('mp-service').value,quantity:qty}]}}});
-        this.reset(); $('mp-quantity').value='5'; await renderMemberships(); toast('Paquete creado.');
-      } catch(err){setText('mp-error',err.message||'No se pudo crear el paquete.');} finally{setBusy(btn,false);}
-    });
-    $('membership-sale-form').addEventListener('submit',async function(e){
-      e.preventDefault(); setText('mm-error',''); var btn=$('mm-save'); setBusy(btn,true);
-      try { await request('/api/memberships',{method:'POST',headers:authHeaders(),body:{action:'membership-create',packageId:$('mm-package').value,firstName:$('mm-first').value,lastName:$('mm-last').value,phone:$('mm-phone').value}});
-        this.reset(); await renderMemberships(); toast('Membresía registrada.');
-      } catch(err){setText('mm-error',err.message||'No se pudo registrar la membresía.');} finally{setBusy(btn,false);}
-    });
-    $('membership-barber-toggles').addEventListener('change',async function(e){
-      var input=e.target.closest('input[data-membership-barber]'); if(!input)return;
-      var barberId=input.getAttribute('data-membership-barber');
-      var next=(config.barbers||[]).map(function(b){return b.id===barberId?Object.assign({},b,{membershipsEnabled:input.checked}):b;});
-      input.disabled=true;
-      try { await saveConfig(configPayload({barbers:next})); toast('Permiso de membresías actualizado.'); }
-      catch(err){input.checked=!input.checked;showGlobalError(err.message||'No se pudo actualizar el permiso.');}
-      finally{input.disabled=false;}
     });
   }
   function bindEvents() {
@@ -3714,7 +3669,8 @@
         whatsapp: whatsapp,
         email: email,
         whatsappInstance: whatsappInstance,
-        active: $('barber-active').checked
+        active: $('barber-active').checked,
+        membershipsEnabled: barberModules.indexOf('membresia') >= 0
       };
       if (existing) next[next.indexOf(existing)] = barber;
       else next.push(barber);

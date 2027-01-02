@@ -1,6 +1,7 @@
 import { verifyToken } from '../session.js';
 import { listPackages, savePackage, listMemberships, createMembership, assignMembership } from '../memberships-store.js';
 import { readConfig } from '../config-store.js';
+import { readUsers } from '../auth-store.js';
 import { readHistory } from '../turn-history.js';
 
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}});
@@ -13,8 +14,10 @@ async function allowed(env, session) {
  if(!session) return false;
  if(session.role==='negocio') return true;
  if(session.role!=='barbero'||!session.barberId) return false;
- const config=await readConfig(env);
- return (config.barbers||[]).some(b=>b.id===session.barberId&&b.membershipsEnabled===true);
+ const [config,users]=await Promise.all([readConfig(env),readUsers(env)]);
+ const barber=(config.barbers||[]).find(b=>b.id===session.barberId);
+ const user=users.find(u=>u.id===session.userId||(u.role==='barbero'&&u.barberId===session.barberId));
+ return !!(barber&&barber.membershipsEnabled===true)||!!(user&&Array.isArray(user.modules)&&user.modules.includes('membresia'));
 }
 function deny() { return json({error:'Solo el negocio o un barbero con el módulo habilitado puede administrar membresías.'},403); }
 export async function onRequestGet({request,env}) {
