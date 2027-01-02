@@ -49,7 +49,7 @@ function normalizeBarber(b) {
     whatsapp: String(b.whatsapp || '').replace(/\D/g, '').slice(0, 15),
     email: String(b.email || '').trim().toLowerCase().slice(0, 120),
     whatsappInstance: String(b.whatsappInstance || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 40),
-    modules: Array.isArray(b.modules) ? Array.from(new Set(b.modules.map((item) => String(item || '').trim()).filter((item) => ['turnos', 'indisponibilidad', 'whatsapp', 'reportes', 'fidelizacion', 'paquetes'].includes(item)))) : undefined,
+    modules: Array.isArray(b.modules) ? Array.from(new Set(b.modules.map((item) => String(item || '').trim()).filter((item) => ['turnos', 'indisponibilidad', 'whatsapp', 'reportes', 'fidelizacion', 'membresia'].includes(item)))) : undefined,
     active: b.active !== false
   };
 }
