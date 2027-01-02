@@ -929,17 +929,65 @@
       <section class="dash-module" id="module-membresia" data-module-panel="membresia" hidden>
         <header class="module-head" data-module-head></header>
         <article class="dash-card">
-          <div class="dash-card-head"><div><h2 class="dash-card-title">Membresías</h2><p class="dash-card-desc">Administra las membresías de servicios que adquieren los clientes. Los turnos se seguirán agendando normalmente; al finalizar un turno se podrá validar si el cliente tiene una membresía activa.</p></div></div>
+          <div class="dash-card-head dash-card-head-wrap">
+            <div><h2 class="dash-card-title">Clientes con turnos</h2><p class="dash-card-desc">Todos los clientes que han sacado turno. Busca por número de celular para ver todos sus turnos y asignarles una membresía.</p></div>
+            <div class="dash-search-row">
+              <input class="input module-search" id="membership-turns-search" type="search" inputmode="numeric" placeholder="Buscar por celular (ej. 3001234567)" aria-label="Buscar clientes por número de celular">
+              <button type="button" class="btn btn-ghost btn-small" id="membership-turns-clear">Limpiar</button>
+            </div>
+          </div>
           <div class="dash-report-summary">
-            <div><span>Modalidad</span><strong>Servicios prepagados</strong></div>
-            <div><span>Vigencia</span><strong>Sin vencimiento</strong></div>
-            <div><span>Consumo</span><strong>Al finalizar el turno</strong></div>
+            <div><span>Turnos encontrados</span><strong id="membership-turns-count">0</strong></div>
+            <div><span>Membresías activas</span><strong id="membership-active-count">0</strong></div>
           </div>
-          <div class="dash-card" style="padding:28px 16px;text-align:center">
-            <h3 class="dash-card-title">Módulo habilitado</h3>
-            <p class="dash-card-desc">La sección está lista y el negocio puede habilitarla individualmente para cada barbero desde el módulo de Paquetes y membresías. La gestión de tarjetas y asistencias de clientes se completará en la siguiente etapa.</p>
-          </div>
+          <div class="dash-table-wrap"><table class="dash-table"><thead><tr><th>Cliente</th><th>Celular</th><th>Fecha</th><th>Barbero</th><th>Servicio</th><th>Estado</th><th>Acción</th></tr></thead><tbody id="membership-turns-rows"><tr><td colspan="7" class="dash-empty-row">Cargando clientes...</td></tr></tbody></table></div>
+          <div class="dash-pager" id="membership-turns-pager" aria-label="Páginas de clientes" hidden></div>
+          <p class="field-error" id="membership-turns-error" role="alert" aria-live="polite"></p>
         </article>
+        <article class="dash-card" id="membership-phone-card" hidden>
+          <div class="dash-card-head"><div><h2 class="dash-card-title">Membresías del celular <span id="membership-phone-label"></span></h2><p class="dash-card-desc">Servicios prepagados registrados para este número.</p></div></div>
+          <div class="dash-table-wrap" id="membership-phone-list"></div>
+        </article>
+        <article class="dash-card">
+          <div class="dash-card-head"><div><h2 class="dash-card-title">Membresías registradas</h2><p class="dash-card-desc">Tarjetas con saldo disponible. El consumo se descuenta al finalizar un turno cuando coinciden el nombre y el celular.</p></div></div>
+          <div class="dash-table-wrap" id="membership-module-list"></div>
+        </article>
+
+        <dialog class="dash-modal" id="membership-assign-dialog" aria-labelledby="membership-assign-title">
+          <div class="dash-card-head dash-modal-head">
+            <div>
+              <h2 class="dash-card-title" id="membership-assign-title">Asignar membresía</h2>
+              <p class="dash-card-desc" id="membership-assign-desc">Registra los servicios prepagados para este cliente.</p>
+            </div>
+            <button type="button" class="btn btn-ghost btn-small" id="membership-assign-close">Cerrar</button>
+          </div>
+          <form id="membership-assign-form" class="dash-form">
+            <input type="hidden" id="ma-first" value="">
+            <input type="hidden" id="ma-last" value="">
+            <input type="hidden" id="ma-phone" value="">
+            <div class="dash-report-summary">
+              <div><span>Cliente</span><strong id="ma-client-label">—</strong></div>
+              <div><span>Celular</span><strong id="ma-phone-label">—</strong></div>
+            </div>
+            <div class="field">
+              <label class="field-label" for="ma-service">Servicio incluido</label>
+              <input class="input" id="ma-service" list="membership-service-options" required maxlength="80" placeholder="Ej. Corte de cabello">
+              <datalist id="membership-service-options"></datalist>
+            </div>
+            <div class="dash-form-grid">
+              <div class="field"><label class="field-label" for="ma-quantity">Cantidad de servicios</label><input class="input" id="ma-quantity" type="number" min="1" max="1000" value="5" required></div>
+              <div class="field"><label class="field-label" for="ma-price">Valor pagado (COP)</label><input class="input" id="ma-price" type="number" min="0" step="1000" required></div>
+            </div>
+            <div class="field"><label class="field-label" for="ma-name">Nombre de la membresía <span class="field-optional">Opcional</span></label><input class="input" id="ma-name" maxlength="80" placeholder="Se genera automáticamente si se deja vacío"></div>
+            <div class="field"><label class="field-label" for="ma-description">Descripción <span class="field-optional">Opcional</span></label><input class="input" id="ma-description" maxlength="240" placeholder="Detalles del acuerdo con el cliente"></div>
+            <p class="dash-note">Sin fecha de vencimiento. El servicio se descontará al finalizar un turno con el mismo nombre y celular, si el barbero tiene habilitado el módulo.</p>
+            <div class="dash-actions">
+              <button type="submit" class="btn btn-primary" id="ma-save"><span class="btn-label">Guardar membresía</span></button>
+              <button type="button" class="btn btn-ghost btn-small" id="ma-cancel">Cancelar</button>
+            </div>
+            <p class="field-error" id="ma-error" role="alert" aria-live="polite"></p>
+          </form>
+        </dialog>
       </section>
 
       <section class="dash-module" id="module-servicios" data-module-panel="servicios" data-role="business" hidden>

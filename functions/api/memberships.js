@@ -1,6 +1,7 @@
 import { verifyToken } from '../session.js';
-import { listPackages, savePackage, listMemberships, createMembership } from '../memberships-store.js';
+import { listPackages, savePackage, listMemberships, createMembership, assignMembership } from '../memberships-store.js';
 import { readConfig } from '../config-store.js';
+import { readHistory } from '../turn-history.js';
 
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}});
 async function sessionOf(request,env,body) {
@@ -8,20 +9,41 @@ async function sessionOf(request,env,body) {
  const token=/^Bearer\s+/i.test(h)?h.replace(/^Bearer\s+/i,'').trim():String(body.token||'');
  return token?verifyToken(token,env):null;
 }
+async function allowed(env, session) {
+ if(!session) return false;
+ if(session.role==='negocio') return true;
+ if(session.role!=='barbero'||!session.barberId) return false;
+ const config=await readConfig(env);
+ return (config.barbers||[]).some(b=>b.id===session.barberId&&b.membershipsEnabled===true);
+}
+function deny() { return json({error:'Solo el negocio o un barbero con el módulo habilitado puede administrar membresías.'},403); }
 export async function onRequestGet({request,env}) {
  const session=await sessionOf(request,env,{});
- if(!session || session.role!=='negocio') return json({error:'Solo el negocio puede administrar paquetes y membresías.'},403);
- const [packages,memberships]=await Promise.all([listPackages(env),listMemberships(env)]);
- return json({packages,memberships},200);
+ if(!await allowed(env,session)) return deny();
+ const [packages,memberships,history]=await Promise.all([listPackages(env),listMemberships(env),readHistory(env)]);
+ const scope=session.role==='barbero'?session.barberId:'';
+ const turns=history.filter(t=>t&&(!scope||t.barberId===scope))
+  .map(t=>({code:t.code||t.id||'',client:t.client||'',phone:String(t.phone||''),service:t.service||'',
+   barberId:t.barberId||'',barberName:t.barberName||'',status:t.status||'',price:Number(t.price)||0,
+   day:t.day||'',updatedAt:t.updatedAt||t.createdAt||''}))
+  .sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)));
+ return json({packages,memberships,turns},200);
 }
 export async function onRequestPost({request,env}) {
  const body=await request.json().catch(()=>({}));
  const session=await sessionOf(request,env,body);
- if(!session || session.role!=='negocio') return json({error:'Solo el negocio puede administrar paquetes y membresías.'},403);
+ if(!await allowed(env,session)) return deny();
  try {
-  if(body.action==='package-save') return json({package:await savePackage(env,body.package||{})});
-  if(body.action==='membership-create') return json({membership:await createMembership(env,body)});
+  if(body.action==='package-save') {
+   if(session.role!=='negocio') return json({error:'Solo el negocio puede crear paquetes.'},403);
+   return json({package:await savePackage(env,body.package||{})});
+  }
+  if(body.action==='membership-create'||body.action==='membership-assign') {
+   if(body.action==='membership-assign') return json({membership:await assignMembership(env,body)});
+   return json({membership:await createMembership(env,body)});
+  }
   if(body.action==='package-toggle') {
+   if(session.role!=='negocio') return json({error:'Solo el negocio puede activar o desactivar paquetes.'},403);
    const list=await listPackages(env), item=list.find(p=>p.id===String(body.id||''));
    if(!item) return json({error:'Paquete no encontrado.'},404);
    item.active=body.active===true; await env.TURNOS_KV.put('service_packages_v1',JSON.stringify(list)); return json({package:item});

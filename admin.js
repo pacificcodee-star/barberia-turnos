@@ -30,7 +30,7 @@
   var barberQuery = '';
   var turnsBarber = 'all';
   var reportPage = 1;
-  var moduleTablePages = { clients: 1, finance: 1, loyalty: 1, audit: 1 };
+  var moduleTablePages = { clients: 1, finance: 1, loyalty: 1, audit: 1, membershipTurns: 1 };
   var MODULE_TABLE_PAGE_SIZE = 10;
   var turnsStatus = 'all';
   var selectedTurnDate = '';
@@ -2589,7 +2589,7 @@
       if (name === 'clientes') { renderClients(); return; }
       if (name === 'finanzas') { renderFinance(); return; }
       if (name === 'fidelizacion') { renderLoyalty(); return; }
-      if (name === 'membresia') return;
+      if (name === 'membresia') { renderMembershipModule(); return; }
       if (name === 'auditoria') { renderAudit(); return; }
       renderKpis();
       renderChart();
@@ -2747,6 +2747,7 @@
     if (name === 'paquetes') renderMemberships();
     if (name === 'turnos') lastTurnFocus = '';
     if (name !== 'barberos') closeBarberForm();
+    if (name !== 'membresia') closeMembershipAssign();
     ['barber-error', 'service-error', 'config-error'].forEach(function (id) {
       var el = $(id);
       if (el) el.textContent = '';
@@ -3276,7 +3277,127 @@
       $('membership-barber-toggles').innerHTML = '<table class="dash-table"><thead><tr><th>Barbero</th><th>Módulo de membresías</th></tr></thead><tbody>'+(config.barbers||[]).map(function(b){return '<tr><td>'+escapeHtml(b.name)+'</td><td><label><input type="checkbox" data-membership-barber="'+escapeHtml(b.id)+'" '+(b.membershipsEnabled?'checked':'')+'> Habilitado</label></td></tr>';}).join('')+'</tbody></table>';
     } catch(err) { showGlobalError(err.message || 'No se pudo cargar el módulo de membresías.'); }
   }
+  function membershipPhoneDigits(value) { return String(value || '').replace(/\D/g, ''); }
+  function splitMembershipName(value) {
+    var parts = String(value || '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+    return { first: parts[0] || '', last: parts.slice(1).join(' ') || '' };
+  }
+  function membershipRowHtml(item) {
+    var movements = Array.isArray(item.movements) ? item.movements.slice().sort(function (a, b) { return String(b.at || '').localeCompare(String(a.at || '')); }) : [];
+    var history = movements.length ? '<details><summary>' + movements.length + ' consumo(s)</summary><ul>' + movements.map(function (x) {
+      return '<li>' + escapeHtml(x.service || 'Servicio') + ' · ' + escapeHtml(membershipDate(x.at)) + ' · Turno ' + escapeHtml(x.turnCode || '—') + '</li>';
+    }).join('') + '</ul></details>' : 'Sin consumos';
+    var card = '/api/membership-card?id=' + encodeURIComponent(item.id);
+    return '<tr><td>' + escapeHtml(item.firstName + ' ' + item.lastName) + '</td><td>' + escapeHtml(item.phone) + '</td><td>' + escapeHtml(item.packageName) + '</td><td>' + Number(item.used || 0) + '</td><td><strong>' + Number(item.remaining || 0) + '/' + Number(item.total || 0) + '</strong></td><td>' + escapeHtml(movements.length ? membershipDate(movements[0].at) : 'Sin uso') + '</td><td><a href="' + card + '" target="_blank" rel="noopener">Ver tarjeta</a></td><td>' + history + '</td></tr>';
+  }
+  function membershipTableHtml(list) {
+    return '<table class="dash-table"><thead><tr><th>Cliente</th><th>Celular</th><th>Membresía</th><th>Servicios usados</th><th>Disponibles</th><th>Último consumo</th><th>Tarjeta</th><th>Historial</th></tr></thead><tbody>' +
+      (list.length ? list.map(membershipRowHtml).join('') : '<tr><td colspan="8" class="dash-empty-row">Sin membresías registradas.</td></tr>') + '</tbody></table>';
+  }
+  function drawMembershipTurns() {
+    var searchEl = $('membership-turns-search');
+    if (!searchEl) return;
+    var query = membershipPhoneDigits(searchEl.value);
+    var all = Array.isArray(membershipData.turns) ? membershipData.turns : [];
+    var rows = query ? all.filter(function (t) { return membershipPhoneDigits(t.phone).indexOf(query) >= 0; }) : all;
+    setText('membership-turns-count', String(rows.length));
+    window.renderModuleTableRows('membershipTurns', 'membership-turns-rows', 'membership-turns-pager', rows, 7,
+      query ? 'No hay turnos registrados con ese número de celular.' : 'Aún no hay clientes con turnos registrados.',
+      function (t) {
+        var tr = document.createElement('tr');
+        var dateText = t.updatedAt ? new Date(t.updatedAt).toLocaleDateString('es-CO', { timeZone: 'America/Bogota', day: '2-digit', month: '2-digit', year: 'numeric' }) : (t.day || '—');
+        [t.client || 'Cliente', t.phone || '—', dateText, t.barberName || '—', t.service || '—', t.status || '—'].forEach(function (v) {
+          var td = document.createElement('td'); td.textContent = v; tr.appendChild(td);
+        });
+        var action = document.createElement('td');
+        var btn = document.createElement('button');
+        btn.type = 'button'; btn.className = 'btn btn-secondary btn-small'; btn.textContent = 'Asignar membresía';
+        btn.dataset.assignClient = t.client || '';
+        btn.dataset.assignPhone = t.phone || '';
+        btn.dataset.assignService = t.service || '';
+        action.appendChild(btn); tr.appendChild(action);
+        return tr;
+      });
+    var memberships = Array.isArray(membershipData.memberships) ? membershipData.memberships : [];
+    setText('membership-active-count', String(memberships.filter(function (m) { return m.status === 'active' && Number(m.remaining) > 0; }).length));
+    var phoneCard = $('membership-phone-card');
+    if (phoneCard) {
+      var byPhone = query ? memberships.filter(function (m) { return membershipPhoneDigits(m.phone).indexOf(query) >= 0; }) : [];
+      phoneCard.hidden = !query;
+      if (query) {
+        setText('membership-phone-label', query.length === 10 ? '+' + query : query);
+        $('membership-phone-list').innerHTML = membershipTableHtml(byPhone);
+      }
+    }
+    $('membership-module-list').innerHTML = membershipTableHtml(memberships);
+  }
+  async function renderMembershipModule() {
+    setText('membership-turns-error', '');
+    try {
+      membershipData = await request('/api/memberships', { headers: authHeaders() });
+      $('membership-service-options').innerHTML = (config.services || []).map(function (s) {
+        return '<option value="' + escapeHtml(s.name) + '"></option>';
+      }).join('');
+      drawMembershipTurns();
+    } catch (err) {
+      setText('membership-turns-error', err.message || 'No se pudo cargar el módulo de membresías.');
+    }
+  }
+  function openMembershipAssign(btn) {
+    var name = splitMembershipName(btn.dataset.assignClient || '');
+    var phone = membershipPhoneDigits(btn.dataset.assignPhone || '');
+    $('ma-first').value = name.first;
+    $('ma-last').value = name.last;
+    $('ma-phone').value = phone;
+    setText('ma-client-label', btn.dataset.assignClient || 'Cliente');
+    setText('ma-phone-label', phone ? '+' + phone : '—');
+    setText('membership-assign-desc', phone ? 'Registra los servicios prepagados para el celular +' + phone + '.' : 'Registra los servicios prepagados para este cliente.');
+    $('ma-service').value = btn.dataset.assignService || '';
+    $('ma-quantity').value = '5';
+    $('ma-price').value = '';
+    $('ma-name').value = '';
+    $('ma-description').value = '';
+    setText('ma-error', '');
+    var dialog = $('membership-assign-dialog');
+    if (!dialog.open) { dialog.showModal(); document.body.classList.add('has-modal'); }
+    window.setTimeout(function () { $('ma-service').focus({ preventScroll: true }); }, 60);
+  }
+  function closeMembershipAssign() {
+    var dialog = $('membership-assign-dialog');
+    if (dialog && dialog.open) dialog.close();
+  }
   function bindMembershipEvents() {
+    var searchEl = $('membership-turns-search');
+    if (searchEl) searchEl.addEventListener('input', function () {
+      moduleTablePages['membershipTurns'] = 1;
+      drawMembershipTurns();
+    });
+    $('membership-turns-clear').addEventListener('click', function () {
+      searchEl.value = ''; moduleTablePages['membershipTurns'] = 1; drawMembershipTurns(); searchEl.focus();
+    });
+    $('membership-turns-rows').addEventListener('click', function (e) {
+      var btn = e.target.closest('button[data-assign-client]');
+      if (btn) openMembershipAssign(btn);
+    });
+    $('membership-assign-close').addEventListener('click', closeMembershipAssign);
+    $('ma-cancel').addEventListener('click', closeMembershipAssign);
+    $('membership-assign-dialog').addEventListener('close', function () { document.body.classList.remove('has-modal'); });
+    $('membership-assign-dialog').addEventListener('click', function (e) { if (e.target === this) this.close(); });
+    $('membership-assign-form').addEventListener('submit', async function (e) {
+      e.preventDefault(); setText('ma-error', ''); var btn = $('ma-save'); setBusy(btn, true);
+      try {
+        await request('/api/memberships', { method: 'POST', headers: authHeaders(), body: {
+          action: 'membership-assign',
+          firstName: $('ma-first').value, lastName: $('ma-last').value, phone: $('ma-phone').value,
+          service: $('ma-service').value, quantity: toInt($('ma-quantity').value), price: toInt($('ma-price').value),
+          name: $('ma-name').value, description: $('ma-description').value
+        }});
+        closeMembershipAssign();
+        await renderMembershipModule();
+        toast('Membresía asignada.');
+      } catch (err) { setText('ma-error', err.message || 'No se pudo asignar la membresía.'); }
+      finally { setBusy(btn, false); }
+    });
     $('membership-package-form').addEventListener('submit', async function(e){
       e.preventDefault(); setText('mp-error',''); var btn=$('mp-save'); setBusy(btn,true);
       try { var qty=toInt($('mp-quantity').value);

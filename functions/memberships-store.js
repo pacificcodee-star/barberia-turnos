@@ -33,13 +33,29 @@ async function createMembership(env,data) {
     firstName:first,lastName:last,phone, total:pkg.total,remaining:pkg.total,used:0,createdAt:new Date().toISOString(),status:'active',movements:[]};
   const all=await listMemberships(env); all.unshift(item); await writeList(env,MEMBERSHIPS_KEY,all); return item;
 }
+async function assignMembership(env, data) {
+  const service=clean(data.service,80), quantity=Math.max(1,Math.min(1000,Math.floor(Number(data.quantity)||0)));
+  const price=Math.max(0,Math.floor(Number(data.price)||0));
+  const first=clean(data.firstName,50), last=clean(data.lastName,50), phone=digits(data.phone);
+  if(!service||!quantity) throw new Error('Selecciona el servicio y la cantidad de servicios.');
+  if(!first||phone.length!==10) throw new Error('Se requiere el nombre y el celular colombiano de 10 dígitos.');
+  const item={id:'mem_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8),packageId:'',
+    packageName:clean(data.name,80)||('Membresía '+quantity+' · '+service),firstName:first,lastName:last,phone,
+    services:[{service,quantity}],total:quantity,remaining:quantity,used:0,price,
+    createdAt:new Date().toISOString(),status:'active',movements:[]};
+  const all=await listMemberships(env); all.unshift(item); await writeList(env,MEMBERSHIPS_KEY,all); return item;
+}
+function servicesOf(m, packagesById) {
+  if(Array.isArray(m.services)&&m.services.length) return m.services;
+  return (packagesById.get(m.packageId)||{}).services||[];
+}
 async function consumeForFinishedTurn(env, turn, barberId, barberEnabled) {
   if(!barberEnabled || !turn || !turn.code) return null;
   const first=clean(turn.firstName,50), last=clean(turn.lastName,50), phone=digits(turn.phone);
   if(!first||!last||phone.length!==10) return null;
   const all=await listMemberships(env);
-  const availablePackages=new Set((await listPackages(env)).filter(p=>(p.services||[]).some(s=>norm(s.service)===norm(turn.service))).map(p=>p.id));
-  const match=all.find(m=>m.status==='active' && m.remaining>0 && norm(m.firstName)===norm(first) && norm(m.lastName)===norm(last) && digits(m.phone)===phone && availablePackages.has(m.packageId) && !(m.movements||[]).some(x=>x.turnCode===turn.code));
+  const packagesById=new Map((await listPackages(env)).map(p=>[p.id,p]));
+  const match=all.find(m=>m.status==='active' && m.remaining>0 && norm(m.firstName)===norm(first) && norm(m.lastName)===norm(last) && digits(m.phone)===phone && servicesOf(m,packagesById).some(s=>norm(s.service)===norm(turn.service)) && !(m.movements||[]).some(x=>x.turnCode===turn.code));
   if(!match) return null;
   const at=new Date().toISOString();
   match.remaining=Math.max(0,Number(match.remaining)-1); match.used=Number(match.used||0)+1;
@@ -48,4 +64,4 @@ async function consumeForFinishedTurn(env, turn, barberId, barberEnabled) {
   await writeList(env,MEMBERSHIPS_KEY,all);
   return match;
 }
-export { PACKAGES_KEY, MEMBERSHIPS_KEY, listPackages, savePackage, listMemberships, createMembership, consumeForFinishedTurn };
+export { PACKAGES_KEY, MEMBERSHIPS_KEY, listPackages, savePackage, listMemberships, createMembership, assignMembership, consumeForFinishedTurn };
