@@ -342,7 +342,7 @@
   }
 
   function defaultBarberModules() { return ['turnos', 'indisponibilidad', 'whatsapp', 'reportes', 'fidelizacion']; }
-  function allBarberModules() { return defaultBarberModules().concat(['paquetes']); }
+  function allBarberModules() { return defaultBarberModules().concat(['membresia']); }
   function setBarberModuleChecks(modules) {
     var selected = Array.isArray(modules) ? modules : defaultBarberModules();
     document.querySelectorAll('[data-barber-module]').forEach(function (input) { input.checked = selected.indexOf(input.getAttribute('data-barber-module')) >= 0; });
@@ -2586,7 +2586,7 @@
       if (name === 'clientes') { renderClients(); return; }
       if (name === 'finanzas') { renderFinance(); return; }
       if (name === 'fidelizacion') { renderLoyalty(); return; }
-      if (name === 'paquetes') return;
+      if (name === 'membresia') return;
       if (name === 'auditoria') { renderAudit(); return; }
       renderKpis();
       renderChart();
@@ -2708,7 +2708,7 @@
       clientes: ['Clientes', 'Directorio', 'Consulta visitas, servicios y gasto acumulado.'],
       finanzas: ['Finanzas', 'Balance', 'Controla ingresos, gastos y resultado del negocio.'],
       fidelizacion: ['Fidelización', 'Clientes frecuentes', 'Reconoce y administra los puntos de tus clientes.'],
-      paquetes: ['Paquetes de servicios', 'Tarjetas prepagadas', 'Vende paquetes de servicios y controla sus consumos por cliente.'],
+      membresia: ['Membresía de servicios', 'Tarjetas prepagadas', 'Vende membresia de servicios y controla sus consumos por cliente.'],
       auditoria: ['Auditoría', 'Actividad', 'Consulta los movimientos y cambios registrados en el sistema.']
     };
     var info = titles[name] || titles.inicio;
