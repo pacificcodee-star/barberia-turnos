@@ -15,6 +15,7 @@ import { readUnavailability } from '../unavailability-store.js';
 import { notifyWhatsApp, sendWhatsAppMedia, turnQrUrl, turnJoinedMessage, turnBarberNewTurnMessage, turnCancelledMessage, turnRenewedMessage, turnApproachMessage, turnApproachNextMessage, turnCalledMessage, turnNoShowMessage, turnThanksMessage, loyaltyRewardMessage } from '../whatsapp.js';
 import { addStaffEvent, readClientSubs, writeClientSubs, readStaffEvents, writeStaffEvents } from '../push-store.js';
 import { consumeForFinishedTurn } from '../memberships-store.js';
+import { sendMembershipCard } from '../membership-card-send.js';
 
 
 const STATE_KEY = 'queue_state_v2';
@@ -1631,18 +1632,7 @@ async function handleQueuePost(context) {
           }, barberId, (config.barbers || []).some(item => item.id === barberId && item.membershipsEnabled === true));
           if (membership) {
             const membershipBarber = (config.barbers || []).find(item => item.id === barberId) || {};
-            const cardUrl = String(env.APP_URL || 'https://turniqo.site').replace(/\/+$/, '') +
-              '/api/membership-card?id=' + encodeURIComponent(membership.id);
-            const caption = 'Tu tarjeta ' + membership.packageName + ': ' + membership.remaining +
-              ' de ' + membership.total + ' servicios disponibles. ¡Gracias por tu visita!';
-            const sent = await sendWhatsAppMedia(env, membership.phone, cardUrl, caption, {
-              instance: membershipBarber.whatsappInstance || ''
-            });
-            if (!sent.ok) {
-              await notifyWhatsApp(env, membership.phone, caption + '\\n' + cardUrl, {
-                type: 'membership_card_fallback', barberId, instance: membershipBarber.whatsappInstance || ''
-              });
-            }
+            await sendMembershipCard(env, membership, membershipBarber, 'consume');
           }
         } catch (error) { console.error('MEMBERSHIP_CONSUME_FAILED', doneNotice.code, error); }
       }
@@ -1722,6 +1712,18 @@ async function handleQueuePost(context) {
       }
       await recordTurn(env, { id: code, code, barberId, status: 'finalizado', price: finalPrice, by: 'equipo' });
       await maybeSendLoyaltyReward(env, code, config);
+      try {
+        const parts = String(record.client || '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+        const membership = await consumeForFinishedTurn(env, {
+          code, firstName: record.firstName || parts[0] || '',
+          lastName: record.lastName || parts.slice(1).join(' ') || '',
+          phone: record.phone || record.clientPhone || '', service: record.service || ''
+        }, barberId, (config.barbers || []).some(entry => entry.id === barberId && entry.membershipsEnabled === true));
+        if (membership) {
+          const barberMeta = (config.barbers || []).find((entry) => entry.id === barberId) || {};
+          await sendMembershipCard(env, membership, barberMeta, 'consume');
+        }
+      } catch (error) { console.error('MEMBERSHIP_CONSUME_FAILED', code, error); }
     } else {
       if (existingIndex >= 0) {
         state.sales.splice(existingIndex, 1);
@@ -1823,10 +1825,7 @@ async function handleQueuePost(context) {
         }, barberId, (closeConfig.barbers || []).some(entry => entry.id === barberId && entry.membershipsEnabled === true));
         if (membership) {
           const membershipBarber = (closeConfig.barbers || []).find(entry => entry.id === barberId) || {};
-          const cardUrl = String(env.APP_URL || 'https://turniqo.site').replace(/\/+$/, '') + '/api/membership-card?id=' + encodeURIComponent(membership.id);
-          const caption = 'Tu tarjeta ' + membership.packageName + ': ' + membership.remaining + ' de ' + membership.total + ' servicios disponibles. ¡Gracias por tu visita!';
-          const sent = await sendWhatsAppMedia(env, membership.phone, cardUrl, caption, { instance: membershipBarber.whatsappInstance || '' });
-          if (!sent.ok) await notifyWhatsApp(env, membership.phone, caption + '\\n' + cardUrl, { type: 'membership_card_fallback', barberId, instance: membershipBarber.whatsappInstance || '' });
+          await sendMembershipCard(env, membership, membershipBarber, 'consume');
         }
       } catch (error) { console.error('MEMBERSHIP_CONSUME_FAILED', item.code, error); }
     }

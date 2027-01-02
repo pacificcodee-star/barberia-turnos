@@ -35,13 +35,17 @@ async function createMembership(env,data) {
 }
 async function assignMembership(env, data) {
   const service=clean(data.service,80), quantity=Math.max(1,Math.min(1000,Math.floor(Number(data.quantity)||0)));
-  const price=Math.max(0,Math.floor(Number(data.price)||0));
+  const unitPrice=Math.max(0,Math.floor(Number(data.unitPrice)||0));
+  const discount=Math.max(0,Math.min(100,Math.floor(Number(data.discount)||0)));
+  const subtotal=unitPrice*quantity;
+  const price=unitPrice>0?Math.max(0,Math.round(subtotal*(100-discount)/100)):Math.max(0,Math.floor(Number(data.price)||0));
   const first=clean(data.firstName,50), last=clean(data.lastName,50), phone=digits(data.phone);
   if(!service||!quantity) throw new Error('Selecciona el servicio y la cantidad de servicios.');
   if(!first||phone.length!==10) throw new Error('Se requiere el nombre y el celular colombiano de 10 dígitos.');
   const item={id:'mem_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,8),packageId:'',
     packageName:clean(data.name,80)||('Membresía '+quantity+' · '+service),firstName:first,lastName:last,phone,
-    services:[{service,quantity}],total:quantity,remaining:quantity,used:0,price,
+    services:[{service,quantity}],total:quantity,remaining:quantity,used:0,
+    unitPrice,subtotal,discount,price,
     createdAt:new Date().toISOString(),status:'active',movements:[]};
   const all=await listMemberships(env); all.unshift(item); await writeList(env,MEMBERSHIPS_KEY,all); return item;
 }

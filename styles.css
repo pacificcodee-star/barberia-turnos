@@ -1419,6 +1419,29 @@ body.modal-open { overflow: hidden; }
 .dash-modal::backdrop { background: color-mix(in srgb, var(--color-dash-ink) 55%, transparent); }
 .dash-modal-head { margin-bottom: calc(var(--spacing) * 5); }
 body.has-modal { overflow: hidden; }
+
+/* Ventana de asignación de membresía */
+.membership-assign-modal { width: min(780px, calc(100vw - 32px)); }
+.membership-assign-head { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; }
+.membership-assign-icon { display: grid; place-items: center; width: 48px; height: 48px; flex: 0 0 48px; border-radius: 14px; background: color-mix(in srgb, var(--color-accent) 14%, transparent); color: var(--color-accent); }
+.membership-assign-eyebrow { margin: 0 0 2px; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-accent); }
+.membership-assign-head .dash-card-title { margin: 0; }
+.membership-assign-client { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 20px; border: 1px solid var(--color-border); border-radius: var(--radius-md, 12px); background: color-mix(in srgb, var(--color-surface) 80%, var(--color-accent) 6%); }
+.membership-assign-avatar { display: grid; place-items: center; width: 38px; height: 38px; flex: 0 0 38px; border-radius: 50%; background: var(--color-accent); color: var(--color-surface); font-weight: 700; font-size: 15px; }
+.membership-assign-client-info { display: flex; flex-direction: column; gap: 2px; }
+.membership-assign-client-info strong { font-size: 15px; color: var(--color-fg); }
+.membership-assign-client-info span { font-size: 13px; color: var(--color-fg-muted); }
+.membership-assign-columns { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: 18px; align-items: start; }
+.membership-assign-summary { padding: 18px; border: 1px solid color-mix(in srgb, var(--color-accent) 30%, var(--color-border)); border-radius: var(--radius-md, 12px); background: color-mix(in srgb, var(--color-accent) 7%, var(--color-surface)); }
+.membership-assign-summary-title { margin: 0 0 14px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-accent); }
+.membership-assign-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; font-size: 13px; color: var(--color-fg-muted); }
+.membership-assign-line strong { color: var(--color-fg); font-variant-numeric: tabular-nums; }
+.membership-assign-total { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 12px; padding-top: 14px; border-top: 1px solid var(--color-border); font-weight: 700; }
+.membership-assign-total span { font-size: 13px; color: var(--color-fg-muted); }
+.membership-assign-total strong { font-size: 24px; letter-spacing: -0.02em; color: var(--color-accent); font-variant-numeric: tabular-nums; }
+.membership-assign-note { margin: 14px 0 0; font-size: 12px; line-height: 1.5; color: var(--color-fg-muted); }
+.membership-assign-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--color-border); }
+@media (max-width: 640px) { .membership-assign-columns { grid-template-columns: 1fr; } }
 .barber-table { min-inline-size: 720px; }
 .barber-table thead th { padding: 12px 14px; background: var(--color-surface-2); border-bottom: 1px solid var(--color-border); font-size: 0.68rem; letter-spacing: 0.08em; }
 .barber-table td { padding: 14px; }

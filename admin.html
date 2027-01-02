@@ -917,37 +917,50 @@
           <div class="dash-table-wrap" id="membership-module-list"></div>
         </article>
 
-        <dialog class="dash-modal" id="membership-assign-dialog" aria-labelledby="membership-assign-title">
-          <div class="dash-card-head dash-modal-head">
+        <dialog class="dash-modal membership-assign-modal" id="membership-assign-dialog" aria-labelledby="membership-assign-title">
+          <div class="membership-assign-head">
+            <span class="membership-assign-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 9.5h19M6 14h5"/></svg>
+            </span>
             <div>
+              <p class="membership-assign-eyebrow">Nueva membresía</p>
               <h2 class="dash-card-title" id="membership-assign-title">Asignar membresía</h2>
-              <p class="dash-card-desc" id="membership-assign-desc">Registra los servicios prepagados para este cliente.</p>
+              <p class="dash-card-desc" id="membership-assign-desc">Configura el servicio y la cantidad prepagada.</p>
             </div>
-            <button type="button" class="btn btn-ghost btn-small" id="membership-assign-close">Cerrar</button>
           </div>
-          <form id="membership-assign-form" class="dash-form">
+          <div class="membership-assign-client">
+            <span class="membership-assign-avatar" id="ma-avatar" aria-hidden="true">—</span>
+            <div class="membership-assign-client-info"><strong id="ma-client-label">—</strong><span id="ma-phone-label">—</span></div>
+          </div>
+          <form id="membership-assign-form" class="dash-form membership-assign-form">
             <input type="hidden" id="ma-first" value="">
             <input type="hidden" id="ma-last" value="">
             <input type="hidden" id="ma-phone" value="">
-            <div class="dash-report-summary">
-              <div><span>Cliente</span><strong id="ma-client-label">—</strong></div>
-              <div><span>Celular</span><strong id="ma-phone-label">—</strong></div>
+            <input type="hidden" id="ma-unit-price" value="0">
+            <input type="hidden" id="ma-price" value="0">
+            <div class="membership-assign-columns">
+              <div class="membership-assign-fields">
+                <div class="field">
+                  <label class="field-label" for="ma-service">Servicio de la membresía</label>
+                  <select class="input" id="ma-service" required></select>
+                </div>
+                <div class="dash-form-grid">
+                  <div class="field"><label class="field-label" for="ma-quantity">Cantidad de servicios</label><input class="input" id="ma-quantity" type="number" min="1" max="1000" value="5" required></div>
+                  <div class="field"><label class="field-label" for="ma-discount">Descuento (%)</label><input class="input" id="ma-discount" type="number" min="0" max="100" step="1" value="0"></div>
+                </div>
+              </div>
+              <aside class="membership-assign-summary" aria-label="Resumen de pago">
+                <p class="membership-assign-summary-title">Resumen de pago</p>
+                <div class="membership-assign-line"><span>Precio unitario</span><strong id="ma-unit-label">$0</strong></div>
+                <div class="membership-assign-line"><span>Subtotal (<span id="ma-qty-label">5</span> servicios)</span><strong id="ma-subtotal-label">$0</strong></div>
+                <div class="membership-assign-line"><span>Descuento (<span id="ma-discount-label">0</span> %)</span><strong id="ma-discount-value">-$0</strong></div>
+                <div class="membership-assign-total"><span>Valor pagado</span><strong id="ma-total-label">$0</strong></div>
+                <p class="membership-assign-note">Se envía la tarjeta digital al WhatsApp del cliente. Cada servicio finalizado se marca en verde.</p>
+              </aside>
             </div>
-            <div class="field">
-              <label class="field-label" for="ma-service">Servicio incluido</label>
-              <input class="input" id="ma-service" list="membership-service-options" required maxlength="80" placeholder="Ej. Corte de cabello">
-              <datalist id="membership-service-options"></datalist>
-            </div>
-            <div class="dash-form-grid">
-              <div class="field"><label class="field-label" for="ma-quantity">Cantidad de servicios</label><input class="input" id="ma-quantity" type="number" min="1" max="1000" value="5" required></div>
-              <div class="field"><label class="field-label" for="ma-price">Valor pagado (COP)</label><input class="input" id="ma-price" type="number" min="0" step="1000" required></div>
-            </div>
-            <div class="field"><label class="field-label" for="ma-name">Nombre de la membresía <span class="field-optional">Opcional</span></label><input class="input" id="ma-name" maxlength="80" placeholder="Se genera automáticamente si se deja vacío"></div>
-            <div class="field"><label class="field-label" for="ma-description">Descripción <span class="field-optional">Opcional</span></label><input class="input" id="ma-description" maxlength="240" placeholder="Detalles del acuerdo con el cliente"></div>
-            <p class="dash-note">Sin fecha de vencimiento. El servicio se descontará al finalizar un turno con el mismo nombre y celular, si el barbero tiene habilitado el módulo.</p>
-            <div class="dash-actions">
+            <div class="dash-actions membership-assign-actions">
+              <button type="button" class="btn btn-ghost" id="ma-cancel">Cancelar</button>
               <button type="submit" class="btn btn-primary" id="ma-save"><span class="btn-label">Guardar membresía</span></button>
-              <button type="button" class="btn btn-ghost btn-small" id="ma-cancel">Cancelar</button>
             </div>
             <p class="field-error" id="ma-error" role="alert" aria-live="polite"></p>
           </form>

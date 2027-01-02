@@ -3,6 +3,7 @@ import { listPackages, savePackage, listMemberships, createMembership, assignMem
 import { readConfig } from '../config-store.js';
 import { readUsers } from '../auth-store.js';
 import { readHistory } from '../turn-history.js';
+import { sendMembershipCard } from '../membership-card-send.js';
 
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}});
 async function sessionOf(request,env,body) {
@@ -42,7 +43,15 @@ export async function onRequestPost({request,env}) {
    return json({package:await savePackage(env,body.package||{})});
   }
   if(body.action==='membership-create'||body.action==='membership-assign') {
-   if(body.action==='membership-assign') return json({membership:await assignMembership(env,body)});
+   if(body.action==='membership-assign') {
+    const membership=await assignMembership(env,body);
+    const config=await readConfig(env);
+    const barberMeta=(config.barbers||[]).find(b=>b.id===session.barberId)||{};
+    let sent={ok:false};
+    try { sent=await sendMembershipCard(env,membership,barberMeta,'assign'); }
+    catch(error) { console.error('MEMBERSHIP_CARD_SEND_FAILED',membership.id,error); }
+    return json({membership,cardUrl:sent.cardUrl,whatsappSent:!!sent.ok});
+   }
    return json({membership:await createMembership(env,body)});
   }
   if(body.action==='package-toggle') {

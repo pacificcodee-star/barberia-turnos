@@ -3308,13 +3308,33 @@
     }
     $('membership-module-list').innerHTML = membershipTableHtml(memberships);
   }
+  function membershipMoney(value) { return '$' + Math.round(toInt(value)).toLocaleString('es-CO'); }
+  function updateMembershipSummary() {
+    var sel = $('ma-service');
+    var option = sel && sel.selectedOptions && sel.selectedOptions[0];
+    var unit = option ? toInt(option.getAttribute('data-price')) : 0;
+    var qty = Math.max(1, toInt($('ma-quantity').value) || 1);
+    var discount = Math.max(0, Math.min(100, toInt($('ma-discount').value)));
+    var subtotal = unit * qty;
+    var discountValue = Math.round(subtotal * discount / 100);
+    var total = Math.max(0, subtotal - discountValue);
+    $('ma-unit-price').value = String(unit);
+    $('ma-price').value = String(total);
+    setText('ma-unit-label', membershipMoney(unit));
+    setText('ma-qty-label', String(qty));
+    setText('ma-subtotal-label', membershipMoney(subtotal));
+    setText('ma-discount-label', String(discount));
+    setText('ma-discount-value', '-' + membershipMoney(discountValue));
+    setText('ma-total-label', membershipMoney(total));
+  }
   async function renderMembershipModule() {
     setText('membership-turns-error', '');
     try {
       membershipData = await request('/api/memberships', { headers: authHeaders() });
-      $('membership-service-options').innerHTML = (config.services || []).map(function (s) {
-        return '<option value="' + escapeHtml(s.name) + '"></option>';
+      $('ma-service').innerHTML = (config.services || []).map(function (s) {
+        return '<option value="' + escapeHtml(s.name) + '" data-price="' + toInt(s.price) + '">' + escapeHtml(s.name) + ' · ' + money(s.price) + '</option>';
       }).join('');
+      updateMembershipSummary();
       drawMembershipTurns();
     } catch (err) {
       setText('membership-turns-error', err.message || 'No se pudo cargar el módulo de membresías.');
@@ -3323,21 +3343,26 @@
   function openMembershipAssign(btn) {
     var name = splitMembershipName(btn.dataset.assignClient || '');
     var phone = membershipPhoneDigits(btn.dataset.assignPhone || '');
+    var client = btn.dataset.assignClient || 'Cliente';
     $('ma-first').value = name.first;
     $('ma-last').value = name.last;
     $('ma-phone').value = phone;
-    setText('ma-client-label', btn.dataset.assignClient || 'Cliente');
+    setText('ma-client-label', client);
     setText('ma-phone-label', phone ? '+' + phone : '—');
-    setText('membership-assign-desc', phone ? 'Registra los servicios prepagados para el celular +' + phone + '.' : 'Registra los servicios prepagados para este cliente.');
-    $('ma-service').value = btn.dataset.assignService || '';
+    setText('ma-avatar', (name.first || 'C').charAt(0).toUpperCase());
+    setText('membership-assign-desc', phone ? 'Prepagas servicios para el celular +' + phone + '.' : 'Prepagas servicios para este cliente.');
+    var service = btn.dataset.assignService || '';
+    var options = Array.prototype.slice.call($('ma-service').options);
+    var match = options.filter(function (o) { return o.value === service; })[0] ||
+      options.filter(function (o) { return o.value.toLowerCase() === service.toLowerCase(); })[0];
+    if (match) $('ma-service').value = match.value;
     $('ma-quantity').value = '5';
-    $('ma-price').value = '';
-    $('ma-name').value = '';
-    $('ma-description').value = '';
+    $('ma-discount').value = '0';
+    updateMembershipSummary();
     setText('ma-error', '');
     var dialog = $('membership-assign-dialog');
     if (!dialog.open) { dialog.showModal(); document.body.classList.add('has-modal'); }
-    window.setTimeout(function () { $('ma-service').focus({ preventScroll: true }); }, 60);
+    window.setTimeout(function () { $('ma-quantity').focus({ preventScroll: true }); }, 60);
   }
   function closeMembershipAssign() {
     var dialog = $('membership-assign-dialog');
@@ -3356,22 +3381,27 @@
       var btn = e.target.closest('button[data-assign-client]');
       if (btn) openMembershipAssign(btn);
     });
-    $('membership-assign-close').addEventListener('click', closeMembershipAssign);
     $('ma-cancel').addEventListener('click', closeMembershipAssign);
     $('membership-assign-dialog').addEventListener('close', function () { document.body.classList.remove('has-modal'); });
-    $('membership-assign-dialog').addEventListener('click', function (e) { if (e.target === this) this.close(); });
+    // Solo se cierra con «Guardar membresía» o «Cancelar».
+    $('membership-assign-dialog').addEventListener('cancel', function (e) { e.preventDefault(); });
+    ['ma-service', 'ma-quantity', 'ma-discount'].forEach(function (id) {
+      $(id).addEventListener('input', updateMembershipSummary);
+      $(id).addEventListener('change', updateMembershipSummary);
+    });
     $('membership-assign-form').addEventListener('submit', async function (e) {
       e.preventDefault(); setText('ma-error', ''); var btn = $('ma-save'); setBusy(btn, true);
       try {
-        await request('/api/memberships', { method: 'POST', headers: authHeaders(), body: {
+        var result = await request('/api/memberships', { method: 'POST', headers: authHeaders(), body: {
           action: 'membership-assign',
           firstName: $('ma-first').value, lastName: $('ma-last').value, phone: $('ma-phone').value,
-          service: $('ma-service').value, quantity: toInt($('ma-quantity').value), price: toInt($('ma-price').value),
-          name: $('ma-name').value, description: $('ma-description').value
+          service: $('ma-service').value, quantity: toInt($('ma-quantity').value),
+          unitPrice: toInt($('ma-unit-price').value), discount: toInt($('ma-discount').value),
+          price: toInt($('ma-price').value)
         }});
         closeMembershipAssign();
         await renderMembershipModule();
-        toast('Membresía asignada.');
+        toast(result && result.whatsappSent ? 'Membresía asignada y tarjeta enviada por WhatsApp.' : 'Membresía asignada.');
       } catch (err) { setText('ma-error', err.message || 'No se pudo asignar la membresía.'); }
       finally { setBusy(btn, false); }
     });
