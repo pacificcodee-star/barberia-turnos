@@ -2643,9 +2643,10 @@
     for (var i = 0; i < hiddenSections.length; i++) hiddenSections[i].hidden = !business;
     var barberSections = document.querySelectorAll('[data-role="barber"]');
     for (var j = 0; j < barberSections.length; j++) barberSections[j].hidden = business;
-    if (!business) document.querySelectorAll('.dash-nav-item[data-module]').forEach(function (item) {
+    document.querySelectorAll('.dash-nav-item[data-module]').forEach(function (item) {
       var key = item.getAttribute('data-module');
-      if (defaultBarberModules().indexOf(key) >= 0) item.hidden = !barberHasModule(key);
+      // Restaura siempre la visibilidad (puede venir oculto de una sesión de barbero).
+      item.hidden = !business && allBarberModules().indexOf(key) >= 0 && !barberHasModule(key);
     });
     var navSections = document.querySelectorAll('.dash-nav-section');
     for (var k = 0; k < navSections.length; k++) {
@@ -2690,7 +2691,7 @@
 
   function setModule(name) {
     if (!isBusiness() && ['barberos', 'servicios', 'configuracion', 'clientes', 'finanzas', 'auditoria'].indexOf(name) >= 0) name = 'inicio';
-    if (!isBusiness() && defaultBarberModules().indexOf(name) >= 0 && !barberHasModule(name)) name = 'inicio';
+    if (!isBusiness() && allBarberModules().indexOf(name) >= 0 && !barberHasModule(name)) name = 'inicio';
     applyModuleVisibility(name);
     var navs = document.querySelectorAll('.dash-nav-item');
     for (var j = 0; j < navs.length; j++) {

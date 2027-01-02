@@ -1631,7 +1631,7 @@ async function handleQueuePost(context) {
           }, barberId, (config.barbers || []).some(item => item.id === barberId && item.membershipsEnabled === true));
           if (membership) {
             const membershipBarber = (config.barbers || []).find(item => item.id === barberId) || {};
-            const cardUrl = String(env.APP_URL || 'https://turniqo.site').replace(/\\/+$/, '') +
+            const cardUrl = String(env.APP_URL || 'https://turniqo.site').replace(/\/+$/, '') +
               '/api/membership-card?id=' + encodeURIComponent(membership.id);
             const caption = 'Tu tarjeta ' + membership.packageName + ': ' + membership.remaining +
               ' de ' + membership.total + ' servicios disponibles. ¡Gracias por tu visita!';
@@ -1823,7 +1823,7 @@ async function handleQueuePost(context) {
         }, barberId, (closeConfig.barbers || []).some(entry => entry.id === barberId && entry.membershipsEnabled === true));
         if (membership) {
           const membershipBarber = (closeConfig.barbers || []).find(entry => entry.id === barberId) || {};
-          const cardUrl = String(env.APP_URL || 'https://turniqo.site').replace(/\\/+$/, '') + '/api/membership-card?id=' + encodeURIComponent(membership.id);
+          const cardUrl = String(env.APP_URL || 'https://turniqo.site').replace(/\/+$/, '') + '/api/membership-card?id=' + encodeURIComponent(membership.id);
           const caption = 'Tu tarjeta ' + membership.packageName + ': ' + membership.remaining + ' de ' + membership.total + ' servicios disponibles. ¡Gracias por tu visita!';
           const sent = await sendWhatsAppMedia(env, membership.phone, cardUrl, caption, { instance: membershipBarber.whatsappInstance || '' });
           if (!sent.ok) await notifyWhatsApp(env, membership.phone, caption + '\\n' + cardUrl, { type: 'membership_card_fallback', barberId, instance: membershipBarber.whatsappInstance || '' });
