@@ -26,8 +26,8 @@ function publicUser(u) {
 }
 
 function cleanModules(value) {
-  const allowed = ['turnos', 'indisponibilidad', 'whatsapp', 'reportes', 'fidelizacion'];
-  return Array.isArray(value) ? Array.from(new Set(value.filter((item) => allowed.includes(String(item))))) : allowed;
+  const allowed = ['turnos', 'indisponibilidad', 'whatsapp', 'reportes', 'fidelizacion', 'membresia'];
+  return Array.isArray(value) ? Array.from(new Set(value.filter((item) => allowed.includes(String(item))))) : allowed.filter((item) => item !== 'membresia');
 }
 
 function tokenFrom(request) {

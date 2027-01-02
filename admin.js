@@ -352,7 +352,12 @@
   }
   function barberHasModule(name) {
     var modules = currentUser().modules;
-    return (Array.isArray(modules) ? modules : defaultBarberModules()).indexOf(name) >= 0;
+    if ((Array.isArray(modules) ? modules : defaultBarberModules()).indexOf(name) >= 0) return true;
+    if (name === 'membresia') {
+      var barber = configBarbers().filter(function (item) { return item.id === currentUser().barberId; })[0];
+      return !!(barber && barber.membershipsEnabled === true);
+    }
+    return false;
   }
 
   function userForBarber(barberId) {
