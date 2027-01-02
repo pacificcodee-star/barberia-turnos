@@ -1,5 +1,5 @@
 import { verifyToken } from '../session.js';
-import { listPackages, savePackage, listMemberships, createMembership, assignMembership } from '../memberships-store.js';
+import { listPackages, savePackage, listMemberships, createMembership, assignMembership, deleteMembership } from '../memberships-store.js';
 import { readConfig } from '../config-store.js';
 import { readUsers } from '../auth-store.js';
 import { readHistory } from '../turn-history.js';
@@ -53,6 +53,10 @@ export async function onRequestPost({request,env}) {
     return json({membership,cardUrl:sent.cardUrl,whatsappSent:!!sent.ok});
    }
    return json({membership:await createMembership(env,body)});
+  }
+  if(body.action==='membership-delete') {
+   if(session.role!=='negocio') return json({error:'Solo el negocio puede eliminar membresías.'},403);
+   return json({success:true,deleted:await deleteMembership(env,body.id)});
   }
   if(body.action==='package-toggle') {
    if(session.role!=='negocio') return json({error:'Solo el negocio puede activar o desactivar paquetes.'},403);

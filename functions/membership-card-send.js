@@ -10,9 +10,10 @@ async function sendMembershipCard(env, membership, barberMeta = {}, mode = 'cons
   if (!membership || !membership.id || !membership.phone) return { ok: false, reason: 'empty' };
   const url = cardUrl(env, membership.id);
   const firstName = String(membership.firstName || '').split(/\s+/)[0] || 'cliente';
+  const paid = Number(membership.price) > 0 ? ' · Pagado: $' + Math.round(Number(membership.price)).toLocaleString('es-CO') : '';
   const caption = mode === 'assign'
-    ? '¡Tu membresía está lista, ' + firstName + '! *' + membership.packageName + '*: ' + membership.remaining + ' de ' + membership.total + ' servicios disponibles. Sin fecha de vencimiento.'
-    : 'Tu tarjeta actualizada, ' + firstName + ': ' + membership.remaining + ' de ' + membership.total + ' servicios disponibles. ¡Gracias por tu visita!';
+    ? '¡Tu membresía está lista, ' + firstName + '! *' + membership.packageName + '* · ' + membership.total + ' servicios · Disponibles: *' + membership.remaining + '* · Usados: ' + (membership.used || 0) + paid + ' · Sin vencimiento. Presenta esta tarjeta en tu turno.'
+    : 'Tarjeta actualizada, ' + firstName + ': *' + membership.packageName + '* · Te quedan *' + membership.remaining + ' de ' + membership.total + ' servicios* · ' + (membership.used || 0) + ' usados. ¡Gracias por tu visita!';
   const instance = String(barberMeta.whatsappInstance || '');
   try {
     const sent = await sendWhatsAppMedia(env, membership.phone, url, caption, { instance });

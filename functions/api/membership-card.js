@@ -1,12 +1,39 @@
 import { listMemberships } from '../memberships-store.js';
 import { readConfig } from '../config-store.js';
 
+let ResvgClass = null;
+try { ResvgClass = (await import('@resvg/resvg-js')).Resvg; } catch {}
+let localFiles = null;
+try {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const { fileURLToPath } = await import('node:url');
+  localFiles = { fs, path, root: path.dirname(path.dirname(path.dirname(fileURLToPath(import.meta.url)))) };
+} catch {}
+
+function logoDataUri(logo) {
+  if (!logo) return '';
+  if (/^data:image\//i.test(logo)) return logo;
+  if (localFiles && logo.startsWith('/')) {
+    const file = localFiles.path.join(localFiles.root, logo.replace(/^\/+/, ''));
+    try {
+      const ext = localFiles.path.extname(file).toLowerCase();
+      const mime = ext === '.jpg' || ext === '.jpeg' ? 'image/jpeg' : ext === '.webp' ? 'image/webp' : 'image/png';
+      return 'data:' + mime + ';base64,' + localFiles.fs.readFileSync(file).toString('base64');
+    } catch {}
+  }
+  return /^https?:\/\//i.test(logo) ? logo : '';
+}
+
+const FONT = 'DejaVu Sans, Arial, sans-serif';
 const esc = v => String(v || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const dateLabel = value => {
   const date = new Date(value || '');
   if (!Number.isFinite(date.getTime())) return 'Sin consumos registrados';
   return new Intl.DateTimeFormat('es-CO', { timeZone: 'America/Bogota', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }).format(date);
 };
+const text = (x, y, value, size, fill, weight = 'normal', anchor = 'middle', extra = '') =>
+  '<text x="' + x + '" y="' + y + '" fill="' + fill + '" text-anchor="' + anchor + '" font-family="' + FONT + '" font-size="' + size + '" font-weight="' + weight + '"' + extra + '>' + esc(value) + '</text>';
 
 export async function onRequestGet({ request, env }) {
   const id = new URL(request.url).searchParams.get('id') || '';
@@ -18,68 +45,76 @@ export async function onRequestGet({ request, env }) {
   const total = Math.max(1, Number(item.total) || 1);
   const used = Math.max(0, Math.min(total, Number(item.used) || 0));
   const remaining = Math.max(0, total - used);
-  const MAX_SLOTS = 60, PER_ROW = 10, STEP_X = 66, STEP_Y = 54, R = 15;
+  const MAX_SLOTS = 60, PER_ROW = 10, STEP_X = 84, STEP_Y = 62, R = 21;
   const shown = Math.min(total, MAX_SLOTS);
   const rows = Math.ceil(shown / PER_ROW);
-  const gridTop = 350;
+  const gridTop = 526;
   const circles = [];
   for (let i = 0; i < shown; i++) {
     const row = Math.floor(i / PER_ROW);
     const inRow = Math.min(PER_ROW, shown - row * PER_ROW);
-    const col = i % PER_ROW;
-    const cx = (920 - (inRow - 1) * STEP_X) / 2 + col * STEP_X;
+    const cx = (1000 - (inRow - 1) * STEP_X) / 2 + (i % PER_ROW) * STEP_X;
     const cy = gridTop + row * STEP_Y;
     const isUsed = i < used;
     circles.push(isUsed
-      ? '<circle cx="' + cx + '" cy="' + cy + '" r="' + R + '" fill="#22c55e" stroke="#22c55e" stroke-width="2"/>' +
-        '<path d="M' + (cx - 6) + ' ' + cy + 'l4 4 8-9" fill="none" stroke="#07130d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'
-      : '<circle cx="' + cx + '" cy="' + cy + '" r="' + R + '" fill="none" stroke="#d8b76b" stroke-width="2"/>');
+      ? '<circle cx="' + cx + '" cy="' + cy + '" r="' + R + '" fill="#16a34a"/>' +
+        '<path d="M' + (cx - 8) + ' ' + cy + 'l5 6 11-13" fill="none" stroke="#ffffff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>'
+      : '<circle cx="' + cx + '" cy="' + cy + '" r="' + R + '" fill="#ffffff" stroke="#b8892b" stroke-width="3"/>');
   }
   const gridBottom = gridTop + (rows - 1) * STEP_Y + R;
-  const legendY = gridBottom + 30;
-  const statusY = gridBottom + 92;
-  const detailY = statusY + 46;
+  const legendY = gridBottom + 38;
+  const detailY = legendY + 50;
+  const lastY = detailY + 40;
   const movements = (Array.isArray(item.movements) ? item.movements : []).slice().sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
   const last = movements[0];
-  const lastY = detailY + 30;
   const historyTop = lastY + 40;
-  const history = movements.slice(0, 3).map((m, i) =>
-    '<text x="460" y="' + (historyTop + i * 28) + '" fill="#bdb6a9" text-anchor="middle" font-family="Arial" font-size="16">' +
-    (i + 1) + '. ' + esc(m.service || 'Servicio') + ' · ' + esc(dateLabel(m.at)) + '</text>'
+  const history = movements.slice(0, 2).map((m, i) =>
+    text(500, historyTop + i * 28, (i + 1) + '. ' + (m.service || 'Servicio') + ' · ' + dateLabel(m.at), 17, '#6b7280')
   ).join('');
-  const footerY = historyTop + (movements.length ? Math.min(3, movements.length) : 0) * 28 + 34;
-  const height = footerY + 46;
+  const footerY = historyTop + (movements.length ? Math.min(2, movements.length) : 0) * 28 + 42;
+  const height = footerY + 54;
 
-  const logoSrc = String(config.logo || '');
-  const logoHref = /^(https?:\/\/|data:image\/)/i.test(logoSrc) ? logoSrc : (logoSrc.startsWith('/') ? new URL(logoSrc, request.url).href : '');
+  const logoHref = logoDataUri(String(config.logo || ''));
   const logoSvg = logoHref
-    ? '<rect x="330" y="36" width="260" height="86" rx="18" fill="#ffffff"/>' +
-      '<image href="' + esc(logoHref) + '" x="345" y="44" width="230" height="70" preserveAspectRatio="xMidYMid meet"/>'
+    ? '<rect x="370" y="54" width="260" height="84" rx="18" fill="#ffffff" stroke="#e7dfd0" stroke-width="1.5"/>' +
+      '<image href="' + esc(logoHref) + '" x="385" y="60" width="230" height="72" preserveAspectRatio="xMidYMid meet"/>'
     : '';
-  const business = esc(config.businessName || 'TURNIQO');
+  const business = String(config.businessName || 'TURNIQO');
   const serviceNames = (Array.isArray(item.services) && item.services.length ? item.services.map(s => s.service) : []).join(' · ');
-  const serviceLine = serviceNames ? '<text x="460" y="312" fill="#bdb6a9" text-anchor="middle" font-family="Arial" font-size="18">' + esc(serviceNames) + '</text>' : '';
-  const extraSlots = total > MAX_SLOTS ? '<text x="460" y="' + (legendY + 26) + '" fill="#bdb6a9" text-anchor="middle" font-family="Arial" font-size="13">+' + (total - MAX_SLOTS) + ' servicios adicionales no mostrados</text>' : '';
+  const extraSlots = total > MAX_SLOTS ? text(500, legendY + 28, '+' + (total - MAX_SLOTS) + ' servicios adicionales no mostrados', 15, '#6b7280') : '';
 
-  const svg = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="920" height="' + height + '" viewBox="0 0 920 ' + height + '">' +
-    '<rect width="920" height="' + height + '" rx="34" fill="#171717"/>' +
-    '<rect x="18" y="18" width="884" height="' + (height - 36) + '" rx="24" fill="none" stroke="#d8b76b" stroke-width="2"/>' +
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1000" height="' + height + '" viewBox="0 0 1000 ' + height + '">' +
+    '<rect width="1000" height="' + height + '" fill="#f7f3ea"/>' +
+    '<rect x="24" y="24" width="952" height="' + (height - 48) + '" rx="28" fill="#ffffff" stroke="#b8892b" stroke-width="3"/>' +
+    '<rect x="24" y="24" width="952" height="10" rx="5" fill="#b8892b"/>' +
     logoSvg +
-    '<text x="460" y="158" fill="#d8b76b" text-anchor="middle" font-family="Arial" font-size="15" font-weight="bold" letter-spacing="3">TARJETA DE MEMBRESÍA</text>' +
-    '<text x="460" y="198" fill="#ffffff" text-anchor="middle" font-family="Arial" font-size="28" font-weight="bold">' + business + '</text>' +
-    '<text x="460" y="250" fill="#d8b76b" text-anchor="middle" font-family="Arial" font-size="34" font-weight="bold">' + esc(item.packageName) + '</text>' +
-    '<text x="460" y="286" fill="#e9e3d7" text-anchor="middle" font-family="Arial" font-size="22">' + esc(item.firstName + ' ' + item.lastName) + '</text>' +
-    serviceLine +
+    text(500, 172, 'TARJETA DE MEMBRESÍA', 17, '#b8892b', 'bold', 'middle', ' letter-spacing="3"') +
+    text(500, 216, business, 32, '#171717', 'bold') +
+    '<line x1="120" y1="242" x2="880" y2="242" stroke="#ece5d8" stroke-width="2"/>' +
+    text(500, 294, item.packageName, 40, '#b8892b', 'bold') +
+    text(500, 340, item.firstName + ' ' + item.lastName, 28, '#171717', 'bold') +
+    (serviceNames ? text(500, 374, serviceNames, 20, '#6b7280') : '') +
+    '<rect x="90" y="398" width="820" height="98" rx="22" fill="#16a34a"/>' +
+    text(500, 460, remaining + (remaining === 1 ? ' SERVICIO DISPONIBLE' : ' SERVICIOS DISPONIBLES'), 42, '#ffffff', 'bold') +
     circles.join('') +
-    '<circle cx="316" cy="' + legendY + '" r="6" fill="#22c55e"/><text x="330" y="' + (legendY + 5) + '" fill="#bdb6a9" font-family="Arial" font-size="14">Usado</text>' +
-    '<circle cx="548" cy="' + legendY + '" r="6" fill="none" stroke="#d8b76b" stroke-width="2"/><text x="562" y="' + (legendY + 5) + '" fill="#bdb6a9" font-family="Arial" font-size="14">Disponible</text>' +
+    '<circle cx="330" cy="' + legendY + '" r="10" fill="#16a34a"/>' + text(350, legendY + 6, 'Usado', 18, '#4b5563', 'bold', 'start') +
+    '<circle cx="560" cy="' + legendY + '" r="10" fill="#ffffff" stroke="#b8892b" stroke-width="3"/>' + text(580, legendY + 6, 'Disponible', 18, '#4b5563', 'bold', 'start') +
     extraSlots +
-    '<text x="460" y="' + statusY + '" fill="#22c55e" text-anchor="middle" font-family="Arial" font-size="40" font-weight="bold">' + remaining + ' SERVICIOS DISPONIBLES</text>' +
-    '<text x="460" y="' + detailY + '" fill="#ffffff" text-anchor="middle" font-family="Arial" font-size="19">' + used + ' utilizados · ' + total + ' comprados</text>' +
-    '<text x="460" y="' + lastY + '" fill="#bdb6a9" text-anchor="middle" font-family="Arial" font-size="16">' + (last ? 'Último consumo: ' + esc(dateLabel(last.at)) : 'Aún no registra consumos') + '</text>' +
+    text(500, detailY, used + ' usados · ' + total + ' comprados · Sin vencimiento', 21, '#171717', 'bold') +
+    text(500, lastY, last ? 'Último consumo: ' + dateLabel(last.at) : 'Aún no registra consumos', 18, '#6b7280') +
     history +
-    '<line x1="120" y1="' + (footerY - 24) + '" x2="800" y2="' + (footerY - 24) + '" stroke="#2d2d2d" stroke-width="1"/>' +
-    '<text x="460" y="' + footerY + '" fill="#d8b76b" text-anchor="middle" font-family="Arial" font-size="15" letter-spacing="1">SIN FECHA DE VENCIMIENTO · PRESENTA ESTA TARJETA EN TU TURNO</text>' +
+    '<line x1="120" y1="' + (footerY - 24) + '" x2="880" y2="' + (footerY - 24) + '" stroke="#ece5d8" stroke-width="2"/>' +
+    text(500, footerY, 'PRESENTA ESTA TARJETA EN TU TURNO', 18, '#b8892b', 'bold', 'middle', ' letter-spacing="1"') +
     '</svg>';
+
+  if (new URL(request.url).searchParams.get('format') !== 'svg' && ResvgClass) {
+    try {
+      const png = new ResvgClass(svg, {
+        fitTo: { mode: 'width', value: 1000 },
+        font: { loadSystemFonts: true, defaultFontFamily: 'DejaVu Sans' }
+      }).render().asPng();
+      return new Response(png, { status: 200, headers: { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' } });
+    } catch (error) { console.error('MEMBERSHIP_CARD_PNG_FAILED', error); }
+  }
   return new Response(svg, { status: 200, headers: { 'Content-Type': 'image/svg+xml; charset=utf-8', 'Cache-Control': 'no-store' } });
 }

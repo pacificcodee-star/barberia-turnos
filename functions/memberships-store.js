@@ -68,4 +68,12 @@ async function consumeForFinishedTurn(env, turn, barberId, barberEnabled) {
   await writeList(env,MEMBERSHIPS_KEY,all);
   return match;
 }
-export { PACKAGES_KEY, MEMBERSHIPS_KEY, listPackages, savePackage, listMemberships, createMembership, assignMembership, consumeForFinishedTurn };
+async function deleteMembership(env, id) {
+  const key = clean(id, 60);
+  const all = await listMemberships(env);
+  const next = all.filter(m => m.id !== key);
+  if (next.length === all.length) throw new Error('Membresía no encontrada.');
+  await writeList(env, MEMBERSHIPS_KEY, next);
+  return { id: key };
+}
+export { PACKAGES_KEY, MEMBERSHIPS_KEY, listPackages, savePackage, listMemberships, createMembership, assignMembership, deleteMembership, consumeForFinishedTurn };

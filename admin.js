@@ -3272,11 +3272,12 @@
       return '<li>' + escapeHtml(x.service || 'Servicio') + ' · ' + escapeHtml(membershipDate(x.at)) + ' · Turno ' + escapeHtml(x.turnCode || '—') + '</li>';
     }).join('') + '</ul></details>' : 'Sin consumos';
     var card = '/api/membership-card?id=' + encodeURIComponent(item.id);
-    return '<tr><td>' + escapeHtml(item.firstName + ' ' + item.lastName) + '</td><td>' + escapeHtml(item.phone) + '</td><td>' + escapeHtml(item.packageName) + '</td><td>' + Number(item.used || 0) + '</td><td><strong>' + Number(item.remaining || 0) + '/' + Number(item.total || 0) + '</strong></td><td>' + escapeHtml(movements.length ? membershipDate(movements[0].at) : 'Sin uso') + '</td><td><a href="' + card + '" target="_blank" rel="noopener">Ver tarjeta</a></td><td>' + history + '</td></tr>';
+    var del = isBusiness() ? '<button type="button" class="btn btn-ghost btn-small" data-membership-delete="' + escapeHtml(item.id) + '" aria-label="Eliminar membresía de ' + escapeHtml(item.firstName + ' ' + item.lastName) + '">Eliminar</button>' : '';
+    return '<tr><td>' + escapeHtml(item.firstName + ' ' + item.lastName) + '</td><td>' + escapeHtml(item.phone) + '</td><td>' + escapeHtml(item.packageName) + '</td><td>' + Number(item.used || 0) + '</td><td><strong>' + Number(item.remaining || 0) + '/' + Number(item.total || 0) + '</strong></td><td>' + escapeHtml(movements.length ? membershipDate(movements[0].at) : 'Sin uso') + '</td><td><a href="' + card + '" target="_blank" rel="noopener">Ver tarjeta</a></td><td>' + history + '</td><td>' + del + '</td></tr>';
   }
   function membershipTableHtml(list) {
-    return '<table class="dash-table"><thead><tr><th>Cliente</th><th>Celular</th><th>Membresía</th><th>Servicios usados</th><th>Disponibles</th><th>Último consumo</th><th>Tarjeta</th><th>Historial</th></tr></thead><tbody>' +
-      (list.length ? list.map(membershipRowHtml).join('') : '<tr><td colspan="8" class="dash-empty-row">Sin membresías registradas.</td></tr>') + '</tbody></table>';
+    return '<table class="dash-table"><thead><tr><th>Cliente</th><th>Celular</th><th>Membresía</th><th>Servicios usados</th><th>Disponibles</th><th>Último consumo</th><th>Tarjeta</th><th>Historial</th><th>Acciones</th></tr></thead><tbody>' +
+      (list.length ? list.map(membershipRowHtml).join('') : '<tr><td colspan="9" class="dash-empty-row">Sin membresías registradas.</td></tr>') + '</tbody></table>';
   }
   function drawMembershipTurns() {
     var searchEl = $('membership-turns-search');
@@ -3412,6 +3413,23 @@
       } catch (err) { setText('ma-error', err.message || 'No se pudo asignar la membresía.'); }
       finally { setBusy(btn, false); }
     });
+    var deleteListener = async function (e) {
+      var btn = e.target.closest('button[data-membership-delete]');
+      if (!btn) return;
+      var id = btn.getAttribute('data-membership-delete');
+      var item = (membershipData.memberships || []).filter(function (m) { return m.id === id; })[0];
+      var label = item ? (item.firstName + ' ' + item.lastName + ' · ' + item.packageName) : 'esta membresía';
+      if (!window.confirm('¿Eliminar la membresía de ' + label + '? Esta acción no se puede deshacer.')) return;
+      setBusy(btn, true);
+      try {
+        await request('/api/memberships', { method: 'POST', headers: authHeaders(), body: { action: 'membership-delete', id: id } });
+        await renderMembershipModule();
+        toast('Membresía eliminada.');
+      } catch (err) { showGlobalError(err.message || 'No se pudo eliminar la membresía.'); }
+      finally { setBusy(btn, false); }
+    };
+    $('membership-module-list').addEventListener('click', deleteListener);
+    $('membership-phone-list').addEventListener('click', deleteListener);
   }
   function bindEvents() {
     $('login-forgot-link').addEventListener('click', function () {
